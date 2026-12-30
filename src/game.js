@@ -21,7 +21,8 @@ const CFG = {
   ledge: { reach: 1.9, hang: 1.7, slow: 0.65, fast: 0.28 },
   maxHealth: 8, startLives: 3
 };
-const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOWN', 'STOP, THIEF!', 'TURN IT UP', 'BIG STINKY', 'THE DEEP DIVE', 'THE BIG FLUSH', '100 BOTTLECAPS'];
+const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOWN', 'STOP, THIEF!', 'TURN IT UP', 'BIG STINKY', 'THE DEEP DIVE', 'THE BIG FLUSH', '100 BOTTLECAPS',
+  'BRAIN FREEZE', 'SHAKE IT UP', 'SOME ASSEMBLY REQUIRED', 'UNDER THE ICE', 'TEA TRAY DOWNHILL'];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
   'Grab 100 bottlecaps in one visit.',
@@ -32,8 +33,15 @@ const STAR_HINTS = [
   'Beat the squid on the floating deck.',
   'Reach the drain at the bottom of the squid pool.',
   'Ride the sludge slide from the top of the Junction.',
-  'Grab 100 bottlecaps in one visit.'
+  'Grab 100 bottlecaps in one visit.',
+  'Climb the mountain. Make the yeti headbutt his own ice.',
+  'Grab the 5 pink gems on the floating islands while the globe shakes.',
+  'A very polite snowman was built upside down. Find his hat, nose and arm.',
+  'Down one fishing hole, up inside the igloo. Do not dawdle.',
+  'Ride the tea tray from the summit to the village. Beat the avalanche.'
 ];
+// Where each level's five stars sit in the save. New levels go on the end, so old saves still line up.
+const FIRST_STAR = { 1: 0, 2: 5, 3: 10 }, LEVEL_ORDER = [1, 3, 2];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -44,8 +52,8 @@ const turnToward = (a, b, max) => a + clamp(angDiff(b, a), -max, max);
 
 /* ---------- save data: three files ---------- */
 const SLOT_KEY = i => 'reggie64-slot' + (i + 1);
-const stars = new Array(10).fill(false);
-const starsIn = level => stars.slice(level * 5 - 5, level * 5).filter(Boolean).length;
+const stars = new Array(STAR_NAMES.length).fill(false);
+const starsIn = level => stars.slice(FIRST_STAR[level], FIRST_STAR[level] + 5).filter(Boolean).length;
 let slot = 0;
 function readSlot(i) { try { const s = JSON.parse(localStorage.getItem(SLOT_KEY(i))); return Array.isArray(s) ? s : null; } catch (e) { return null; } }
 function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); }
@@ -373,6 +381,10 @@ const daySky = canvasTex(8, 128, g => {
   const gr = g.createLinearGradient(0, 0, 0, 66);
   gr.addColorStop(0, '#1f6fd0'); gr.addColorStop(0.55, '#55aeee'); gr.addColorStop(1, '#c6e8fa'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128);
 });
+const snowSky = canvasTex(256, 256, g => {              // candy dusk with a few early stars
+  const q = g.createLinearGradient(0, 0, 0, 150); q.addColorStop(0, '#3a2f86'); q.addColorStop(0.45, '#7f6fd0'); q.addColorStop(0.8, '#f3a9cf'); q.addColorStop(1, '#ffe3c4'); g.fillStyle = q; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.3 + srand() * 0.6) + ')'; g.fillRect(srand() * 256, srand() * 75, 1.2, 1.2); }
+});
 const cloudTex = canvasTex(128, 64, g => {
   for (const [c, oy] of [['#c4d8ea', 5], ['#ffffff', 0]]) { g.fillStyle = c; for (const [x, y, r] of [[28, 42, 13], [46, 32, 17], [68, 27, 20], [90, 34, 16], [106, 43, 11], [66, 44, 16]]) { g.beginPath(); g.arc(x, y + oy - (oy ? 0 : 2), r - 1, 0, 7); g.fill(); } }
 }, false);
@@ -386,6 +398,7 @@ function setMood(day) {
   sun.color.set(day ? 0xfff3d2 : 0xffc680); sun.intensity = day ? 1.9 : 2.1;
   Mood.fog.set(day ? 0xc2e4f8 : 0xf0a878); Mood.near = day ? 190 : 65; Mood.far = day ? 560 : 175; Mood.under = null;
   if (sewer) { hemi.color.set(0xe4f0c0); hemi.groundColor.set(0x5c6a34); hemi.intensity = 1.7; sun.color.set(0xfff0c8); sun.intensity = 0.9; Mood.fog.set(0x1a2412); Mood.near = 34; Mood.far = 135; }
+  if (World.mood === 'snow') { sky.material.map = snowSky; hemi.color.set(0xeceaff); hemi.groundColor.set(0xb8a0d0); hemi.intensity = 1.65; sun.color.set(0xffe0c0); sun.intensity = 1.35; Mood.fog.set(0xcdb4e6); Mood.near = 90; Mood.far = 430; }
 }
 // thick blue-green haze while the lens is below the surface
 function moodCamera() {
@@ -400,7 +413,7 @@ function moodCamera() {
 
 let World = null;
 function newWorld() {
-  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], gates: [], holes: [], waters: [], clouds: [], cell: 80, day: false, mood: 'dusk', level: 0, spaces: null, shells: [], slide: null, balls: [], valves: [], vents: [], decals: [], terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
+  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], gates: [], holes: [], waters: [], clouds: [], cell: 80, day: false, mood: 'dusk', level: 0, spaces: null, shells: [], slide: null, balls: [], valves: [], vents: [], decals: [], grav: 1, cliffs: false, ride: null, air: 0, icy: null, terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
 }
 function addStatic(geo, material) {
   geo.computeBoundingBox();
@@ -489,6 +502,15 @@ function groundAt(x, y, z, r = CFG.radius * 0.7) {
   }
   return { h, s: hit };
 }
+// a height field steeper than Reggie can step is a wall: shove him back downhill
+function pushCliff(p) {
+  let n = null;
+  for (let i = 0; i < 12 && World.terrain(p.x, p.z) > p.y + CFG.step - 0.02; i++) {
+    const g = slopeAt(p.x, p.z); if (g.m < 0.3) break;
+    n = { x: -g.x / g.m, z: -g.z / g.m }; p.x += n.x * 0.12; p.z += n.z * 0.12;
+  }
+  return n;
+}
 // push a vertical cylinder out of walls; returns the wall normal if it touched one
 function pushOut(p, r, h) {
   let n = null;
@@ -505,6 +527,7 @@ function pushOut(p, r, h) {
       p.x += f[1] * (f[0] + r); p.z += f[2] * (f[0] + r); n = { x: f[1], z: f[2] };
     }
   }
+  if (World.cliffs) n = pushCliff(p) || n;
   return World.spaces ? pushSpaces(p, r, h) || n : n;
 }
 function rayBlocked(a, b, forCamera) { // fraction along a->b of the first hit (1 = clear)

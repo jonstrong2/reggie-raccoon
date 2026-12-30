@@ -25,6 +25,14 @@ Or download `index.html` and open it in a browser. It runs offline.
 | Frame-rate counter | Select / View | F |
 | Rollout | jump as your dive lands | |
 
+## Levels
+
+Five stars each. Walk into the gate in the hub to enter.
+
+- **Trailer park** (the trash can): open from the start
+- **Snow globe** (the fridge in the garage): open from the start
+- **Sewer** (the manhole): needs 5 stars
+
 ## Editing
 
 The game code is in `src/`. After a change, run `python3 build.py` to rebuild `index.html`.

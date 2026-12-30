@@ -290,7 +290,18 @@ function stepSewer(dt, playing) {
   }
   if (T.go && T.fill < 1) { T.set(Math.min(1, T.fill + dt / 6)); if (T.fill >= 1) { W.enemyStar(5, -10.5, SW.J.deck + 1.7, 0, 'Swim up the tube!'); } }
   for (let i = W.decals.length - 1; i >= 0; i--) { const d = W.decals[i]; d.life -= dt; if (d.life < 0.6) { const k = Math.max(0.01, d.life / 0.6) * d.size; d.m.scale.set(k, 1, k * d.stretch); } if (d.life <= 0) { W.group.remove(d.m); W.decals.splice(i, 1); } }
-  // spat balls: whip one and it goes home
+  stepBalls(dt, playing);
+  // squid arms hanging in the deep, only while he is around
+  const swimming = P.pos.z > 60 && P.pos.y < 0;
+  for (const f of W.feelers) {
+    const on = !W.boss.dead && !stars[6]; f.arm.mesh.visible = on; if (!on) continue;
+    const t = Game.time + f.x, y0 = SW.D.floor; f.arm.place(k => { const s = 0.5 + k * 4.2; return [f.x + (Math.sin(t * 0.9 + k * 4) - Math.sin(t * 0.9)) * s * 0.7, lerp(y0 - 1, -1.6, k), f.z + (Math.cos(t * 0.75 + k * 3.4) - Math.cos(t * 0.75)) * s * 0.7]; });
+    if (playing && swimming) for (const q of f.arm.at) if (Math.hypot(q[0] - P.pos.x, q[2] - P.pos.z) < 1.2 && Math.abs(q[1] - P.pos.y - 0.7) < 1.3) { hurtPlayer(1, q[0], q[2]); break; }
+  }
+}
+// thrown balls: whip one and it goes home
+function stepBalls(dt, playing) {
+  const P = Player, W = World;
   for (let i = W.balls.length - 1; i >= 0; i--) {
     const b = W.balls[i], p = b.m.position; b.life -= dt; b.m.rotation.x += dt * 7;
     if (b.back) { const o = b.owner.center(); b.v.copy(o).sub(p).normalize().multiplyScalar(30); } else b.v.y -= b.g * dt;
@@ -298,15 +309,8 @@ function stepSewer(dt, playing) {
     if (!b.back && playing && P.whipT > 0.02 && d < 2.6 && dy > -1 && dy < 3) { b.back = true; b.life = 4; Sound.plink(); puff(next.x, next.y, next.z, 0xffe060, 8, 5); HUD.toast('RETURN TO SENDER!', 1); }
     else if (!b.back && playing && d < 0.95 && dy > -0.3 && dy < 1.8) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
     else if (b.back && next.distanceTo(b.owner.center()) < 1.6) { b.owner.hit('ball'); gone = true; }
-    else if (!b.back) { const g = groundAt(next.x, next.y, next.z, 0.1).h, w = waterAt(next.x, next.z); if ((w && next.y < w.y) || next.y < g + 0.1 || rayBlocked(p, next) < 1) { gone = true; if (g > -1 && next.y < g + 0.8 && !(w && w.y > g + 0.2)) decal('slime', next.x, g, next.z, 1.1, 5); } }
-    p.copy(next); if (gone) { W.group.remove(b.m); W.balls.splice(i, 1); Sound.squish(); puff(p.x, p.y, p.z, b.hex, 8, 4); }
-  }
-  // squid arms hanging in the deep, only while he is around
-  const swimming = P.pos.z > 60 && P.pos.y < 0;
-  for (const f of W.feelers) {
-    const on = !W.boss.dead && !stars[6]; f.arm.mesh.visible = on; if (!on) continue;
-    const t = Game.time + f.x; f.arm.place(k => [f.x + Math.sin(t * 1.3 + k * 3) * 3.2 * k, -1 - k * 15, f.z + Math.cos(t * 1.1 + k * 2.4) * 3.2 * k]);
-    if (playing && swimming) for (const q of f.arm.at) if (Math.hypot(q[0] - P.pos.x, q[2] - P.pos.z) < 1.2 && Math.abs(q[1] - P.pos.y - 0.7) < 1.3) { hurtPlayer(1, q[0], q[2]); break; }
+    else if (!b.back) { const g = groundAt(next.x, next.y, next.z, 0.1).h, w = waterAt(next.x, next.z); if ((w && next.y < w.y) || next.y < g + 0.1 || rayBlocked(p, next) < 1) { gone = true; if (W.level === 2 && g > -1 && next.y < g + 0.8 && !(w && w.y > g + 0.2)) decal('slime', next.x, g, next.z, 1.1, 5); } }
+    p.copy(next); if (gone) { W.group.remove(b.m); W.balls.splice(i, 1); W.level === 3 ? Sound.land() : Sound.squish(); puff(p.x, p.y, p.z, b.hex, 8, 4); }
   }
 }
 function throwBall(owner, from, to, speed, hex, g = 14) {
@@ -574,7 +578,7 @@ function buildSewer() {
   { const g = new THREE.CylinderGeometry(4, 4.6, 1, 16); deco(g, TX.tin, D.x, D.floor + 0.5, D.z); for (let i = -3; i <= 3; i++) paint(boxGeo(0.3, 0.2, 7, 0), 0x14180c, D.x + i, D.floor + 1.05, D.z); W.solids.push({ x0: D.x - 4, x1: D.x + 4, z0: D.z - 4, z1: D.z + 4, y0: D.floor, y1: D.floor + 1 });
     let was = 0; W.movers.push({ update: t => { if (Player.pos.z < 60 || Player.pos.y > -4 || Game.state === 'title') return; const s = surge(t), k = t % 6; if (k > 2.6 && was <= 2.6) Sound.rumble(); was = k; const n = s > 0 ? 3 : Math.random() < 0.15 ? 1 : 0; for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * 26, m = new THREE.Mesh(bubbleGeo, bubbleMat); m.position.set(D.x + Math.sin(a) * r, Math.max(D.floor + 1, Player.pos.y - rand(4, 16)), D.z + Math.cos(a) * r); W.group.add(m); W.effects.push({ m, v: new V3(0, s > 0 ? 22 : 4, 0), life: 1, gravity: 0 }); } } }); }
   addStar(7, D.x, D.floor + 3, D.z); halo(D.x, D.floor + 3, D.z, 12, 0xffe060, 0.55);
-  for (const [x, z] of [[-13, 118], [15, 76], [22, 104]]) W.feelers.push({ x: D.x + x, z, arm: new Arm(20, 0.95, 0.3) });
+  for (const [x, z] of [[-13, 118], [15, 76], [22, 104]]) W.feelers.push({ x: D.x + x, z, arm: new Arm(84, 1.3, 0.5) });
   sign(0, 17, 26.6, ['THE DEEP', 'BEWARE OF SQUID'], 6, Math.PI);
 
   /* ---- the Big Flush ---- */

@@ -465,9 +465,26 @@ function canGate(x, z) {
   paint(boxGeo(0.25, 2.4, 0.25, 0), 0x8a5e34, x - 5.6, 1.2, z + 1.8); sign(x - 5.6, 2.9, z + 2, ['TRAILER PARK', starsIn(1) + ' / 5 STARS'], 4.2);
   World.gates.push({ level: 1, enter: 'walk', x, y: 0, z, n: [0, 1], need: 0 });
 }
+// THE SNOW GLOBE: the garage fridge stands open, with something cold swirling inside
+function fridgeGate(x, z) {                                       // x centre, z of the door side
+  const color = starsIn(3) >= 5 ? GOLD : 0x8adcff, w = 3.6, back = z - w, W = 0xe4e8ec;
+  for (const s of [-1, 1]) { const px = x + s * (w / 2 - 0.14); paint(boxGeo(0.28, 7.6, w, 0, 0.85), W, px, 3.9, z - w / 2); World.solids.push({ x0: px - 0.14, x1: px + 0.14, z0: back, z1: z, y0: 0, y1: 7.7, noCam: true }); }
+  paint(boxGeo(w, 7.6, 0.25, 0, 0.85), W, x, 3.9, back + 0.12); paint(boxGeo(w, 0.3, w, 0), W, x, 7.6, z - w / 2);
+  paint(boxGeo(w, 0.35, w, 0), W, x, 5.4, z - w / 2); paint(boxGeo(w - 0.1, 1.9, 0.3, 0, 0.9), W, x, 6.6, z + 0.1); paint(boxGeo(0.25, 1.3, 0.3, 0), 0x55595e, x - 1.2, 6.5, z + 0.35);   // freezer half stays shut
+  World.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: back, z1: z + 0.2, y0: 5.2, y1: 7.7, noCam: true }, { x0: x - w / 2, x1: x + w / 2, z0: back - 0.2, z1: back + 0.2, y0: 0, y1: 7.7, noCam: true });
+  // door swung wide, with shelves and leftovers on it
+  const dx = x - w / 2 - 0.1; paint(boxGeo(0.35, 5, 3.4, 0, 0.85), W, dx, 2.65, z + 1.8); World.solids.push({ x0: dx - 0.18, x1: dx + 0.18, z0: z + 0.1, z1: z + 3.5, y0: 0, y1: 5.2, noCam: true });
+  for (const y of [1.2, 2.9]) paint(boxGeo(0.7, 0.2, 3, 0), 0xb8d0dc, dx + 0.45, y, z + 1.8);
+  for (const [dz, y, h, hex] of [[0.8, 1.3, 1.1, 0xd23a30], [1.6, 1.3, 1.3, 0xf0c040], [2.6, 1.3, 0.9, 0x4a9a50], [1, 3, 1.2, 0xf4f4f4], [2.2, 3, 0.8, 0xe88ab0]]) paint(boxGeo(0.42, h, 0.55, 0, 0.8), hex, dx + 0.48, y + h / 2, z + dz);
+  const goo = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.5, 5), new THREE.MeshBasicMaterial({ map: haloTex, color })); goo.position.set(x, 2.65, z - 2.6); World.group.add(goo);
+  const eye = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); eye.position.set(x, 2.6, z - 2.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
+  halo(x, 2.6, z + 0.2, 8, color, 0.55); glowPool(x, 0.24, z + 3, 8, 10, color, 0.55);
+  sign(x + 4.6, 7.4, z - 3.35, ['SNOW GLOBE', starsIn(3) + ' / 5 STARS'], 4.2);
+  World.gates.push({ level: 3, enter: 'fridge', x, y: 0.12, z, r: 1.6, n: [0, 1], need: 0 });
+}
 // LEVEL 2: the manhole in the middle of the circle
 function manhole() {
-  const open = starCount() >= 3, color = open ? starsIn(2) >= 5 ? GOLD : TEAL : RED, r = 1.9;
+  const open = starCount() >= 5, color = open ? starsIn(2) >= 5 ? GOLD : TEAL : RED, r = 1.9;
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 9, 18, 1, true), new THREE.MeshLambertMaterial({ map: TX.brick, side: THREE.BackSide, emissive: new THREE.Color(color).multiplyScalar(0.35) })); shaft.position.y = -4.5; World.group.add(shaft);
   const goo = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); goo.rotation.x = -Math.PI / 2; goo.position.y = -4; World.group.add(goo);
   World.movers.push({ update: t => { goo.rotation.z = t * 1.5; } });
@@ -484,7 +501,7 @@ function manhole() {
     glowShaft(-0.7, -0.5, 0, 1.3, 2, 8, color, 0.55); halo(-0.9, 0.7, 0, 9, color, 0.6); glowPool(0, 0.16, 0, 13, 13, color, 0.55);
     padlock(0.4, 3.1, 0, 1.15);
   }
-  World.gates.push({ level: 2, enter: open ? 'drop' : 'locked', x: 0, y: 0, z: 0, r: 2.2, n: [0, 1], need: 3 });
+  World.gates.push({ level: 2, enter: open ? 'drop' : 'locked', x: 0, y: 0, z: 0, r: 2.2, n: [0, 1], need: 5 });
 }
 
 /* ---------- the neighbourhood ---------- */
@@ -588,7 +605,7 @@ function buildHub() {
   for (const x of [96, 104, 112]) block(x, 10.3, 40, 1.3, 0.8, 26, TX.wood, { tile: 3 });
   block(107.5, 11.1, 30, 10.5, 0.3, 6, TX.wood, { tile: 3 }); for (const [x, s] of [[110.5, 2.4], [107, 1.8]]) crate(x, 28.6, s, 11.4);
   capLine(104, 50, 104, 36, 4, 11.8); capLine(96, 32, 96, 48, 4, 11.8); addCan(105, 31.5, 11.4);
-  { paint(boxGeo(3.6, 7.6, 3.6, 0, 0.85), 0xe4e8ec, 95.6, 3.9, 29); World.solids.push({ x0: 93.8, x1: 97.4, z0: 27, z1: 30.8, y0: 0, y1: 7.7 }); paint(boxGeo(3.5, 0.14, 0.1, 0), 0x6a7278, 95.6, 5.4, 30.84); paint(boxGeo(0.25, 1.6, 0.3, 0), 0x55595e, 94.4, 6.6, 30.95); paint(boxGeo(0.25, 2, 0.3, 0), 0x55595e, 94.4, 4, 30.95); }
+  fridgeGate(95.6, 30.8);
   crate(100, 29.4, 3.2, 0.1); crate(103.6, 28.9, 2.2, 0.1);
   bigCar(66, 40, true, TX.car[0]);
   addPole(86.5, 25.6, 0, 13, TX.tin, 0.3); paint(boxGeo(0.3, 4, 6, 0), 0xffffff, 85, 12.6, 25.6); paint(boxGeo(0.1, 1.6, 2, 0), 0xd23a30, 84.8, 12.2, 25.6); { const g = new THREE.TorusGeometry(0.95, 0.1, 5, 14); g.rotateX(Math.PI / 2); paint(g, 0xff6a2a, 83.8, 11.4, 25.6); } paint(new THREE.IcosahedronGeometry(0.75, 1), 0xe8802c, 78, 0.85, 27);
