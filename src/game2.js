@@ -108,6 +108,13 @@ function animateReggie(dt) {
   else if (P.state === 'cheer') { armA = armB = -2.9; armOut = 0.7; hipY += Math.abs(Math.sin(P.stateT * 9)) * 0.18; }
   else if (P.state === 'ragdoll') { bx = -P.stateT * 9; bz = Math.sin(P.stateT * 13) * 0.9; armA = Math.sin(P.stateT * 17) * 2; armB = -armA - 1; armOut = 1.7; legA = Math.sin(P.stateT * 15) * 1.4; legB = -legA; }
   else if (P.state === 'getup') { const k = smooth((P.stateT - 0.8) / 0.6); bx = -1.5 * (1 - k); hipY = lerp(0.3, 0.72, k); armOut = lerp(1.4, 0.25, k); legA = lerp(-1.4, 0, k); legB = lerp(-1.1, 0, k); }
+  else if (P.state === 'swim') {
+    const fast = clamp(P.swimV / 3, 0, 1), s = clamp(P.strokeT / 0.55, 0, 1), kick = Math.sin(t * (P.swimV > 2 ? 15 : 5)) * (0.2 + fast * 0.25);
+    bx = lerp(0.25, 1.42, P.under ? Math.max(0.7, fast) : fast) - P.pitch;
+    if (P.strokeT < 0.55) { armA = armB = lerp(-3, -0.4, smooth(s)); armOut = 0.2 + Math.sin(s * Math.PI) * 1.6; legA = legB = Math.sin(s * Math.PI) * -0.9; }
+    else { armA = armB = lerp(-0.8, -2.9, fast) + Math.sin(t * 4) * 0.12; armOut = lerp(1.1 + Math.sin(t * 3) * 0.3, 0.2, fast); legA = kick; legB = -kick; }
+    bz = -Input.moveX * 0.3 * fast;
+  }
   else if (P.state === 'star') { armB = -3.0; armA = 0.3; armOut = 0.45; legA = 0.1; legB = -0.1; bz = 0.06; }
   if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
 
@@ -137,7 +144,7 @@ function animateReggie(dt) {
   blob.visible = g.h > -Infinity;
   if (blob.visible) {
     const sl = g.s === null ? slopeAt(P.pos.x, P.pos.z) : { x: 0, z: 0 };
-    blob.position.set(P.pos.x, g.h + 0.06, P.pos.z);
+    blob.position.set(P.pos.x, g.h + (World.day ? 0.12 : 0.06), P.pos.z);
     blob.quaternion.setFromUnitVectors(new V3(0, 0, 1), new V3(-sl.x, 1, -sl.z).normalize());
     blob.scale.setScalar(clamp(1 - (P.pos.y - g.h) * 0.03, 0.55, 1));
   }
@@ -152,7 +159,7 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, pole: null, poleCd: 0, poleH: 0, poleA: 0 });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false });
   }
 };
 /* ---------- pole climbing (Mario 64 style) ---------- */
@@ -214,6 +221,76 @@ function updatePole(dt, inX, inZ) {
   }
 }
 
+/* ---------- swimming (Mario 64 style) ----------
+   Tap jump to stroke, hold it to flutter kick. Stick up dives, down climbs, left and right turn.
+   Health is air: a slice goes every 4 seconds under water and comes back at the surface. */
+const SWIM = { stroke: 4, rhythm: 6.2, max: 11, kick: 5, turn: 2.4, tilt: 1.2, slice: 4, refill: 0.14, float: 0.95, leap: 14.5 };
+function splash(x, y, z, n = 14) {
+  Sound.splash(); puff(x, y + 0.2, z, 0xeafaff, n, 6);
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.08, z); m.renderOrder = 3; World.group.add(m); World.effects.push({ m, ring: true, life: 0.4 });
+}
+function bubbles(n) {
+  const P = Player;
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(bubbleGeo, bubbleMat); m.position.set(P.pos.x + rand(-0.4, 0.4), P.pos.y + 0.9, P.pos.z + rand(-0.4, 0.4)); World.group.add(m);
+    World.effects.push({ m, v: new V3(rand(-0.5, 0.5), rand(1.5, 3), rand(-0.5, 0.5)), life: 0.9, gravity: 0 });
+  }
+}
+const bubbleGeo = new THREE.IcosahedronGeometry(0.13, 0), bubbleMat = new THREE.MeshBasicMaterial({ color: 0xdff8ff });
+function enterWater(w) {
+  const P = Player, fast = P.vel.y < -3;
+  if (P.state !== 'ground' || fast) splash(P.pos.x, w.y, P.pos.z, fast ? 18 : 8);
+  P.sink = P.state === 'pound' ? -9 : Math.max(-9, P.vel.y * 0.4); P.swimV = Math.min(7, Math.hypot(P.vel.x, P.vel.z)); P.pitch = P.sink < -3 ? -0.6 : 0;
+  P.set('swim'); P.jumpType = ''; P.whipT = 0; P.crouching = false; P.ground = null; P.chain = 0; P.buffer = 0; P.strokeT = 9; P.air = 0; World.bank = w.bank;
+}
+function updateSwim(dt) {
+  const P = Player, I = Input, w = waterAt(P.pos.x, P.pos.z);
+  if (!w) { P.set('air'); P.jumpType = ''; P.airT = 0; return; }
+  const top = w.y - SWIM.float, up = P.pos.y > top - 0.2;
+  P.strokeT += dt;
+  P.yaw -= I.moveX * SWIM.turn * dt;
+  P.pitch += clamp(-I.moveY * 1.15 - P.pitch, -SWIM.tilt * 2.2 * dt, SWIM.tilt * 2.2 * dt);
+  if (P.buffer > 0) {
+    P.buffer = 0;
+    if (up && I.moveY < -0.3) {                             // leap out
+      setSpeed(P, P.yaw, 5.5); jump('single', SWIM.leap); splash(P.pos.x, w.y, P.pos.z, 10); Sound.jump(); return;
+    }
+    P.swimV = Math.min(SWIM.max, Math.max(P.swimV, 1.5) + (P.strokeT > 0.32 && P.strokeT < 0.85 ? SWIM.rhythm : SWIM.stroke));
+    P.strokeT = 0; Sound.stroke(); if (!up) bubbles(3);
+  } else if (I.jumpHeld && P.strokeT > 0.5) P.swimV += (SWIM.kick - P.swimV) * Math.min(1, 4 * dt);
+  else P.swimV = Math.max(0, P.swimV - (4 + P.swimV * 0.35) * dt);
+  if (I.pressed.attack && P.whipCd <= 0) { P.whipT = 0.42; P.whipCd = 0.55; Sound.whip(); }
+  P.sink *= Math.exp(-3 * dt);
+  const cp = Math.cos(P.pitch) * P.swimV; setSpeed(P, P.yaw, cp);
+  P.vel.y = Math.sin(P.pitch) * P.swimV + P.sink + (P.swimV < 1.5 ? 0.7 : 0);
+  let wall = null;
+  for (let i = 0; i < 2; i++) {
+    P.pos.addScaledVector(P.vel, dt / 2); wall = pushOut(P.pos, CFG.radius, CFG.height) || wall;
+    const floor = groundAt(P.pos.x, Math.max(P.pos.y, w.y - 30), P.pos.z);
+    // look for the bottom from just above, so steep banks lift him instead of swallowing him
+    const bed = Math.max(floor.h, terrainAt(P.pos.x, P.pos.z)); if (P.pos.y < bed) P.pos.y = bed;
+    if (P.pos.y > top) { P.pos.y = Math.max(top, bed); P.vel.y = Math.min(0, P.vel.y); }
+    if (bed > w.y - 1.0) { P.pos.y = bed; P.set('ground'); P.pitch = 0; setSpeed(P, P.yaw, Math.min(P.swimV, 5)); P.vel.y = 0; return; }   // feet on the bank
+  }
+  if (wall) {
+    P.swimV *= Math.exp(-5 * dt);
+    if (up && P.ledgeCd <= 0 && (P.swimV > 0.4 || I.moveY > 0.3)) { const L = findLedge(P); if (L) { P.pitch = 0; grabLedge(L); return; } }
+  }
+  if (P.pos.y > top - 0.35) {                               // breathing
+    if (P.under) { P.under = false; Sound.gasp(); splash(P.pos.x, w.y, P.pos.z, 4); }
+    refillAir(dt);
+  } else {
+    P.under = true; P.air += dt; if (Math.random() < dt * 1.6) { bubbles(1); if (Math.random() < 0.4) Sound.glub(); }
+    if (P.air >= SWIM.slice) { P.air = 0; P.health--; HUD.last = ''; if (P.health <= 0) Game.die('drown'); }
+    P.beep = (P.beep || 0) - dt; if (P.health <= 2 && P.beep <= 0) { P.beep = 1.1; Sound.lowAir(); HUD.toast('Come up for air!', 1); }
+  }
+}
+function refillAir(dt) {
+  const P = Player; P.air = Math.min(0, P.air) - dt;
+  if (P.air < -SWIM.refill) { P.air = 0; if (P.health < CFG.maxHealth) { P.health++; Sound.tone(700 + P.health * 60, 760 + P.health * 60, 0.06, 'sine', 0.08); } }
+}
+
 /* ---------- ledge grab (Mario 64 style) ---------- */
 // A ledge is the top edge of a block Reggie faces, within arm's reach, with room to stand on it.
 function findLedge(P) {
@@ -237,6 +314,15 @@ function findLedge(P) {
     return { s, n, x: ex, z: ez, floor };
   }
   return null;
+}
+// still going up, and this jump will bring an edge within reach: keep rising instead of wall sliding
+function risingToLedge(P) {
+  if (P.vel.y <= 1.5) return false;
+  const apex = P.pos.y + (P.vel.y ** 2 - 2.25) / (2 * CFG.gravity);
+  for (let y = P.pos.y; ; y += 0.8) {
+    if (findLedge({ pos: { x: P.pos.x, y: Math.min(y, apex), z: P.pos.z }, yaw: P.yaw })) return true;
+    if (y >= apex) return false;
+  }
 }
 function grabLedge(L) {
   const P = Player;
@@ -328,6 +414,14 @@ function updatePlayer(dt, camYaw) {
   if (P.state === 'getup') { if (P.stateT > 1.5) { P.set('ground'); P.invuln = 0.5; } return; }
   P.ledgeCd -= dt;
   P.poleCd -= dt;
+  if (P.state === 'swim') { updateSwim(dt); return; }
+  const water = World.waters.length ? waterAt(P.pos.x, P.pos.z) : null;
+  if (water && !['hang', 'climb', 'pole', 'handstand'].includes(P.state)) {
+    const deep = water.y - P.pos.y;
+    if (P.state === 'ground' || P.state === 'slide' ? deep > 1.25 : deep > 0.8 && P.vel.y <= 0) { enterWater(water); return; }
+    if (deep > 0) refillAir(dt);
+  }
+  const wade = water && P.state === 'ground' ? clamp(1 - (water.y - P.pos.y) * 0.45, 0.45, 1) : 1;
   if (P.state === 'hang' || P.state === 'climb') { updateLedge(dt, inX, inZ); return; }
   if (P.state === 'pole' || P.state === 'handstand') { updatePole(dt, inX, inZ); return; }
   if (P.state === 'air' && P.poleCd <= 0) { const q = findPole(P); if (q) { grabPole(q); return; } }
@@ -355,7 +449,7 @@ function updatePlayer(dt, camYaw) {
       setSpeed(P, P.yaw, sp);
     } else if (mag > 0.1) {
       P.yaw = turnToward(P.yaw, inYaw, (sp < 3 ? 25 : 11) * dt);
-      const target = CFG.run * mag;
+      const target = CFG.run * mag * wade;
       sp = sp < target ? Math.min(target, sp + CFG.accel * dt) : Math.max(target, sp - 14 * dt);
       setSpeed(P, P.yaw, sp);
     } else {
@@ -448,7 +542,7 @@ function updatePlayer(dt, camYaw) {
       if (P.state === 'air' && into < -3.5 && P.airT > 0.08) {
         const ahead = P.pos.y + 0.6;
         const same = P.lastWall && P.lastWall.x * wall.x + P.lastWall.z * wall.z > 0.9;
-        if (!same && !(P.ledgeCd <= 0 && findLedge(P)) && groundAt(P.pos.x, ahead - CFG.step, P.pos.z).h < P.pos.y - 0.5) {
+        if (!same && !(P.ledgeCd <= 0 && (findLedge(P) || risingToLedge(P))) && groundAt(P.pos.x, ahead - CFG.step, P.pos.z).h < P.pos.y - 0.5) {
           P.wallN = wall; P.set('wall'); P.vel.set(0, Math.min(P.vel.y, 2), 0); Sound.land();
           if (P.buffer > 0) P.stateT = 0;
         }
@@ -459,7 +553,7 @@ function updatePlayer(dt, camYaw) {
   }
 
   // hazards
-  if (P.pos.y < -5) Game.die(true);
+  if (P.pos.y < -5 && Game.where === 'level') Game.die(true);
 }
 
 function land(mag) {
@@ -891,6 +985,10 @@ function updateCamera(dt, snap) {
     const d = angDiff(P.yaw, Cam.yaw);
     if (Math.abs(d) < 2.3) Cam.yaw += d * 0.7 * dt;
   }
+  if (P.state === 'swim' && Cam.idle > 0.7) {               // stay behind him, since the stick steers his nose
+    Cam.yaw += angDiff(P.yaw, Cam.yaw) * Math.min(1, 2.6 * dt);
+    Cam.pitch += ((P.under ? 0.16 - P.pitch * 0.55 : 0.3) - Cam.pitch) * Math.min(1, 2 * dt);
+  }
   const tgt = new V3(P.pos.x, P.pos.y + 1.4, P.pos.z);
   if (snap) Cam.look.copy(tgt);
   else {
@@ -905,7 +1003,8 @@ function updateCamera(dt, snap) {
   const free = Math.max(2.2, rayBlocked(Cam.look, want, true) * Cam.dist - 0.4);
   Cam.cur = snap || free < Cam.cur ? free : lerp(Cam.cur, free, 1 - Math.exp(-4 * dt));
   camera.position.copy(Cam.look).addScaledVector(off, Cam.cur);
-  if (World.terrain) camera.position.y = Math.max(camera.position.y, World.terrain(camera.position.x, camera.position.z) + 0.6);
+  if (World.terrain) camera.position.y = Math.max(camera.position.y, (World.day ? terrainAt : World.terrain)(camera.position.x, camera.position.z) + 0.6);
+  { const w = waterAt(camera.position.x, camera.position.z); if (w && Math.abs(camera.position.y - w.y) < 0.35) camera.position.y = w.y + (P.under ? -0.35 : 0.35); }  // never split the surface
   if (Cam.shake > 0) { Cam.shake -= dt; camera.position.x += rand(-1, 1) * Cam.shake * 0.5; camera.position.y += rand(-1, 1) * Cam.shake * 0.5; }
   camera.lookAt(Cam.look);
 }
@@ -942,6 +1041,7 @@ const HUD = {
     this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
     $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 2);
     const H = Player.health, inLevel = Game.where === 'level';
+    $('dialwrap').style.filter = Player.under && H <= 2 && Game.time % 0.5 < 0.25 ? 'brightness(1.9)' : '';
     const key = [H, Game.lives, World.capCount, World.sliceCount, stars.join(), inLevel, Input.pad].join('|');
     if (key === this.last) return; this.last = key;
     const col = H > 5 ? '#46c8ff' : H > 3 ? '#58d858' : H > 1 ? '#ffc828' : '#ff4030';
@@ -958,9 +1058,10 @@ const HUD = {
 const Game = {
   state: 'title', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null,
   load(where) {
-    if (World) scene.remove(World.group);
+    const fade = $('fade'); fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = 'opacity .55s'; fade.style.opacity = 0;
+    if (World) { scene.remove(World.group); World.group.traverse(o => { if (o.geometry && o.geometry !== capGeo && o.geometry !== canBodyGeo && o.geometry !== blob.geometry) o.geometry.dispose(); }); }
     where === 'hub' ? buildHub() : buildLevel();
-    this.where = where; scene.add(World.group);
+    this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the star!', 3); };
     Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; updateCamera(0.016, true);
@@ -968,7 +1069,7 @@ const Game = {
   },
   start() {
     goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
-    HUD.toast('Find the glowing trash can', 3.5);
+    HUD.toast('Something is glowing by the old rental', 4);
   },
   pause(on) {
     this.state = on ? 'pause' : 'play'; $('pause').style.display = on ? 'flex' : 'none';
@@ -986,7 +1087,7 @@ const Game = {
   die(fell) {
     if (this.state !== 'play') return;
     this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = '';
-    $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell ? 'SPLOOSH!' : 'OUCH!';
+    $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell ? 'SPLOOSH!' : 'OUCH!';
     $('sub').textContent = this.lives <= 0 ? 'Your stars are safe.' : '';
     $('banner').style.display = 'flex';
   },
@@ -1019,11 +1120,16 @@ const Game = {
       this.doorCd -= dt;
       for (const d of World.gates) {
         const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = stars.filter(Boolean).length;
-        if (d.enter === 'top') {                               // hop into the giant can
-          if (dist < d.r && Math.abs(P.pos.y - d.y) < 0.3 && P.state !== 'air') { Sound.appear(); puff(d.x, d.y + 0.5, d.z, 0x1fe0c8, 16, 5); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); break; }
-        } else if (dist < d.r + 1.2 && Math.abs(P.pos.y - d.y) < 2 && this.doorCd <= 0) {
+        if (d.enter === 'walk') {                              // into the knocked-over can
+          if (Math.abs(P.pos.x - d.x) < 1.4 && P.pos.z < d.z - 0.9 && P.pos.z > d.z - 4 && P.pos.y < 2) { Sound.appear(); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); break; }
+        } else if (d.enter === 'drop') {                       // down the manhole
+          if (dist < 1.95 && P.pos.y < -0.15) {
+            const k = Math.min(1, 1.35 / (dist || 1)); P.pos.x = d.x + (P.pos.x - d.x) * k; P.pos.z = d.z + (P.pos.z - d.z) * k;
+            if (P.pos.y < -3) { this.arrive('star', 2); HUD.toast('The sewer level is coming soon', 3.5); break; }
+          }
+        } else if (dist < d.r + 1.4 && Math.abs(P.pos.y - d.y) < 2 && this.doorCd <= 0) {
           this.doorCd = 3; Sound.land();
-          HUD.toast(have < d.need ? 'Need ' + d.need + ' stars' : d.level ? 'Level ' + d.level + ' is coming soon' : 'It will open in a later update', 2.5);
+          HUD.toast(have < d.need ? 'Need ' + d.need + ' stars' : 'It will open in a later update', 2.5);
         }
       }
     } else if (this.state === 'dead') {
@@ -1031,7 +1137,8 @@ const Game = {
       if (this.t > 2.2) {
         this.endBanner();
         if (this.lives <= 0) this.lives = CFG.startLives;
-        this.state = 'play'; this.load('hub'); this.arrive('died');
+        const bank = this.where === 'hub' ? World.bank : null;
+        this.state = 'play'; this.load('hub'); bank ? this.washUp(bank) : this.arrive('died');
       }
     } else if (this.state === 'star') {
       this.t += dt;
@@ -1058,13 +1165,18 @@ const Game = {
   },
   doorCd: 0,
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
-  arrive(kind) {
-    const d = World.gates.find(g => g.level === 1), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk';
-    const x = d.x + n.x * (walk ? 5 : 2.8), z = d.z + n.z * (walk ? 5 : 2.8);
-    P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : d.y + 0.4, z), Math.atan2(n.x, n.z));
-    if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 5, 12, n.z * 5); Sound.triple(); }
-    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * 8, 8, n.z * 8); P.bounced = false; Sound.hurt(); }
-    Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; updateCamera(0.016, true);
+  arrive(kind, level = 1) {
+    const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
+    const x = d.x + n.x * out, z = d.z + n.z * out;
+    P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : 0.4, z), Math.atan2(n.x, n.z));
+    if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 7, level === 2 ? 15 : 11.5, n.z * 7); Sound.triple(); }
+    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * 10, 8, n.z * 10); P.bounced = false; Sound.hurt(); }
+    Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; Cam.idle = 0; updateCamera(0.016, true);
+  },
+  // washed up on the bank, coughing up water (the sewer will use this too)
+  washUp(bank) {
+    const P = Player; P.reset(new V3(bank[0], terrainAt(...bank), bank[1]), 0); P.set('getup'); Cam.yaw = Math.PI; Cam.pitch = 0.35; Cam.idle = 0; updateCamera(0.016, true);
+    Sound.splash(); Sound.gasp(); puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xbfeaff, 12, 4);
   },
   cans() {
     const P = Player;
@@ -1102,7 +1214,6 @@ function spin(dt) {
   glowMat.opacity = 0.45 + Math.sin(t * 3.4) * 0.3; canMat.emissive.setScalar(0.12 + Math.sin(t * 3.4) * 0.09);
   for (const c of World.slices) { c.m.rotation.y += dt * 2; }
   for (const s of World.stars) if (s.live) { s.delay -= dt; s.m.rotation.y += dt * 2.2; s.m.position.y = s.y + Math.sin(t * 2.5) * 0.2; if (Math.random() < dt * 8 && !stars[s.i]) puff(s.m.position.x + rand(-1, 1), s.m.position.y + rand(-1, 1), s.m.position.z + rand(-1, 1), 0xfff4a0, 1, 0.5); }
-  if (World.portal) World.portal.material.opacity = 0.82 + Math.sin(t * 3) * 0.12;
 }
 
 let lastT = performance.now(), acc = 0;
@@ -1139,8 +1250,8 @@ function tick(dt) {
     HUD.update(dt);
   } else Input.pressed = {};
 
-  sun.position.set(Player.pos.x + 30, Player.pos.y + 42, Player.pos.z + 22); sun.target.position.copy(Player.pos);
-  sky.position.copy(camera.position);
+  sun.position.set(Player.pos.x + (World.day ? 18 : 30), Player.pos.y + 42, Player.pos.z + (World.day ? 30 : 22)); sun.target.position.copy(Player.pos);
+  sky.position.copy(camera.position); sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
   renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);
 }

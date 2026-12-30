@@ -139,6 +139,11 @@ const Sound = {
   dive() { this.noise(0.25, 500, 0.4); },
   pound() { this.tone(140, 30, 0.45, 'sawtooth', 0.35); this.noise(0.4, 150, 0.8); },
   land() { this.noise(0.07, 250, 0.2); },
+  splash() { this.noise(0.45, 900, 0.6); this.noise(0.3, 2600, 0.3, 0.05); this.tone(300, 90, 0.25, 'sine', 0.2); },
+  stroke() { this.noise(0.3, 420, 0.35); this.tone(180, 320, 0.2, 'sine', 0.1); },
+  glub() { this.tone(260, 520, 0.09, 'sine', 0.12); this.tone(340, 640, 0.09, 'sine', 0.1, 0.1); },
+  lowAir() { this.tone(988, 988, 0.09, 'square', 0.16); this.tone(740, 740, 0.12, 'square', 0.16, 0.13); },
+  gasp() { this.noise(0.25, 1500, 0.35); },
   plink() { this.tone(1800, 300, 0.09, 'square', 0.2); this.noise(0.05, 3000, 0.4); },
   aim() { this.tone(880, 880, 0.06, 'square', 0.08); this.tone(880, 880, 0.06, 'square', 0.08, 0.6); },
   cap() { this.tone(1318, 1318, 0.07, 'square', 0.12); this.tone(1976, 1976, 0.16, 'square', 0.12, 0.06); },
@@ -161,6 +166,14 @@ const Sound = {
     this.musicT += 0.19; if (this.musicT < 0) this.musicT = 0.19;
     const bass = [110, 0, 165, 0, 131, 0, 196, 0, 98, 0, 147, 0, 123, 0, 165, 185];
     const lead = [440, 0, 523, 587, 0, 523, 440, 0, 392, 0, 440, 494, 0, 392, 330, 0, 440, 0, 523, 659, 0, 587, 523, 0, 494, 440, 392, 0, 440, 0, 0, 0];
+    if (World.day) {                                 // sunny stroll for the street
+      const db = [131, 0, 196, 0, 165, 0, 196, 0, 175, 0, 220, 0, 196, 0, 147, 165], dl = [659, 0, 784, 0, 880, 784, 659, 0, 698, 0, 880, 0, 784, 0, 587, 0, 659, 0, 784, 1046, 0, 988, 880, 0, 784, 698, 659, 0, 523, 0, 0, 0];
+      const q = db[this.step % 16], m = dl[this.step % 32];
+      if (q) this.tone(q, q, 0.2, 'triangle', 0.1);
+      if (m && (this.step % 128) >= 32) this.tone(m, m, 0.16, 'triangle', 0.06);
+      if (this.step % 4 === 2) this.noise(0.03, 7000, 0.05);
+      this.step++; return;
+    }
     const b = bass[this.step % 16], l = lead[this.step % 32];
     if (b) this.tone(b, b, 0.17, 'triangle', 0.11);
     if (l && (this.step % 64) >= 16) this.tone(l, l, 0.14, 'square', 0.03);
@@ -333,14 +346,42 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 16, 12), new THREE.Mesh
   })
 }));
 scene.add(sky);
+// two moods: a sunny day on Reggie's street, dusk in the scrapyard
+const duskSky = sky.material.map;
+const daySky = canvasTex(8, 128, g => {
+  const gr = g.createLinearGradient(0, 0, 0, 66);
+  gr.addColorStop(0, '#1f6fd0'); gr.addColorStop(0.55, '#55aeee'); gr.addColorStop(1, '#c6e8fa'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128);
+});
+const cloudTex = canvasTex(128, 64, g => {
+  for (const [c, oy] of [['#c4d8ea', 5], ['#ffffff', 0]]) { g.fillStyle = c; for (const [x, y, r] of [[28, 42, 13], [46, 32, 17], [68, 27, 20], [90, 34, 16], [106, 43, 11], [66, 44, 16]]) { g.beginPath(); g.arc(x, y + oy - (oy ? 0 : 2), r - 1, 0, 7); g.fill(); } }
+}, false);
+const sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, '#ffffff'); r.addColorStop(0.3, '#fff6c0'); r.addColorStop(0.42, 'rgba(255,236,150,.45)'); r.addColorStop(1, 'rgba(255,230,140,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, false), transparent: true, depthWrite: false, fog: false }));
+sunDisc.scale.setScalar(120); scene.add(sunDisc);
+const Mood = { fog: new THREE.Color(), near: 65, far: 175, under: false };
+function setMood(day) {
+  sky.material.map = day ? daySky : duskSky; sunDisc.visible = day;
+  hemi.color.set(day ? 0xe6f4ff : 0xbcd8ff); hemi.groundColor.set(day ? 0xa8b88a : 0x9a6a48); hemi.intensity = day ? 1.9 : 1.55;
+  sun.color.set(day ? 0xfff3d2 : 0xffc680); sun.intensity = day ? 1.9 : 2.1;
+  Mood.fog.set(day ? 0xc2e4f8 : 0xf0a878); Mood.near = day ? 190 : 65; Mood.far = day ? 560 : 175; Mood.under = null;
+}
+// thick blue-green haze while the lens is below the surface
+function moodCamera() {
+  const w = waterAt(camera.position.x, camera.position.z), under = !!w && camera.position.y < w.y;
+  if (under !== Mood.under) {
+    Mood.under = under; sky.visible = !under; sunDisc.visible = !under && World.day; for (const c of World.clouds) c.visible = !under;
+    if (under) { scene.fog.color.set(w.fog); scene.fog.near = 2; scene.fog.far = 58; scene.background = new THREE.Color(w.fog); }
+    else { scene.fog.color.copy(Mood.fog); scene.fog.near = Mood.near; scene.fog.far = Mood.far; scene.background = null; }
+    document.getElementById('wet').style.opacity = under ? 1 : 0;
+  }
+}
 
 let World = null;
 function newWorld() {
-  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], gates: [], holes: [], terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
+  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], gates: [], holes: [], waters: [], clouds: [], cell: 80, day: false, terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
 }
 function addStatic(geo, material) {
   geo.computeBoundingBox();
-  const b = geo.boundingBox, key = material.uuid + Math.floor((b.min.x + b.max.x) / 80) + ',' + Math.floor((b.min.z + b.max.z) / 80);
+  const b = geo.boundingBox, key = material.uuid + Math.floor((b.min.x + b.max.x) / World.cell) + ',' + Math.floor((b.min.z + b.max.z) / World.cell);
   if (!World.statics.has(key)) World.statics.set(key, { material, list: [] });
   World.statics.get(key).list.push(geo);
 }

@@ -21,9 +21,11 @@ canvas{display:block}
 #tr{position:absolute;right:2vw;top:2vh;text-align:right;font-size:5vh;line-height:1.25}
 #caprow b{color:#d8e0ee}#pierow b{color:#ff9a3c}#starrow b{color:#ffd428}
 #toast{position:absolute;left:0;right:0;bottom:11vh;text-align:center;font-size:4.2vh;color:#ffe060;transition:opacity .25s;opacity:0}
+#fade{position:fixed;inset:0;background:#0c0814;opacity:0;pointer-events:none}
+#wet{position:fixed;inset:0;background:radial-gradient(rgba(60,190,220,.05),rgba(0,50,90,.45));opacity:0;pointer-events:none}
 #flash{position:fixed;inset:0;background:#e02010;opacity:0;pointer-events:none}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2vh;overflow:auto}
-#title{justify-content:flex-end;padding-bottom:6vh;background:linear-gradient(rgba(20,12,36,.55),rgba(20,12,36,0) 40%,rgba(20,12,36,0) 65%,rgba(20,12,36,.8))}
+#title{justify-content:flex-end;padding-bottom:6vh;background:linear-gradient(rgba(20,40,90,.28),rgba(20,12,36,0) 40%,rgba(20,12,36,0) 65%,rgba(20,12,36,.8))}
 #menu{display:flex;gap:3vh;flex-wrap:wrap;justify-content:center;align-items:center}
 #menu button{min-width:34vh;font-size:4vh;padding:1.4vh 4vh}
 #menu button.sel,#menu button:hover{outline:5px solid #ffd428;transform:translateY(-3px) scale(1.05)}
@@ -52,6 +54,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
 </style>
 </head>
 <body>
+<div id="wet"></div><div id="fade"></div>
 <div id="hud" style="display:none">
   <div id="tl"><canvas id="face" width="64" height="64"></canvas><span class="o" id="lives">x 3</span></div>
   <div id="dialwrap"><svg id="dial" viewBox="-50 -50 100 100" style="overflow:visible;width:100%;height:100%"></svg></div>
@@ -95,6 +98,8 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <tr><td>Handstand flip</td><td colspan="2">keep pushing up at an open pole top, then jump</td></tr>
     <tr><td>Trash cans</td><td colspan="2">smash with any attack or a stomp</td></tr>
     <tr><td>Leave with an old star</td><td>X beside it</td><td>E beside it</td></tr>
+    <tr><td>Swim</td><td colspan="2">tap jump to stroke, hold to kick; stick up dives, down climbs</td></tr>
+    <tr><td>Leap out of water</td><td colspan="2">at the surface, pull down and jump</td></tr>
     <tr><td>Rollout</td><td colspan="2">jump as your dive lands</td></tr>
   </table>
   <button id="howback">BACK</button>
