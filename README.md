@@ -17,6 +17,10 @@ Or download `index.html` and open it in a browser. It runs offline.
 | Side somersault | reverse direction, then jump | |
 | Wall kick | jump into a wall, jump again | |
 | Ledge grab | jump at a ledge, then push in or jump to climb; pull back or crouch to drop | |
+| Climb poles, trees, pipes | jump into one, stick up / down; jump leaps off | |
+| Handstand flip | keep pushing up at an open pole top, then jump | |
+| Trash cans | smash with any attack or a stomp | |
+| Frame-rate counter | Select / View | F |
 | Rollout | jump as your dive lands | |
 
 ## Editing

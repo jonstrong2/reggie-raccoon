@@ -48,7 +48,7 @@ const Input = {
   keys: {}, pressed: {}, mx: 0, my: 0, pad: false, prevPad: [],
   moveX: 0, moveY: 0, camX: 0, camY: 0, jumpHeld: false, crouchHeld: false
 };
-const KEYMAP = { Space: 'jump', KeyE: 'attack', ShiftLeft: 'crouch', ShiftRight: 'crouch', KeyC: 'crouch', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute' };
+const KEYMAP = { Space: 'jump', KeyE: 'attack', ShiftLeft: 'crouch', ShiftRight: 'crouch', KeyC: 'crouch', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute', KeyF: 'fps' };
 addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'Enter' || e.code.startsWith('Arrow')) e.preventDefault();
   if (!Input.keys[e.code] && KEYMAP[e.code]) Input.pressed[KEYMAP[e.code]] = true;
@@ -89,6 +89,7 @@ function pollInput() {
     if (edge(1) || edge(6) || edge(7)) Input.pressed.crouch = true;
     if (edge(9)) { Input.pressed.pause = true; Input.pressed.start = true; }
     if (edge(0)) Input.pressed.start = true;
+    if (edge(8)) Input.pressed.fps = true;
     Input.prevPad = b;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
@@ -309,7 +310,7 @@ sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 140 });
 sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.04;
 scene.add(hemi, sun, sun.target);
-scene.fog = new THREE.Fog(0xf0a878, 60, 190);
+scene.fog = new THREE.Fog(0xf0a878, 65, 175);
 
 // dusk sky dome with painted clouds and a ring of low hills
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 16, 12), new THREE.MeshBasicMaterial({
@@ -331,14 +332,16 @@ scene.add(sky);
 
 let World = null;
 function newWorld() {
-  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
+  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], doors: [], terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
 }
 function addStatic(geo, material) {
-  if (!World.statics.has(material)) World.statics.set(material, []);
-  World.statics.get(material).push(geo);
+  geo.computeBoundingBox();
+  const b = geo.boundingBox, key = material.uuid + Math.floor((b.min.x + b.max.x) / 80) + ',' + Math.floor((b.min.z + b.max.z) / 80);
+  if (!World.statics.has(key)) World.statics.set(key, { material, list: [] });
+  World.statics.get(key).list.push(geo);
 }
 function flushStatics() { // merge geometry per material to keep draw calls low
-  for (const [m, list] of World.statics) {
+  for (const { material: m, list } of World.statics.values()) {
     const mesh = new THREE.Mesh(THREE.mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g)), m);
     mesh.castShadow = mesh.receiveShadow = true; World.group.add(mesh);
   }
@@ -366,7 +369,8 @@ function deco(geo, tex, x, y, z, ry = 0, rz = 0) {
   if (!geo.attributes.color) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count * 3).fill(1), 3));
   addStatic(geo, vmat(tex));
 }
-function car(x, z, tex, alongX = true, y = 0) {
+function car(x, z, tex, alongX = true, y) {
+  if (y === undefined) y = Math.max(0, terrainAt(x, z));
   const w = alongX ? 4.4 : 2.2, d = alongX ? 2.2 : 4.4;
   block(x, y + 0.35, z, w, 0.8, d, tex, { ghost: true, tile: 3 }); World.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + 1.15 });
   block(x + (alongX ? -0.3 : 0), y + 1.15, z + (alongX ? 0 : -0.3), alongX ? 2.2 : 2, 0.85, alongX ? 2 : 2.2, TX.glass, { tile: 2 });
@@ -406,6 +410,13 @@ function groundAt(x, y, z, r = CFG.radius * 0.7) {
     const t = topAt(s, cx, cz);
     if (t <= y + CFG.step && t > h) { h = t; hit = s; }
   }
+  const th = terrainAt(x, z);
+  if (th <= y + CFG.step && th > h) { h = th; hit = null; }
+  for (const w of World.wires) {
+    const dx = w.x1 - w.x0, dz = w.z1 - w.z0, t = clamp(((x - w.x0) * dx + (z - w.z0) * dz) / (dx * dx + dz * dz), 0, 1);
+    const px = w.x0 + dx * t, pz = w.z0 + dz * t;
+    if (w.y <= y + CFG.step && w.y > h && (x - px) ** 2 + (z - pz) ** 2 < 0.3) { h = w.y; hit = { wire: true, px, pz }; }
+  }
   return { h, s: hit };
 }
 // push a vertical cylinder out of walls; returns the wall normal if it touched one
@@ -426,11 +437,15 @@ function pushOut(p, r, h) {
   }
   return n;
 }
-function rayBlocked(a, b) { // fraction along a->b of the first solid hit (1 = clear)
+function rayBlocked(a, b, forCamera) { // fraction along a->b of the first hit (1 = clear)
   const o = [a.x, a.y, a.z], d = [b.x - a.x, b.y - a.y, b.z - a.z];
   let best = 1;
+  if (World.terrain) for (let i = 1; i <= 14; i++) {
+    const t = i / 14, th = World.terrain(o[0] + d[0] * t, o[2] + d[2] * t);
+    if (th > 0.05 && o[1] + d[1] * t < th + (forCamera ? 0.5 : 0)) { best = (i - 1) / 14; break; }
+  }
   for (const s of World.solids) {
-    if (s.ramp) continue;
+    if (s.ramp || (forCamera && s.noCam)) continue;
     const lo = [s.x0, s.y0, s.z0], hi = [s.x1, s.y1, s.z1];
     let t0 = 0, t1 = best, ok = true;
     for (let i = 0; i < 3 && ok; i++) {
@@ -452,10 +467,10 @@ const capSide = canvasTex(32, 32, g => {
 const capGeo = (() => { const g = new THREE.CylinderGeometry(0.34, 0.38, 0.12, 10); g.rotateX(Math.PI / 2); return g; })();
 const capMats = [flat(0xe8c040), new THREE.MeshLambertMaterial({ map: capSide, emissive: 0x333333 }), new THREE.MeshLambertMaterial({ map: capSide, emissive: 0x333333 })];
 function addCap(x, z, y) {
-  if (y === undefined) { const g = groundAt(x, 40, z, 0.2).h; y = (g === -Infinity ? 0 : g) + 0.7; }
+  if (y === undefined) { const g = groundAt(x, 60, z, 0.2).h; y = (g === -Infinity ? 0 : g) + 0.7; }
   for (const s of World.solids) if (!s.ramp && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && y > s.y0 && y < s.y1) y = s.y1 + 0.7;
   const m = new THREE.Mesh(capGeo, capMats); m.position.set(x, y, z); World.group.add(m);
-  const c = { m, live: true }; World.caps.push(c); return c;
+  const c = { m, live: true, safe: m.position.clone() }; World.caps.push(c); return c;
 }
 function capLine(x0, z0, x1, z1, n, y0, y1, arc = 0) {
   for (let i = 0; i < n; i++) {
@@ -490,175 +505,67 @@ function addStar(i, x, y, z) {
   World.stars.push({ i, m, y, live: true, delay: 0 });
 }
 
-/* ---------- level: hub (Reggie's den) ---------- */
+/* ---------- trash cans: smash one for five bottlecaps ---------- */
+const canMat = new THREE.MeshLambertMaterial({ map: TX.tin, emissive: 0x333018 });
+const glowTex = canvasTex(32, 32, g => { const r = g.createRadialGradient(16, 16, 3, 16, 16, 16); r.addColorStop(0, 'rgba(255,230,120,.9)'); r.addColorStop(1, 'rgba(255,200,60,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); }, false);
+const glowMat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+// one mesh for the ribbed body, to keep draw calls down
+const canBodyGeo = (() => {
+  const parts = [new THREE.CylinderGeometry(0.62, 0.52, 1.2, 10).translate(0, 0.6, 0)];
+  for (const h of [0.28, 0.62, 0.96]) parts.push(new THREE.CylinderGeometry(0.56 + h * 0.09, 0.56 + h * 0.09, 0.07, 10, 1, true).translate(0, h, 0));
+  return THREE.mergeGeometries(parts);
+})();
+function addCan(x, z, y) {
+  if (y === undefined) y = Math.max(0, terrainAt(x, z));
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const body = new THREE.Mesh(canBodyGeo, canMat); body.castShadow = true; g.add(body);
+  const lid = new THREE.Group(); lid.position.set(0.1, 1.36, 0); lid.rotation.z = -0.3;
+  lid.add(new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.1, 10), canMat));
+  g.add(lid);
+  const glow = new THREE.Sprite(glowMat); glow.position.y = 1.35; glow.scale.setScalar(1.9); g.add(glow);
+  World.group.add(g);
+  const solid = { x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5, y0: y, y1: y + 1.25, can: true };
+  World.solids.push(solid);
+  World.cans.push({ x, y, z, g, solid, live: true });
+}
+function breakCan(c) {
+  if (!c.live) return;
+  c.live = false; World.group.remove(c.g);
+  World.solids.splice(World.solids.indexOf(c.solid), 1);
+  Sound.crash(); puff(c.x, c.y + 0.9, c.z, 0xd0d6dc, 12, 5);
+  spillCaps(c.x, c.y + 1, c.z, 5);
+}
+// caps that pop out, bounce, then wait to be picked up
+function spillCaps(x, y, z, n) {
+  const turn = rand(0, 6.28);
+  for (let i = 0; i < n; i++) {
+    const c = addCap(x, z, y), a = turn + i / n * 6.283;
+    c.m.position.set(x, y, z); c.v = new V3(Math.cos(a) * 3.2, 7.5, Math.sin(a) * 3.2); c.wait = 0.45;
+  }
+}
+function updateCapPhysics(dt) {
+  for (const c of World.caps) {
+    if (!c.v) continue;
+    const p = c.m.position; c.wait -= dt; c.v.y -= 22 * dt;
+    const nx = p.x + c.v.x * dt, nz = p.z + c.v.z * dt;
+    const inWall = World.solids.some(s => !s.ramp && nx > s.x0 && nx < s.x1 && nz > s.z0 && nz < s.z1 && p.y > s.y0 && p.y < s.y1 - 0.3);
+    if (inWall) c.v.x = c.v.z = 0; else { p.x = nx; p.z = nz; }
+    p.y += c.v.y * dt;
+    const g = groundAt(p.x, p.y, p.z, 0.2).h;
+    if (c.v.y < 0 && p.y < g + 0.6) { p.y = g + 0.6; if (c.v.y > -4) c.v = null; else { c.v.y *= -0.4; c.v.x *= 0.5; c.v.z *= 0.5; } }
+    else if (p.y < -5) { c.v = null; p.set(c.safe.x, c.safe.y, c.safe.z); }
+  }
+}
+
+/* ---------- signs ---------- */
 function signTexture(lines, bg = '#5a3a1c') {
   return canvasTex(128, 64, g => {
     g.fillStyle = bg; g.fillRect(0, 0, 128, 64); g.strokeStyle = '#2a1808'; g.lineWidth = 5; g.strokeRect(0, 0, 128, 64);
     g.fillStyle = '#ffe070'; g.textAlign = 'center';
-    lines.forEach((l, i) => { g.font = 'bold ' + (i ? 13 : 17) + 'px Arial'; g.fillText(l, 64, 27 + i * 21); });
+    lines.forEach((l, i) => { g.font = 'bold ' + (i ? 13 : 17) + 'px Arial'; g.fillText(l, 64, 27 + i * 21, 118); });
   }, false);
 }
 function sign(x, y, z, lines, w = 4, ry = 0) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), new THREE.MeshBasicMaterial({ map: signTexture(lines) }));
   m.position.set(x, y, z); m.rotation.y = ry; World.group.add(m);
-}
-function buildHub() {
-  World = newWorld();
-  World.spawn.set(0, 0, 7);
-  block(0, -2, 0, 28, 2, 28, TX.dirt, { tile: 4 });
-  block(0, 0, -14.5, 30, 7, 1, TX.fence, { tile: 3 }); block(0, 0, 14.5, 30, 7, 1, TX.fence, { tile: 3 });
-  block(-14.5, 0, 0, 1, 7, 28, TX.fence, { tile: 3 }); block(14.5, 0, 0, 1, 7, 28, TX.fence, { tile: 3 });
-  // trailer doorway into level 1
-  block(-4, 0, -11, 4, 5, 3, TX.trailer, { tile: 5 }); block(4, 0, -11, 4, 5, 3, TX.trailer, { tile: 5 });
-  block(0, 3.6, -11, 4, 1.4, 3, TX.trailer, { tile: 5 }); block(0, 0, -12.6, 4, 3.6, 0.4, TX.wood);
-  const portal = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.6), new THREE.MeshBasicMaterial({
-    map: canvasTex(64, 64, g => { for (let r = 46; r > 0; r -= 5) { g.fillStyle = `hsl(${30 + r * 3},90%,${70 - r}%)`; g.beginPath(); g.arc(32, 32, r, 0, 7); g.fill(); } g.fillStyle = '#ffd428'; g.font = 'bold 40px Arial'; g.textAlign = 'center'; g.fillText('1', 32, 46); }, false),
-    transparent: true, opacity: 0.92
-  }));
-  portal.position.set(0, 1.8, -11.6); World.group.add(portal); World.portal = portal;
-  sign(0, 6, -9.45, ['TRAILER PARK', '& SCRAPYARD'], 4.4);
-  // star shelf: five pedestals
-  STAR_NAMES.forEach((name, i) => {
-    const x = -8 + i * 4, z = -3;
-    if (i === 2) return pedestal(12, 2, i);
-    pedestal(x, z, i);
-  });
-  function pedestal(x, z, i) {
-    block(x, 0, z, 1.4, 1, 1.4, TX.concrete);
-    const m = starMesh(!stars[i]); m.scale.setScalar(0.6); m.position.set(x, 1.9, z); World.group.add(m);
-    if (!stars[i]) { m.material.color.set(0x555560); m.material.emissive.set(0); }
-    World.movers.push({ update: (t) => { m.rotation.y = stars[i] ? t * 1.6 : 0; } });
-    sign(x, 0.55, z + 0.72, [STAR_NAMES[i].split(' ')[0], STAR_NAMES[i].split(' ').slice(1).join(' ')], 1.3);
-  }
-  crate(-11, 8, 2); crate(-11, 5.8, 1.6); car(9, 9, TX.car[1]); tireStack(11, -8, 3); barrel(-12, -8); barrel(-10.6, -8.6);
-  sign(-13.9, 3, 0, ['REGGIE\'S DEN', 'walk in door 1'], 5, Math.PI / 2);
-  flushStatics();
-}
-
-/* ---------- level 1: Trailer Park & Scrapyard ---------- */
-function buildLevel() {
-  World = newWorld();
-  World.spawn.set(0, 0, 42);
-
-  // ground, with a sinkhole at x 14..40, z -36..-16
-  const ground = (x0, x1, z0, z1, tex) => block((x0 + x1) / 2, -12, (z0 + z1) / 2, x1 - x0, 12, z1 - z0, tex, { tile: 6 });
-  ground(-50, 14, -50, 50, TX.grass); ground(14, 40, -50, -36, TX.dirt); ground(14, 40, -16, 50, TX.grass); ground(40, 50, -50, 50, TX.dirt);
-  const sludge = new THREE.Mesh(new THREE.PlaneGeometry(26, 20), new THREE.MeshBasicMaterial({ map: TX.sludge }));
-  TX.sludge.repeat.set(5, 4); sludge.rotation.x = -Math.PI / 2; sludge.position.set(27, -6, -26); World.group.add(sludge);
-  World.movers.push({ update: t => { TX.sludge.offset.set(t * 0.03, Math.sin(t * 0.4) * 0.1); } });
-  for (let x = 15; x < 40; x += 4) { deco(boxGeo(2, 0.03, 0.6), TX.hazard, x + 0.5, 0.02, -15.6); deco(boxGeo(2, 0.03, 0.6), TX.hazard, x + 0.5, 0.02, -36.4); }
-  // dirt paths
-  deco(boxGeo(5, 0.02, 34, 5), TX.dirt, 0, 0.015, 27); deco(boxGeo(40, 0.02, 4, 4), TX.dirt, 2, 0.02, 12);
-
-  // perimeter walls
-  block(0, 0, -50.5, 102, 7, 1, TX.tin, { tile: 4 }); block(0, 0, 50.5, 102, 7, 1, TX.fence, { tile: 4 });
-  block(-50.5, 0, 0, 1, 7, 100, TX.fence, { tile: 4 }); block(50.5, 0, 0, 1, 7, 100, TX.tin, { tile: 4 });
-  // junk skyline outside the walls
-  for (let i = 0; i < 44; i++) {
-    const side = i % 4, t = -46 + srand() * 92, far = 54 + srand() * 8, h = 6 + srand() * 8;
-    const x = side < 2 ? t : (side === 2 ? -far : far), z = side < 2 ? (side ? far : -far) : t;
-    deco(boxGeo(5 + srand() * 6, h, 5 + srand() * 4, 6), [TX.scrap, TX.scrap, TX.rust, TX.red, TX.blue][i % 5], x, h / 2 - 1, z, srand());
-  }
-
-  /* --- central tower with Bruiser arena on the roof --- */
-  block(0, 0, 0, 12, 14, 12, TX.scrap, { tile: 6 });
-  deco(boxGeo(12.4, 0.5, 12.4, 2), TX.hazard, 0, 13.7, 0);
-  [[-6, 9, 1.7], [-0.5, 8.3, 3.5], [5, 8.3, 5.3], [8.3, 3.2, 7.1], [8.3, -2.8, 8.9], [8, -8, 10.7], [2, -8.3, 12.4]].forEach(([x, z, top], i) => {
-    block(x, top - 0.6, z, 3.2, 0.6, 3.2, i % 2 ? TX.tin : TX.wood);
-    if (top > 2) deco(boxGeo(0.35, top - 0.6, 0.35), TX.rust, x, (top - 0.6) / 2, z);
-    addCap(x, z, top + 0.7);
-  });
-
-  /* --- scrap mountain + crane (The Climb) --- */
-  block(-30, 0, -28, 20, 3, 20, TX.scrap, { tile: 5 });
-  ramp(-25.5, 0, -14, 5, 3, 8, '-z', TX.wood);
-  block(-31, 3, -30, 14, 3, 14, TX.scrap, { tile: 5 });
-  crate(-22.7, -28, 1.5, 3);
-  block(-33, 6, -32, 8, 3, 8, TX.scrap, { tile: 5 });
-  crate(-27.8, -31, 1.5, 6);
-  block(-33, 10.2, -25.5, 3, 0.6, 3, TX.tin); deco(boxGeo(0.3, 4.2, 0.3), TX.rust, -33, 8.1, -24.5);
-  block(-27.5, 12, -23.5, 3, 0.6, 3, TX.wood); deco(boxGeo(0.3, 9, 0.3), TX.rust, -27.5, 7.5, -23);
-  // swinging electromagnet (moving platform)
-  const magnet = { x0: -24, x1: -20, z0: -25.5, z1: -21.5, y0: 13.2, y1: 13.8 };
-  World.solids.push(magnet);
-  const magM = new THREE.Group();
-  const disc = new THREE.Mesh(boxGeo(4, 0.6, 4), vmat(TX.hazard)); disc.castShadow = disc.receiveShadow = true;
-  const cable = new THREE.Mesh(boxGeo(0.14, 9, 0.14), vmat(TX.tire)); cable.position.y = 4.8; magM.add(disc, cable); World.group.add(magM);
-  magnet.update = t => {
-    const cx = -18.2 + Math.sin(t * 0.85) * 4.7, dx = cx - (magnet.x0 + 2);
-    magnet.x0 += dx; magnet.x1 += dx; magnet.dx = dx; magM.position.set(cx, 13.5, -23.5);
-  };
-  World.movers.push(magnet);
-  block(-7.5, 0, -24, 1.4, 14, 1.4, TX.yellow); block(-7.5, 14, -23.5, 6, 0.5, 6, TX.yellow);
-  deco(boxGeo(30, 0.7, 0.7), TX.yellow, -19, 23, -23.5); deco(boxGeo(0.8, 8.6, 0.8), TX.yellow, -6, 18.8, -23.5);
-  deco(boxGeo(2.4, 2, 2.4), TX.glass, -4, 22, -23.5); deco(boxGeo(3, 2.2, 2), TX.concrete, -2, 23, -23.5);
-  addStar(0, -8.4, 16.2, -23.5);
-
-  /* --- house trailer and porch --- */
-  block(33, 0, 12, 14, 4.5, 8, TX.trailer, { tile: 6 });
-  deco(boxGeo(14.6, 0.3, 8.6), TX.tin, 33, 4.55, 12);
-  block(33, 0, 19, 14, 1.2, 6, TX.wood);
-  block(33, 0, 22.4, 6, 0.8, 0.8, TX.wood); block(33, 0, 23.2, 6, 0.4, 0.8, TX.wood);
-  for (const x of [26.3, 30, 36, 39.7]) deco(boxGeo(0.25, 2.6, 0.25), TX.wood, x, 2.5, 21.8);
-  deco(boxGeo(14.2, 0.2, 0.3), TX.wood, 33, 3.8, 21.8);
-  block(37, 1.2, 20, 1.4, 1.3, 1.4, TX.crate, { tile: 1.4 });
-  crate(24.6, 12, 2.4); barrel(24.6, 9.5);
-  // ramp up to a lookout deck
-  ramp(20, 0, 3, 4, 3, 8, '-z', TX.wood);
-  block(20, 2.4, -4, 6, 0.6, 6, TX.wood); deco(boxGeo(0.4, 2.4, 0.4), TX.rust, 18, 1.2, -6); deco(boxGeo(0.4, 2.4, 0.4), TX.rust, 22, 1.2, -6);
-  block(28, 4.4, -5, 4, 0.5, 4, TX.tin); deco(boxGeo(0.4, 4.4, 0.4), TX.rust, 28, 2.2, -5);
-  block(36, 6, -6, 4, 0.5, 4, TX.tin); deco(boxGeo(0.4, 6, 0.4), TX.rust, 36, 3, -6);
-
-  /* --- shipping container alley (wall kicks) --- */
-  block(-30, 0, 10, 12, 3.2, 4, TX.red, { tile: 3.2 }); block(-30, 0, 18, 12, 3.2, 4, TX.blue, { tile: 3.2 });
-  block(-33, 3.2, 10, 6, 3.2, 4, TX.green, { tile: 3.2 }); block(-33, 3.2, 18, 6, 3.2, 4, TX.yellow, { tile: 3.2 });
-  block(-33, 6.4, 10, 6, 3.2, 4, TX.blue, { tile: 3.2 }); block(-33, 6.4, 18, 6, 3.2, 4, TX.red, { tile: 3.2 });
-  car(-20.5, 10, TX.car[0], false); crate(-22.8, 18, 1.6);
-  block(-44, 0, 26, 6, 6, 3, TX.concrete, { tile: 3 }); block(-44, 0, 31.5, 6, 9, 3, TX.concrete, { tile: 3 });
-
-  /* --- junk cars, clutter --- */
-  car(-12, 24, TX.car[2]); car(-12, 24, TX.car[3], true, 2.05); car(-6, 30, TX.car[1], false);
-  car(14, 34, TX.car[0]); car(20, 37, TX.car[2], false); car(-38, -2, TX.car[3]); car(44, 34, TX.car[1], false);
-  dumpster(16, 26); dumpster(-14, -40); dumpster(-40, 40);
-  tireStack(8, 20, 2); tireStack(10, 19, 4); tireStack(-18, 36, 3);
-  barrel(-9, 14); barrel(10, -12); barrel(11.4, -12.6); barrel(45, 2);
-  crate(-24, 32, 2); crate(-26.4, 32, 2); crate(-25.2, 32, 2, 2); crate(-22, 34, 1.4);
-
-  /* --- sinkhole stepping stones --- */
-  for (const [x, c] of [[18, TX.tin], [27, TX.car[0]], [36, TX.tin]]) {
-    block(x, -0.3, -26, 3.4, 0.8, 3.4, c); deco(boxGeo(1, 6, 1), TX.rust, x, -3.3, -26);
-  }
-
-  /* --- bottlecaps --- */
-  capLine(0, 38, 0, 16, 10); capRing(0, 30, 6, 10); capLine(-10, 12, 16, 12, 9);
-  capLine(-30, 14, -30, 14, 1, 1); capLine(-35, 14, -25, 14, 6, 1, 1, 2);
-  capLine(-12, 24, -12, 24, 1, 5.2); capRing(-12, 24, 3.4, 6);
-  capLine(-25.5, -11, -25.5, -17, 4); capRing(-30, -28, 8.6, 10, 3.8);
-  capRing(-33, -32, 2.6, 5, 9.8); capLine(-22, -23.5, -14, -23.5, 4, 15.4);
-  capLine(20, 5, 20, -4, 5); capLine(23.5, -4.5, 25.5, -5, 2, 4.8, 5.6, 0.6); capLine(31, -5.5, 33, -5.8, 2, 6.4, 7, 0.8);
-  capLine(14.5, -26, 39.5, -26, 9, 1.3, 1.3, 1.8);
-  capLine(28, 18, 38, 18, 5); capRing(33, 12, 3, 6, 5.4);
-  capLine(-44, 0, -44, -44, 8); capLine(44, -10, 44, -44, 7); capLine(30, -44, -2, -44, 8);
-  capRing(0, 0, 3.8, 6, 14.8);
-
-  /* --- eight pizza slices --- */
-  addSlice(-34, 10.6, 10);    // top of the container chimney
-  addSlice(-44, 10.2, 31.5);  // wall-kick pillars
-  addSlice(36, 7.6, -6);      // high lookout
-  addSlice(27, 1.6, -26);     // sinkhole middle stone
-  addSlice(33, 5.6, 9);       // trailer roof
-  addSlice(-38, 4, -20);      // hidden ledge of the scrap mountain
-  addSlice(-12, 6.2, 24);     // above stacked cars
-  addSlice(8.3, 10, 3);       // out over the tower ledges
-
-  /* --- enemies --- */
-  World.enemies.push(new Plinker(30, 1.2, 19.5, 28, 38));
-  World.enemies.push(new Plinker(-27, 3.2, 18, -29, -25));
-  World.enemies.push(new Plinker(44, 0, -14, 43, 47));
-  World.enemies.push(new Plinker(-31, 3, -21.5, -35, -27));
-  for (const [t, x, z] of [['cat', 16, 30], ['rat', 12, 24], ['rat', 19, 23], ['cat', -14, -36], ['rat', -9, -39], ['rat', -18, -39], ['cat', -38, 36], ['rat', -41, 34], ['rat', 6, -24], ['cat', -14, 4]])
-    World.enemies.push(new Critter(t, x, z));
-  World.enemies.push(new Bruiser(0, 14, -2));
-  World.enemies.push(new Thief());
-  flushStatics();
 }

@@ -27,11 +27,12 @@ canvas{display:block}
 #menu{display:flex;gap:3vh;flex-wrap:wrap;justify-content:center;align-items:center}
 #menu button{min-width:34vh;font-size:4vh;padding:1.4vh 4vh}
 #menu button.sel,#menu button:hover{outline:5px solid #ffd428;transform:translateY(-3px) scale(1.05)}
+#fps{display:none;position:fixed;left:1vh;bottom:1vh;font:bold 2.2vh Arial;color:#8f8;text-shadow:0 1px 3px #000;pointer-events:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #how{display:none;background:rgba(14,8,28,.92);justify-content:safe center}
 #full{position:fixed;right:1.5vh;bottom:1.5vh;z-index:5;font-size:3.4vh;padding:.3vh 1.6vh;background:rgba(20,16,30,.7);opacity:.8}
 table{margin:2.5vh 0;border-collapse:collapse;font:bold 2.1vh Arial;background:rgba(10,6,20,.7);border:3px solid #ffd428;border-radius:8px}
-td,th{padding:.45vh 1.6vh;text-align:left}th{color:#ffd428}
+td,th{padding:.25vh 1.6vh;text-align:left}th{color:#ffd428}
 button{font:inherit;font-size:3.4vh;color:#fff;background:#d4302a;border:4px solid #141018;border-radius:12px;padding:1vh 4vh;margin:.6vh;cursor:pointer;box-shadow:0 5px 0 #141018}
 button.alt{background:#35507c;font-size:2.4vh}
 button:focus-visible{outline:4px solid #ffd428}
@@ -58,6 +59,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
   <div class="o" id="toast"></div>
 </div>
 <div id="flash"></div>
+<div id="fps"></div>
 <div id="title" class="screen">
   <h1 class="sr">Reggie Raccoon 64</h1>
   <div id="menu">
@@ -78,6 +80,9 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <tr><td>Side somersault</td><td colspan="2">reverse direction, then jump</td></tr>
     <tr><td>Wall kick</td><td colspan="2">jump into a wall, jump again</td></tr>
     <tr><td>Ledge grab</td><td colspan="2">push in or jump to climb, pull back or crouch to drop</td></tr>
+    <tr><td>Climb poles, trees, pipes</td><td colspan="2">jump into one, stick up / down; jump leaps off</td></tr>
+    <tr><td>Handstand flip</td><td colspan="2">keep pushing up at an open pole top, then jump</td></tr>
+    <tr><td>Trash cans</td><td colspan="2">smash with any attack or a stomp</td></tr>
     <tr><td>Rollout</td><td colspan="2">jump as your dive lands</td></tr>
   </table>
   <button id="howback">BACK</button>
