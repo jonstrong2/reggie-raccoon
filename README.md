@@ -25,6 +25,10 @@ Or download `index.html` and open it in a browser. It runs offline.
 | Frame-rate counter | Select / View | F |
 | Rollout | jump as your dive lands | |
 
+## Co-op
+
+Pick **CO-OP** on the title screen. Each player presses A on their own controller (two thumbsticks needed; TV remotes are ignored). Player 1 is Reggie on the top half, player 2 is Roxy on the bottom. Stars, caps and lives are shared.
+
 ## Editing
 
 The game code is in `src/`. After a change, run `python3 build.py` to rebuild `index.html`.

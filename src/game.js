@@ -58,7 +58,7 @@ try { // the old single save becomes File 1
 { const s = readSlot(0); if (s) s.forEach((v, k) => { stars[k] = !!v; }); }
 
 /* =========================== INPUT =================================== */
-const Input = {
+let Input = {
   keys: {}, pressed: {}, mx: 0, my: 0, pad: false, prevPad: [],
   moveX: 0, moveY: 0, camX: 0, camY: 0, jumpHeld: false, crouchHeld: false
 };
@@ -81,34 +81,37 @@ function lockPointer() {
 }
 
 function pollInput() {
-  const k = Input.keys;
+  const pads = padsNow();
+  if (Coop.on) Coop.ps.forEach((q, i) => readInput(q.I, pads.find(p => p.index === Coop.pads[i]), i === 0));
+  else readInput(Input, pads.find(usablePad) || pads[0], true);
+}
+function readInput(I, gp, keys) {
+  const k = keys ? I.keys : {};
   let x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
   let y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
   let camX = (k.KeyR ? 1 : 0) - (k.KeyQ ? 1 : 0), camY = 0;
   let jump = !!k.Space, crouch = !!(k.ShiftLeft || k.ShiftRight || k.KeyC);
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const gp = [...pads].find(p => p && p.connected);
   if (gp) {
     const dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
     const b = gp.buttons.map(q => q.pressed || q.value > 0.4);
-    const edge = i => b[i] && !Input.prevPad[i];
+    const edge = i => b[i] && !I.prevPad[i];
     const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
-    if (b.some(Boolean) || lx || ly || rx) Input.pad = true;
+    if (b.some(Boolean) || lx || ly || rx) I.pad = true;
     x += lx + (b[15] ? 1 : 0) - (b[14] ? 1 : 0);
     y += -ly + (b[12] ? 1 : 0) - (b[13] ? 1 : 0);
     camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry;
     jump = jump || b[0]; crouch = crouch || b[1] || b[6] || b[7];
-    if (edge(0)) Input.pressed.jump = true;
-    if (edge(2) || edge(3)) Input.pressed.attack = true;
-    if (edge(1) || edge(6) || edge(7)) Input.pressed.crouch = true;
-    if (edge(9)) { Input.pressed.pause = true; Input.pressed.start = true; }
-    if (edge(0)) Input.pressed.start = true;
-    if (edge(8)) Input.pressed.fps = true;
-    Input.prevPad = b;
+    if (edge(0)) I.pressed.jump = true;
+    if (edge(2) || edge(3)) I.pressed.attack = true;
+    if (edge(1) || edge(6) || edge(7)) I.pressed.crouch = true;
+    if (edge(9)) { I.pressed.pause = true; I.pressed.start = true; }
+    if (edge(0)) I.pressed.start = true;
+    if (edge(8)) I.pressed.fps = true;
+    I.prevPad = b;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
-  Input.moveX = x; Input.moveY = y; Input.camX = camX; Input.camY = camY;
-  Input.jumpHeld = jump; Input.crouchHeld = crouch;
+  I.moveX = x; I.moveY = y; I.camX = camX; I.camY = camY;
+  I.jumpHeld = jump; I.crouchHeld = crouch;
 }
 
 /* =========================== AUDIO =================================== */
@@ -337,11 +340,11 @@ function wedgeGeo(w, h, d) { // slope rising toward -z
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(58, 1, 0.3, 600);
+let camera = new THREE.PerspectiveCamera(58, 1, 0.3, 600);
 function resize() {
-  renderer.setPixelRatio(Math.min(1, CFG.renderHeight / innerHeight));
+  renderer.setPixelRatio(Math.min(1, CFG.renderHeight * (window.coopOn ? 0.8 : 1) / innerHeight));
   renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; camera.fov = 58; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
@@ -394,7 +397,7 @@ function moodCamera() {
     Mood.under = under; sky.visible = !under && World.mood !== 'sewer'; sunDisc.visible = !under && World.day; for (const c of World.clouds) c.visible = !under;
     if (under) { scene.fog.color.set(w.fog); scene.fog.near = 2; scene.fog.far = 58; scene.background = new THREE.Color(w.fog); }
     else { scene.fog.color.copy(Mood.fog); scene.fog.near = Mood.near; scene.fog.far = Mood.far; scene.background = World.mood === 'sewer' ? Mood.fog : null; }
-    document.getElementById('wet').style.opacity = under ? 1 : 0;
+    document.getElementById(window.coopOn && Coop.cur ? 'wet2' : 'wet').style.opacity = under ? 1 : 0;
   }
 }
 

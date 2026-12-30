@@ -18,6 +18,19 @@ canvas{display:block}
 @keyframes pop{20%{transform:scale(1.45) rotate(-9deg)}55%{transform:scale(.92) rotate(6deg)}}
 .slice{transition:transform .35s,opacity .35s;transform-origin:0 0}
 .slice.gone{transform:scale(1.7);opacity:0}
+#dialwrap2,#split{display:none}#wet2{position:fixed;left:0;right:0;top:50%;bottom:0;background:radial-gradient(rgba(60,190,220,.05),rgba(0,50,90,.45));opacity:0;pointer-events:none}
+body.coop #wet{bottom:50%}
+body.coop #dialwrap2{display:block;position:absolute;left:50%;top:51.5vh;width:11vh;height:11vh;margin-left:-5.5vh}
+body.coop #dialwrap{width:11vh;height:11vh;margin-left:-5.5vh}
+body.coop #split{display:block;position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;background:#141018}
+body.coop #toast{bottom:auto;top:44vh}
+#dialwrap2.pop{animation:pop .45s}
+#coop{display:none;background:rgba(14,8,28,.92);justify-content:safe center;gap:1.5vh}
+#cards{display:flex;gap:4vh;flex-wrap:wrap;justify-content:center}
+.card{width:46vh;padding:2vh;border-radius:16px;background:#1b2b4d;border:5px solid #48608c;font-size:2.4vh}
+.card.on{border-color:#4ee06a}.who{font-size:6vh}
+.join{width:10vh;height:10vh;line-height:10vh;margin:1.5vh auto;border-radius:50%;background:#3fae4a;font-size:5vh}
+#coopgo:disabled{background:#55627c;opacity:.6}#coopgo.sel{outline:5px solid #ffd428}
 #tr{position:absolute;right:2vw;top:2vh;text-align:right;font-size:5vh;line-height:1.25}
 #caprow b{color:#d8e0ee}#pierow b{color:#ff9a3c}#starrow b{color:#ffd428}
 #toast{position:absolute;left:0;right:0;bottom:11vh;text-align:center;font-size:4.2vh;color:#ffe060;transition:opacity .25s;opacity:0}
@@ -56,7 +69,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
 </style>
 </head>
 <body>
-<div id="wet"></div><div id="fade"></div>
+<div id="wet"></div><div id="wet2"></div><div id="fade"></div>
 <div id="hud" style="display:none">
   <div id="tl"><canvas id="face" width="64" height="64"></canvas><span class="o" id="lives">x 3</span></div>
   <div id="dialwrap"><svg id="dial" viewBox="-50 -50 100 100" style="overflow:visible;width:100%;height:100%"></svg></div>
@@ -65,6 +78,8 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <div class="o" id="starrow"><b>★</b> <span id="starcount">x 00</span></div>
     <div class="o" id="pierow"><b>▼</b> <span id="pie">0/8</span></div>
   </div>
+  <div id="dialwrap2"><svg id="dial2" viewBox="-50 -50 100 100" style="overflow:visible;width:100%;height:100%"></svg></div>
+  <div id="split"></div>
   <div class="o" id="toast"></div>
 </div>
 <div id="flash"></div>
@@ -73,6 +88,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
   <h1 class="sr">Reggie Raccoon 64</h1>
   <div id="menu">
     <button id="play">PLAY</button>
+    <button id="coopbtn">CO-OP</button>
     <button id="howbtn" class="alt">HOW TO PLAY</button>
   </div>
 </div>
@@ -82,6 +98,17 @@ small{font:bold 1.8vh Arial;opacity:.8}
   <div class="file"><button id="file1"></button><button id="erase1" class="alt"></button></div>
   <div class="file"><button id="file2"></button><button id="erase2" class="alt"></button></div>
   <button id="filesback" class="alt">BACK</button>
+</div>
+<div id="coop" class="screen">
+  <div class="o" style="font-size:8vh;color:#ffd428">CO-OP</div>
+  <div style="font-size:3vh">Each player press <b>A</b> on their own controller</div>
+  <div id="cards">
+    <div class="card" id="card0"><div>PLAYER 1 · top screen</div><div class="o who" style="color:#ff5a48">REGGIE</div><div class="join" id="join0">A</div><div id="say0"></div></div>
+    <div class="card" id="card1"><div>PLAYER 2 · bottom screen</div><div class="o who" style="color:#ff7ab4">ROXY</div><div class="join" id="join1">A</div><div id="say1"></div></div>
+  </div>
+  <button id="coopgo" disabled>START</button>
+  <small id="padinfo"></small>
+  <button id="coopback" class="alt">BACK (B)</button>
 </div>
 <div id="how" class="screen">
   <div class="o" style="font-size:5vh;color:#ffd428">HOW TO PLAY</div>
