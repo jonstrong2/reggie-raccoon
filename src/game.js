@@ -172,9 +172,9 @@ const Sound = {
       this.tone(f, f, t > 1.2 ? 0.8 : 0.18, 'square', 0.14, t); this.tone(f / 2, f / 2, 0.2, 'triangle', 0.2, t);
     });
   },
-  /* Two songs, packed in as mp3: "hub" for the cul-de-sac, "level" for the trailer park.
-     Both run at 145 bpm and end on a ringing chord, so each lap starts on beat 176 while the last one fades. */
-  songs: {}, song: '', songGain: null, nextLap: 0, LAP: 176 * 60 / 145,
+  /* Three songs, packed in as mp3: "hub" for the cul-de-sac, "level" for the trailer park, "sewer" below.
+     Each ends on a ringing chord, so the next lap starts on its last beat while the old one fades: beats * 60 / bpm. */
+  songs: {}, song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105 },
   loadSongs() {
     this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.out);
     for (const k in MUSIC) {
@@ -182,21 +182,16 @@ const Sound = {
       delete MUSIC[k]; this.ctx.decodeAudioData(bytes.buffer, b => { this.songs[k] = b; }, () => {});
     }
   },
-  src: song => song === 'sewer' ? 'level' : song,
   lap(at) {
-    const s = this.ctx.createBufferSource(); const rate = this.song === 'sewer' ? 0.8 : 1;
-    s.buffer = this.songs[this.src(this.song)]; s.playbackRate.value = rate; s.connect(this.songGain); s.start(at); this.nextLap = at + this.LAP / rate;
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.songs[this.song]; s.connect(this.songGain); s.start(at); this.nextLap = at + this.LAP[this.song];
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
     const now = this.ctx.currentTime, want = World.day ? 'hub' : World.mood === 'sewer' ? 'sewer' : 'level';
-    if (want !== this.song && this.songs[this.src(want)]) {
+    if (want !== this.song && this.songs[want]) {
       if (this.songGain) { const old = this.songGain; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, 0.12); setTimeout(() => old.disconnect(), 900); }
-      this.song = want; this.songGain = this.ctx.createGain(); this.songGain.gain.value = 0; 
-      if (want === 'sewer') {
-        const lp = this.ctx.createBiquadFilter(), d = this.ctx.createDelay(1), fb = this.ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1500; d.delayTime.value = 0.3875; fb.gain.value = 0.45;
-        this.songGain.connect(lp); lp.connect(this.bus); lp.connect(d); d.connect(fb); fb.connect(d); fb.connect(this.bus);
-      } else this.songGain.connect(this.bus);
+      this.song = want; this.songGain = this.ctx.createGain(); this.songGain.gain.value = 0; this.songGain.connect(this.bus);
       this.lap(now + 0.15);
     }
     if (!this.songGain) return;
