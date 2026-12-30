@@ -1,1 +1,24 @@
-# reggie-raccoon
+# Reggie Raccoon 64
+
+A low-poly 3D platformer in a 1996 console style.
+
+**Play:** https://jonstrong2.github.io/reggie-raccoon/
+
+Or download `index.html` and open it in a browser. It runs offline.
+
+| Move | Controller | Keyboard |
+|---|---|---|
+| Run | Left stick | WASD / arrows |
+| Camera | Right stick, LB / RB | Mouse, Q / R |
+| Jump (chain 3 while running) | A | Space |
+| Tail whip, dive in air | X | E / left click |
+| Long jump (while running) | hold B or LT, then A | Shift + Space |
+| Ground pound (in air) | B or LT | Shift / C |
+| Side somersault | reverse direction, then jump | |
+| Wall kick | jump into a wall, jump again | |
+| Rollout | jump as your dive lands | |
+
+## Editing
+
+The game code is in `src/`. After a change, run `python3 build.py` to rebuild `index.html`.
+`vendor/three.min.js` is three.js (MIT, see `vendor/THREE-LICENSE`).

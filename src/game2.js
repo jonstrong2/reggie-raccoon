@@ -1,0 +1,823 @@
+
+/* ================= REGGIE MODEL & ANIMATION ========================== */
+function part(geo, tex, x, y, z, parent) {
+  const m = new THREE.Mesh(geo, mat(tex)); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+}
+const pivot = (x, y, z, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+const BOX = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const CYL = (a, b, h, n = 7) => new THREE.CylinderGeometry(a, b, h, n);
+const SPH = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
+const CONE = (r, h, n = 5) => new THREE.ConeGeometry(r, h, n);
+
+function makeReggie() {
+  const root = new THREE.Group();
+  const body = pivot(0, 0.72, 0, root);                 // flips rotate around the hips
+  const torso = pivot(0, 0, 0, body);
+  part(CYL(0.34, 0.4, 0.6, 8), TX.shirt, 0, 0.34, 0, torso);
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.2), new THREE.MeshLambertMaterial({ map: signTexture(['SK8', 'TRASH'], '#181818') }));
+  logo.position.set(0, 0.38, 0.385); torso.add(logo);
+  part(CYL(0.33, 0.35, 0.22, 8), TX.shorts, 0, -0.02, 0, body);
+
+  const head = pivot(0, 0.86, 0, torso);
+  part(SPH(0.34, 10, 7), TX.fur, 0, 0, 0, head).scale.set(1.12, 0.95, 1);
+  for (const s of [-1, 1]) {
+    const ear = part(CONE(0.14, 0.28, 4), TX.fur, s * 0.3, 0.28, -0.02, head); ear.rotation.z = -s * 0.45;
+    const inner = part(CONE(0.07, 0.17, 4), TX.furDark, s * 0.3, 0.27, 0.05, head); inner.rotation.z = -s * 0.45;
+    const patch = part(BOX(0.25, 0.17, 0.1), TX.furDark, s * 0.16, 0.04, 0.29, head); patch.rotation.z = -s * 0.28; patch.rotation.y = s * 0.3;
+    part(BOX(0.09, 0.09, 0.04), TX.white, s * 0.13, 0.06, 0.35, head);
+    part(BOX(0.045, 0.055, 0.04), TX.cap, s * 0.12, 0.055, 0.37, head);
+    const tuft = part(CONE(0.1, 0.22, 4), TX.white, s * 0.38, -0.12, 0.08, head); tuft.rotation.z = s * -2.1;
+  }
+  const muzzle = part(CONE(0.17, 0.3, 7), TX.white, 0, -0.11, 0.37, head); muzzle.rotation.x = Math.PI / 2;
+  part(SPH(0.07, 6, 4), TX.cap, 0, -0.1, 0.53, head);
+  // sideways snapback: crown plus flat brim turned 35 degrees
+  const hat = pivot(0, 0.2, -0.02, head); hat.rotation.y = 0.61;
+  part(new THREE.SphereGeometry(0.31, 8, 4, 0, 6.283, 0, Math.PI / 2), TX.cap, 0, 0.03, 0, hat).scale.y = 0.85;
+  part(CYL(0.315, 0.315, 0.09), TX.cap, 0, 0.04, 0, hat);
+  part(BOX(0.36, 0.05, 0.3), TX.cap, 0, 0.02, 0.4, hat);
+  part(BOX(0.12, 0.08, 0.03), TX.sole, 0, 0.14, 0.285, hat);
+
+  const arms = [], legs = [];
+  for (const s of [-1, 1]) {
+    const a = pivot(s * 0.41, 0.54, 0, torso); a.rotation.z = s * 0.25;
+    part(CYL(0.12, 0.14, 0.26), TX.shirt, 0, -0.1, 0, a);
+    part(CYL(0.08, 0.07, 0.3), TX.fur, 0, -0.33, 0, a);
+    part(SPH(0.11, 6, 5), TX.furDark, 0, -0.52, 0, a);
+    arms.push(a);
+    const l = pivot(s * 0.19, -0.06, 0, body);
+    part(CYL(0.16, 0.14, 0.3), TX.shorts, 0, -0.13, 0, l);
+    part(CYL(0.08, 0.08, 0.24), TX.fur, 0, -0.36, 0, l);
+    part(BOX(0.3, 0.2, 0.46), TX.shoe, 0, -0.54, 0.08, l);
+    part(BOX(0.32, 0.07, 0.48), TX.sole, 0, -0.635, 0.08, l);
+    legs.push(l);
+  }
+  const tail = []; let p = body;
+  for (let i = 0; i < 7; i++) {
+    const seg = pivot(0, i ? 0 : 0.02, i ? -0.17 : -0.3, p);
+    const r = [0.11, 0.15, 0.18, 0.19, 0.17, 0.14, 0.1][i];
+    const m = part(CYL(r, r * 0.92, 0.2), i % 2 ? TX.furDark : TX.fur, 0, 0, -0.09, seg); m.rotation.x = Math.PI / 2;
+    tail.push(seg); p = seg;
+  }
+  root.scale.setScalar(1.02);
+  return { root, body, torso, head, arms, legs, tail };
+}
+const reggie = makeReggie();
+scene.add(reggie.root);
+const blobTex = canvasTex(32, 32, g => { const r = g.createRadialGradient(16, 16, 2, 16, 16, 16); r.addColorStop(0, 'rgba(0,0,0,.75)'); r.addColorStop(0.7, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); }, false);
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+blob.rotation.x = -Math.PI / 2; blob.renderOrder = 2; scene.add(blob);
+
+function animateReggie(dt) {
+  const P = Player, R = reggie, sp = Math.hypot(P.vel.x, P.vel.z), t = Game.time;
+  P.anim += dt * (4 + sp * 1.25);
+  const sw = Math.sin(P.anim);
+  let bx = 0, by = 0, bz = 0, hipY = 0.72, legA = 0, legB = 0, armA = 0, armB = 0, armOut = 0.25;
+  if (P.state === 'ground') {
+    const k = clamp(sp / CFG.run, 0, 1.3);
+    legA = sw * 1.0 * k; legB = -sw * 1.0 * k; armA = -sw * 0.9 * k; armB = sw * 0.9 * k;
+    bx = 0.18 * k; hipY += Math.abs(Math.cos(P.anim)) * 0.08 * k + (k < 0.05 ? Math.sin(t * 2.5) * 0.012 : 0);
+    if (P.landT > 0) hipY -= P.landT * 0.9;
+    if (P.crouching) { hipY = 0.5; bx = sp > 4 ? -0.5 : 0.4; legA = -1.2; legB = sp > 4 ? -1.4 : -1.2; armOut = 0.9; }
+    if (P.skid > 0) { bx = -0.35; armOut = 1.2; legA = -0.6; legB = 0.3; }
+  } else if (P.state === 'air' || P.state === 'wall') {
+    const up = P.vel.y > 0;
+    if (P.jumpType === 'long') { bx = 1.05; armA = armB = -2.7; legA = 0.5; legB = 0.9; }
+    else if (P.jumpType === 'triple') { bx = clamp(P.airT / 0.7, 0, 1) * Math.PI * 2; armA = armB = -1.4; legA = legB = -1.1; }
+    else if (P.jumpType === 'side') { bx = -clamp(P.airT / 0.65, 0, 1) * Math.PI * 2; by = clamp(P.airT / 0.65, 0, 1) * Math.PI * 2; armOut = 1.5; legA = legB = -0.7; }
+    else { legA = -0.9; legB = 0.3; armB = up ? -2.8 : -0.4; armOut = up ? 0.4 : 1.3; bx = 0.1; }
+    if (P.state === 'wall') { bx = -0.15; armA = armB = -2.4; legA = -1; legB = -0.4; armOut = 0.6; }
+  } else if (P.state === 'pound') {
+    bx = P.stateT < 0.28 ? (P.stateT / 0.28) * Math.PI * 2 : 0; armA = armB = -2.6; armOut = 0.7; legA = -1.5; legB = -1.5;
+  } else if (P.state === 'dive' || P.state === 'slide') {
+    bx = 1.45; hipY = P.state === 'slide' ? 0.42 : 0.72; armA = armB = -2.8; legA = 0.25; legB = 0.4;
+  } else if (P.state === 'rollout') {
+    bx = clamp(P.stateT / 0.45, 0, 1) * Math.PI * 2; legA = legB = -1.6; armA = armB = -1.5; hipY = 0.65;
+  } else if (P.state === 'hurt') { bx = -0.6; armOut = 1.6; legA = -0.6; legB = 0.4; }
+  else if (P.state === 'star') { armB = -3.0; armA = 0.3; armOut = 0.45; legA = 0.1; legB = -0.1; bz = 0.06; }
+  if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
+
+  R.root.position.copy(P.pos);
+  R.root.rotation.y = P.yaw;
+  R.body.position.y = hipY;
+  const snap = P.whipT > 0 || P.jumpType === 'triple' || P.jumpType === 'side' || P.state === 'pound' || P.state === 'rollout';
+  const k = snap ? 1 : 1 - Math.exp(-18 * dt);
+  R.body.rotation.x += angDiff(bx, R.body.rotation.x) * k;
+  R.body.rotation.y += angDiff(by, R.body.rotation.y) * k;
+  R.body.rotation.z += (bz - R.body.rotation.z) * k;
+  const q = 1 - Math.exp(-20 * dt);
+  R.legs[0].rotation.x = lerp(R.legs[0].rotation.x, legA, q); R.legs[1].rotation.x = lerp(R.legs[1].rotation.x, legB, q);
+  R.arms[0].rotation.x = lerp(R.arms[0].rotation.x, armA, q); R.arms[1].rotation.x = lerp(R.arms[1].rotation.x, armB, q);
+  R.arms[0].rotation.z = lerp(R.arms[0].rotation.z, -armOut, q); R.arms[1].rotation.z = lerp(R.arms[1].rotation.z, armOut, q);
+  R.head.rotation.y = P.state === 'ground' && sp < 0.5 ? Math.sin(t * 0.7) * 0.3 : 0;
+  R.tail.forEach((s, i) => {
+    const whip = P.whipT > 0;
+    s.rotation.y = whip ? Math.sin(P.whipT * 20 - i * 0.5) * 0.3 : Math.sin(t * 3 + P.anim * 0.4 - i * 0.6) * (0.08 + sp * 0.012);
+    s.rotation.x = whip ? 0.02 : (i < 3 ? 0.2 : 0.13) - clamp(P.vel.y * 0.008, -0.12, 0.12);
+    s.scale.setScalar(1);
+  });
+  R.tail[0].scale.setScalar(P.whipT > 0 ? 1.35 : 1);
+  R.root.visible = !(P.invuln > 0 && P.state !== 'hurt' && Math.floor(t * 18) % 2);
+
+  const g = groundAt(P.pos.x, P.pos.y, P.pos.z, 0.2);
+  blob.visible = g.h > -Infinity;
+  if (blob.visible) {
+    blob.position.set(P.pos.x, g.h + 0.04, P.pos.z);
+    blob.scale.setScalar(clamp(1 - (P.pos.y - g.h) * 0.03, 0.55, 1));
+  }
+}
+
+/* ================ MARIO 64 PHYSICS CONTROLLER ======================== */
+const Player = {
+  pos: new V3(), vel: new V3(), yaw: Math.PI, state: 'ground', stateT: 0, anim: 0,
+  jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, skidYaw: 0,
+  whipT: 0, whipCd: 0, crouching: false, landT: 0, invuln: 0, wallN: null, lastWall: null,
+  ground: null, health: 8, sliceBuf: 0,
+  set(state) { this.state = state; this.stateT = 0; },
+  reset(p, yaw) {
+    this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null });
+  }
+};
+const fwd = yaw => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
+function setSpeed(P, yaw, s) { const f = fwd(yaw); P.vel.x = f.x * s; P.vel.z = f.z * s; }
+
+function jump(type, vy) {
+  const P = Player;
+  P.vel.y = vy; P.set('air'); P.jumpType = type; P.airT = 0; P.coyote = 0; P.buffer = 0; P.ground = null; P.crouching = false; P.skid = 0;
+}
+function groundJump(inX, inZ, mag, sp) {
+  const P = Player;
+  if (P.skid > 0) {                                    // side somersault
+    P.yaw = P.skidYaw; setSpeed(P, P.yaw, CFG.sideFlip.speed); jump('side', CFG.sideFlip.up); P.chain = 0; Sound.triple(); return;
+  }
+  if (Input.crouchHeld && sp > 3.5 && mag > 0.3) {     // long jump
+    setSpeed(P, P.yaw, CFG.longJump.speed); jump('long', CFG.longJump.up); P.chain = 0; Sound.longJump(); return;
+  }
+  let n = P.chainT > 0 ? P.chain + 1 : 1;
+  if (n === 3 && sp < 6) n = 1;
+  if (n > 3) n = 1;
+  P.chain = n; P.chainT = 0;
+  jump(n === 3 ? 'triple' : n === 2 ? 'double' : 'single', CFG.jump[n - 1]);
+  [null, 'jump', 'double', 'triple'][n] && Sound[[null, 'jump', 'double', 'triple'][n]]();
+}
+function hurtPlayer(dmg, fromX, fromZ) {
+  const P = Player;
+  if (P.invuln > 0 || Game.state !== 'play') return false;
+  P.health = Math.max(0, P.health - dmg); Sound.hurt(); HUD.hurt();
+  const dx = P.pos.x - fromX, dz = P.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
+  P.vel.set(dx / d * 7, 8, dz / d * 7); P.set('hurt'); P.invuln = 1.6; P.whipT = 0; P.ground = null; P.jumpType = '';
+  if (P.health <= 0) Game.die();
+  return true;
+}
+
+function updatePlayer(dt, camYaw) {
+  const P = Player, I = Input;
+  P.stateT += dt; P.invuln -= dt; P.whipT -= dt; P.whipCd -= dt; P.landT = Math.max(0, P.landT - dt); P.buffer -= dt; P.skid -= dt;
+  if (I.pressed.jump) P.buffer = CFG.buffer;
+
+  // camera-relative input
+  const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
+  const inX = I.moveY * sinY - I.moveX * cosY, inZ = I.moveY * cosY + I.moveX * sinY;
+  const mag = Math.min(1, Math.hypot(inX, inZ));
+  const inYaw = Math.atan2(inX, inZ);
+  let sp = Math.hypot(P.vel.x, P.vel.z);
+  const grounded = P.state === 'ground' || P.state === 'slide' || (P.state === 'rollout' && false);
+
+  // carried by moving platforms
+  if (grounded && P.ground && P.ground.dx) P.pos.x += P.ground.dx;
+
+  if (P.state === 'ground') {
+    P.chainT -= dt;
+    P.crouching = I.crouchHeld;
+    if (mag > 0.1) {
+      // sharp reversal at speed -> skid (window for side somersault)
+      if (sp > 5.5 && Math.abs(angDiff(inYaw, P.yaw)) > 2.4 && P.skid <= 0 && !P.crouching) { P.skid = 0.28; P.skidYaw = inYaw; }
+    }
+    if (P.skid > 0) {
+      sp = Math.max(0, sp - 40 * dt); setSpeed(P, P.yaw, sp); P.skidYaw = mag > 0.1 ? inYaw : P.skidYaw;
+      if (P.skid - dt <= 0) P.yaw = P.skidYaw;
+    } else if (P.crouching) {
+      if (mag > 0.1) P.yaw = turnToward(P.yaw, inYaw, 2.5 * dt);
+      sp = sp > 3 ? sp - 9 * dt : Math.max(mag > 0.1 ? Math.min(sp + 10 * dt, 2.5) : 0, sp - CFG.decel * dt);
+      setSpeed(P, P.yaw, sp);
+    } else if (mag > 0.1) {
+      P.yaw = turnToward(P.yaw, inYaw, (sp < 3 ? 25 : 11) * dt);
+      const target = CFG.run * mag;
+      sp = sp < target ? Math.min(target, sp + CFG.accel * dt) : Math.max(target, sp - 14 * dt);
+      setSpeed(P, P.yaw, sp);
+    } else {
+      sp = Math.max(0, sp - CFG.decel * dt); setSpeed(P, P.yaw, sp);
+    }
+    if (I.pressed.attack && P.whipCd <= 0) { P.whipT = 0.42; P.whipCd = 0.55; Sound.whip(); }
+    if (P.buffer > 0) groundJump(inX, inZ, mag, Math.hypot(P.vel.x, P.vel.z));
+    else P.vel.y = 0;
+  } else if (P.state === 'air') {
+    P.airT += dt; P.coyote -= dt;
+    if (P.coyote > 0 && P.buffer > 0 && P.jumpType === '') groundJump(inX, inZ, mag, sp);
+    // air steering keeps momentum
+    if (mag > 0.1 && P.jumpType !== 'wallkick-lock') {
+      const limit = Math.max(sp, CFG.run * 0.85);
+      const acc = P.jumpType === 'long' ? 7 : P.jumpType === 'wallkick' && P.airT < 0.22 ? 2 : CFG.airAccel;
+      P.vel.x += inX * acc * dt; P.vel.z += inZ * acc * dt;
+      const ns = Math.hypot(P.vel.x, P.vel.z);
+      if (ns > limit) { P.vel.x *= limit / ns; P.vel.z *= limit / ns; }
+      if (P.jumpType !== 'long' && P.jumpType !== 'side') P.yaw = turnToward(P.yaw, inYaw, 7 * dt);
+    }
+    let g = P.vel.y > 0 ? CFG.gravity : CFG.fallGravity;
+    if (P.jumpType === 'long') g = CFG.longJump.gravity;
+    else if (P.vel.y > 4 && !I.jumpHeld && (P.jumpType === 'single' || P.jumpType === 'double')) g *= 2.1;
+    P.vel.y = Math.max(-CFG.maxFall, P.vel.y - g * dt);
+    if (I.pressed.crouch && P.airT > 0.08) { P.set('pound'); P.vel.set(0, 0, 0); P.jumpType = ''; P.whipT = 0; Sound.whip(); }
+    else if (I.pressed.attack && P.jumpType !== 'dive') {
+      if (mag > 0.1) P.yaw = inYaw;
+      setSpeed(P, P.yaw, Math.max(sp + 3, CFG.dive.speed)); P.vel.y = Math.max(P.vel.y * 0.3, CFG.dive.up);
+      P.set('dive'); P.jumpType = 'dive'; Sound.dive();
+    }
+  } else if (P.state === 'wall') {
+    P.vel.y = Math.max(-3, P.vel.y - 12 * dt);
+    if (P.buffer > 0) {
+      const n = P.wallN; P.yaw = Math.atan2(n.x, n.z); setSpeed(P, P.yaw, CFG.wallKick.speed);
+      P.lastWall = n; jump('wallkick', CFG.wallKick.up); Sound.double();
+    } else if (P.stateT > CFG.wallKick.window) { P.set('air'); P.jumpType = 'fall'; }
+  } else if (P.state === 'pound') {
+    if (P.stateT < 0.3) P.vel.set(0, 0, 0);
+    else P.vel.y = -30;
+  } else if (P.state === 'dive') {
+    P.vel.y = Math.max(-CFG.maxFall, P.vel.y - 30 * dt);
+  } else if (P.state === 'slide') {
+    sp = Math.max(0, sp - 13 * dt); setSpeed(P, P.yaw, sp); P.vel.y = 0;
+    if (P.buffer > 0 && P.stateT < 0.45) {               // rollout keeps speed
+      P.vel.y = 8.8; setSpeed(P, P.yaw, Math.max(sp, 10)); P.set('rollout'); P.buffer = 0; P.ground = null; Sound.jump();
+    } else if ((sp < 2 && P.stateT > 0.35) || P.stateT > 1.1 || (P.buffer > 0 && P.stateT >= 0.45)) { P.set('ground'); P.landT = 0.12; }
+  } else if (P.state === 'rollout') {
+    P.vel.y = Math.max(-CFG.maxFall, P.vel.y - CFG.gravity * dt);
+  } else if (P.state === 'hurt') {
+    P.vel.y = Math.max(-CFG.maxFall, P.vel.y - CFG.gravity * dt);
+  }
+
+  /* --- move and collide, in small sub-steps --- */
+  const dist = Math.hypot(P.vel.x, P.vel.z, P.vel.y) * dt;
+  const n = Math.max(1, Math.ceil(dist / 0.2)), h = dt / n;
+  let wall = null;
+  for (let i = 0; i < n; i++) {
+    P.pos.x += P.vel.x * h; P.pos.z += P.vel.z * h;
+    const w = pushOut(P.pos, CFG.radius, CFG.height); if (w) wall = w;
+    const onGround = P.state === 'ground' || P.state === 'slide';
+    if (onGround) {
+      const g = groundAt(P.pos.x, P.pos.y, P.pos.z);
+      if (g.h >= P.pos.y - 0.45) { P.pos.y = g.h; P.ground = g.s; }
+      else { P.ground = null; P.set('air'); P.jumpType = ''; P.airT = 0; P.coyote = CFG.coyote; P.vel.y = 0; P.crouching = false; }
+    } else {
+      const prevY = P.pos.y, g = groundAt(P.pos.x, prevY, P.pos.z);
+      let ny = prevY + P.vel.y * h;
+      if (P.vel.y > 0) {                                  // ceilings
+        for (const s of World.solids) {
+          const cx = clamp(P.pos.x, s.x0, s.x1), cz = clamp(P.pos.z, s.z0, s.z1);
+          if ((P.pos.x - cx) ** 2 + (P.pos.z - cz) ** 2 > 0.09) continue;
+          if (prevY + CFG.height <= s.y0 + 0.05 && ny + CFG.height > s.y0) { ny = s.y0 - CFG.height; P.vel.y = 0; }
+        }
+      }
+      P.pos.y = ny;
+      if (P.vel.y <= 0 && ny <= g.h) { P.pos.y = g.h; P.ground = g.s; land(mag); }
+    }
+  }
+
+  // walls: cancel velocity into them, offer a wall kick
+  if (wall) {
+    const into = P.vel.x * wall.x + P.vel.z * wall.z;
+    if (into < 0) {
+      if (P.state === 'air' && into < -3.5 && P.airT > 0.08) {
+        const ahead = P.pos.y + 0.6;
+        const same = P.lastWall && P.lastWall.x * wall.x + P.lastWall.z * wall.z > 0.9;
+        if (!same && groundAt(P.pos.x, ahead - CFG.step, P.pos.z).h < P.pos.y - 0.5) {
+          P.wallN = wall; P.set('wall'); P.vel.set(0, Math.min(P.vel.y, 2), 0); Sound.land();
+          if (P.buffer > 0) P.stateT = 0;
+        }
+      }
+      if (P.state === 'dive') { P.vel.x = wall.x * 3; P.vel.z = wall.z * 3; P.set('hurt'); P.jumpType = ''; }
+      else if (P.state !== 'wall') { P.vel.x -= wall.x * into; P.vel.z -= wall.z * into; }
+    }
+  }
+
+  // hazards
+  if (P.pos.y < -5) Game.die(true);
+}
+
+function land(mag) {
+  const P = Player, fall = P.vel.y;
+  P.lastWall = null;
+  if (P.state === 'pound') {
+    P.set('ground'); P.vel.set(0, 0, 0); P.landT = 0.3; P.chain = 0; P.chainT = 0;
+    Sound.pound(); shockwave(P.pos); Cam.shake = 0.4;
+  } else if (P.state === 'dive') {
+    P.set('slide'); P.vel.y = 0; P.jumpType = ''; Sound.land();
+  } else {
+    if (P.state === 'air' || P.state === 'wall') { P.chainT = (P.jumpType === 'single' || P.jumpType === 'double') ? CFG.tripleWindow : 0; if (fall < -12) P.landT = 0.14; }
+    if (P.jumpType === 'long' && !Input.crouchHeld && mag < 0.2) { P.vel.x *= 0.3; P.vel.z *= 0.3; }
+    else if (P.jumpType === 'long' || P.jumpType === 'side') { const s = Math.hypot(P.vel.x, P.vel.z); if (s > CFG.run) { P.vel.x *= CFG.run / s; P.vel.z *= CFG.run / s; } }
+    if (P.state === 'hurt') { P.vel.x *= 0.3; P.vel.z *= 0.3; }
+    P.set('ground'); P.vel.y = 0; P.jumpType = ''; Sound.land();
+  }
+}
+
+/* ================== ENEMIES & PROJECTILES ============================ */
+function humanoid(shirt, legs, hat, scale) {
+  const root = new THREE.Group(), body = pivot(0, 0.95, 0, root);
+  part(BOX(0.6, 0.72, 0.34), shirt, 0, 0.36, 0, body);
+  const head = pivot(0, 0.95, 0, body);
+  part(BOX(0.34, 0.38, 0.34), TX.skin, 0, 0, 0, head);
+  for (const s of [-1, 1]) part(BOX(0.06, 0.05, 0.02), TX.cap, s * 0.08, 0.02, 0.18, head);
+  part(BOX(0.2, 0.05, 0.02), TX.boot, 0, -0.11, 0.18, head);
+  part(BOX(0.38, 0.16, 0.38), hat, 0, 0.24, 0, head); part(BOX(0.36, 0.04, 0.22), hat, 0, 0.18, 0.28, head);
+  part(BOX(0.22, 0.14, 0.02), TX.white, 0, 0.25, 0.2, head);
+  const arms = [], lg = [];
+  for (const s of [-1, 1]) {
+    const a = pivot(s * 0.4, 0.66, 0, body); part(BOX(0.18, 0.4, 0.2), shirt, 0, -0.16, 0, a); part(BOX(0.13, 0.3, 0.14), TX.skin, 0, -0.5, 0, a); arms.push(a);
+    const l = pivot(s * 0.17, 0, 0, body); part(BOX(0.24, 0.82, 0.26), legs, 0, -0.41, 0, l); part(BOX(0.27, 0.16, 0.42), TX.boot, 0, -0.87, 0.07, l); lg.push(l);
+  }
+  root.scale.setScalar(scale);
+  return { root, body, head, arms, legs: lg };
+}
+function spawnCapDrop(p) { addCap(p.x, p.z, p.y + 0.7); }
+function puff(x, y, z, color = 0xfff2d0, n = 8, speed = 4) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), new THREE.MeshBasicMaterial({ color }));
+    m.position.set(x, y, z); World.group.add(m);
+    World.effects.push({ m, v: new V3(rand(-1, 1) * speed, rand(0.2, 1) * speed, rand(-1, 1) * speed), life: 0.5, gravity: 10 });
+  }
+}
+function shockwave(p) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.15, 20), new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.set(p.x, p.y + 0.15, p.z); World.group.add(m);
+  World.effects.push({ m, ring: true, life: 0.4 });
+  puff(p.x, p.y + 0.2, p.z, 0xc8b080, 10, 5);
+  for (const e of World.enemies) if (!e.dead && Math.abs(e.pos.y - p.y) < 2 && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 3.6) e.hit('pound');
+}
+
+class Enemy {
+  constructor(x, y, z) { this.pos = new V3(x, y, z); this.home = this.pos.clone(); this.yaw = 0; this.state = 'patrol'; this.t = 0; this.dead = false; this.anim = rand(0, 6); this.r = 0.5; this.h = 1.6; this.dieT = 0; }
+  set(s) { this.state = s; this.t = 0; }
+  face(x, z, dt, rate = 8) { this.yaw = turnToward(this.yaw, Math.atan2(x - this.pos.x, z - this.pos.z), rate * dt); }
+  walk(speed, dt) {
+    const nx = this.pos.x + Math.sin(this.yaw) * speed * dt, nz = this.pos.z + Math.cos(this.yaw) * speed * dt;
+    const g = groundAt(nx, this.pos.y, nz, 0.2).h;
+    if (g < this.pos.y - 0.6) return false;          // never walk off ledges
+    this.pos.x = nx; this.pos.z = nz; this.pos.y = g; pushOut(this.pos, this.r, this.h); return true;
+  }
+  distToPlayer() { return Math.hypot(Player.pos.x - this.pos.x, Player.pos.z - this.pos.z); }
+  hit() { this.kill(); }
+  kill() {
+    if (this.dead) return; this.dead = true; this.dieT = 0.35; Sound.stomp();
+    puff(this.pos.x, this.pos.y + this.h * 0.5, this.pos.z); spawnCapDrop(this.pos);
+  }
+  // shared contact rules: stomp, dive, tail-whip; otherwise the enemy may hurt
+  contact() {
+    const P = Player, dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z, d = Math.hypot(dx, dz), dy = P.pos.y - this.pos.y;
+    const vertical = dy < this.h + 0.1 && dy > -CFG.height;
+    if (P.whipT > 0.08 && d < 1.9 + this.r && Math.abs(dy) < 1.6) { this.hit('whip'); return; }
+    if (d > this.r + CFG.radius || !vertical) return;
+    if (P.state === 'pound') { this.hit('pound'); return; }
+    if (P.state === 'dive' || P.state === 'slide' || P.state === 'rollout') { this.hit('dive'); return; }
+    if (P.vel.y < -1 && dy > this.h * 0.45) {
+      P.vel.y = Input.jumpHeld ? 15 : 10; P.set('air'); P.jumpType = 'bounce'; P.airT = 0; P.ground = null; this.hit('stomp'); return;
+    }
+    this.bump();
+  }
+  bump() {}
+  update(dt) {
+    if (this.dead) {
+      this.dieT -= dt; this.model.scale.y = Math.max(0.05, this.model.scale.y - dt * 4); this.model.position.copy(this.pos);
+      if (this.dieT <= 0) this.model.visible = false; return;
+    }
+    this.t += dt; this.think(dt); if (Game.state === 'play') this.contact();
+    this.model.position.copy(this.pos); this.model.rotation.y = this.yaw;
+  }
+}
+
+class Plinker extends Enemy {
+  constructor(x, y, z, a, b) {
+    super(x, y, z); this.a = a; this.b = b; this.dir = 1; this.r = 0.45; this.h = 2.15; this.target = new V3();
+    const m = humanoid(TX.flannel, TX.denim, TX.sole, 1); this.parts = m; this.model = m.root; World.group.add(m.root);
+    const rifle = new THREE.Group(); part(BOX(0.1, 0.12, 0.5), TX.wood, 0, 0, -0.05, rifle); part(BOX(0.05, 0.05, 0.85), TX.tire, 0, 0.05, 0.55, rifle);
+    rifle.position.set(0.22, 0.45, 0.35); m.body.add(rifle); this.rifle = rifle;
+    this.line = new THREE.Mesh(BOX(0.05, 0.05, 1), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.75 }));
+    this.line.visible = false; World.group.add(this.line);
+  }
+  muzzle() { return new V3(this.pos.x + Math.sin(this.yaw) * 1.1, this.pos.y + 1.45, this.pos.z + Math.cos(this.yaw) * 1.1); }
+  sees() {
+    if (this.distToPlayer() > 22 || Math.abs(Player.pos.y - this.pos.y) > 9) return false;
+    const eye = new V3(this.pos.x, this.pos.y + 1.7, this.pos.z), tgt = Player.pos.clone(); tgt.y += 0.9;
+    return rayBlocked(eye, tgt) >= 1;
+  }
+  think(dt) {
+    const p = this.parts; let aiming = this.state !== 'patrol';
+    this.line.visible = false;
+    if (this.state === 'patrol') {
+      const tx = this.dir > 0 ? this.b : this.a; this.face(tx, this.pos.z, dt, 5);
+      if (!this.walk(1.6, dt) || Math.abs(tx - this.pos.x) < 0.3) this.dir *= -1;
+      if (this.sees()) { this.set('telegraph'); Sound.aim(); }
+    } else if (this.state === 'telegraph') {
+      this.face(Player.pos.x, Player.pos.z, dt, 10);
+      if (this.t < 0.95) { this.target.copy(Player.pos); this.target.y += 0.8; }  // aim locks just before firing
+      const a = this.muzzle(), end = a.clone().lerp(this.target, rayBlocked(a, this.target));
+      this.line.visible = true; this.line.position.copy(a).add(end).multiplyScalar(0.5); this.line.scale.z = a.distanceTo(end); this.line.lookAt(end);
+      this.line.material.color.set(this.t > 0.95 || Math.floor(this.t * 10) % 2 ? 0xff2020 : 0xffe020);
+      if (this.t >= 1.2) {
+        const v = this.target.clone().sub(a).normalize().multiplyScalar(26);
+        const m = new THREE.Mesh(SPH(0.16, 6, 5), new THREE.MeshBasicMaterial({ color: 0xfff0a0 })); m.position.copy(a); World.group.add(m);
+        World.pellets.push({ m, v, life: 2 }); Sound.plink(); puff(a.x, a.y, a.z, 0xffc040, 4, 2); this.set('attack');
+      }
+    } else if (this.state === 'attack') { if (this.t > 0.25) this.set('cooldown'); }
+    else { this.face(Player.pos.x, Player.pos.z, dt, 4); if (this.t > 1.5) { if (this.sees()) { this.set('telegraph'); Sound.aim(); } else this.set('patrol'); } }
+    const sw = this.state === 'patrol' ? Math.sin(this.anim += dt * 6) * 0.6 : 0;
+    p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw;
+    p.arms[0].rotation.x = aiming ? -1.35 : -0.6; p.arms[1].rotation.x = aiming ? -1.1 : -0.3; p.arms[0].rotation.z = 0.35;
+    this.rifle.position.y = aiming ? 0.62 : 0.3; this.rifle.rotation.x = this.state === 'attack' ? -0.3 : 0;
+  }
+  kill() { super.kill(); this.line.visible = false; }
+  bump() { const P = Player; pushAway(P.pos, this.pos, this.r + CFG.radius); }
+}
+function pushAway(p, from, min) { const dx = p.x - from.x, dz = p.z - from.z, d = Math.hypot(dx, dz) || 1; if (d < min) { p.x = from.x + dx / d * min; p.z = from.z + dz / d * min; } }
+
+function quadruped(fur, size, isCat) {
+  const root = new THREE.Group(), body = pivot(0, 0.42, 0, root);
+  part(BOX(0.42, 0.36, 0.8), fur, 0, 0, 0, body);
+  const head = pivot(0, 0.2, 0.48, body);
+  part(BOX(0.36, 0.3, 0.3), fur, 0, 0, 0, head);
+  for (const s of [-1, 1]) {
+    part(isCat ? CONE(0.09, 0.18, 4) : SPH(0.11, 6, 4), isCat ? fur : TX.pink, s * 0.14, 0.2, 0, head);
+    const e = new THREE.Mesh(BOX(0.08, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: isCat ? 0xc8ff40 : 0xff3020 })); e.position.set(s * 0.09, 0.03, 0.16); head.add(e);
+  }
+  if (!isCat) { const n = part(CONE(0.11, 0.24, 6), fur, 0, -0.06, 0.24, head); n.rotation.x = Math.PI / 2; }
+  const legs = [];
+  for (const x of [-0.15, 0.15]) for (const z of [-0.28, 0.28]) { const l = pivot(x, -0.1, z, body); part(BOX(0.11, 0.34, 0.11), fur, 0, -0.16, 0, l); legs.push(l); }
+  const tail = pivot(0, 0.08, -0.4, body); const t = part(CYL(0.045, 0.06, 0.7, 5), isCat ? fur : TX.pink, 0, isCat ? 0.26 : 0, -0.22, tail); t.rotation.x = isCat ? -0.7 : -1.5;
+  root.scale.setScalar(size);
+  return { root, body, head, legs, tail };
+}
+class Critter extends Enemy {
+  constructor(type, x, z) {
+    super(x, 0, z); this.cat = type === 'cat'; this.r = 0.45; this.h = 0.9; this.speed = this.cat ? 8.4 : 7.4;
+    const m = quadruped(this.cat ? TX.catO : TX.rat, this.cat ? 1.3 : 1.05, this.cat); this.parts = m; this.model = m.root; World.group.add(m.root);
+    this.goal = this.home.clone(); this.vy = 0;
+  }
+  think(dt) {
+    const d = this.distToPlayer(), near = Math.abs(Player.pos.y - this.pos.y) < 3; let moving = 0;
+    if (this.state === 'patrol') {
+      if (Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) < 0.5 || this.t > 3) { this.goal.set(this.home.x + rand(-4, 4), 0, this.home.z + rand(-4, 4)); this.t = 0; }
+      this.face(this.goal.x, this.goal.z, dt, 6); this.walk(2, dt); moving = 0.4;
+      if (d < 11 && near) { this.set('telegraph'); Sound.hiss(); }
+    } else if (this.state === 'telegraph') {
+      this.face(Player.pos.x, Player.pos.z, dt, 12); if (this.t > 0.45) this.set('attack');
+    } else if (this.state === 'attack') {
+      this.face(Player.pos.x, Player.pos.z, dt, this.cat ? 2.6 : 3.4); if (!this.walk(this.speed, dt)) this.set('cooldown'); moving = 1.4;
+      if (this.t > 1.4) this.set('cooldown');
+    } else if (this.t > 0.9) this.set(d < 13 && near ? 'telegraph' : 'patrol');
+    this.anim += dt * moving * 14;
+    this.parts.legs.forEach((l, i) => l.rotation.x = Math.sin(this.anim + (i % 3 ? Math.PI : 0)) * moving * 0.6);
+    this.parts.body.position.y = this.state === 'telegraph' ? 0.3 + Math.sin(this.t * 60) * 0.02 : 0.42;
+    this.parts.tail.rotation.y = Math.sin(Game.time * 6 + this.home.x) * 0.4;
+  }
+  bump() { if (this.state !== 'cooldown' && hurtPlayer(1, this.pos.x, this.pos.z)) this.set('cooldown'); }
+}
+
+class Bruiser extends Enemy {
+  constructor(x, y, z) {
+    super(x, y, z); this.r = 0.85; this.h = 2.7; this.hp = 3; this.invuln = 0;
+    const m = humanoid(TX.flannel, TX.denim, TX.denim, 1.35); this.parts = m; this.model = m.root; World.group.add(m.root);
+    m.body.scale.set(1.45, 1, 1.45); m.head.scale.set(0.75, 1, 0.75);
+    part(BOX(0.64, 0.42, 0.06), TX.denim, 0, 0.22, 0.18, m.body);
+    for (const s of [-1, 1]) part(BOX(0.09, 0.4, 0.04), TX.denim, s * 0.2, 0.6, 0.18, m.body);
+    this.birds = pivot(0, 2.35, 0, m.root);
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), new THREE.MeshBasicMaterial({ color: 0xffe040 })); b.position.set(Math.cos(i * 2.09) * 0.55, 0, Math.sin(i * 2.09) * 0.55); this.birds.add(b); }
+  }
+  think(dt) {
+    const p = this.parts, on = Player.pos.y > 12.5 && Math.abs(Player.pos.x) < 7.5 && Math.abs(Player.pos.z) < 7.5;
+    this.invuln -= dt; let sw = 0, lean = 0, armX = 0;
+    if (this.state === 'patrol') {
+      this.face(Math.sin(Game.time * 0.5) * 3, Math.cos(Game.time * 0.5) * 3, dt, 3); this.walk(1.5, dt); this.clampArena(); sw = 0.4;
+      if (on && this.t > 0.6) this.set('telegraph');
+    } else if (this.state === 'telegraph') {
+      this.face(Player.pos.x, Player.pos.z, dt, 9); lean = -0.3; armX = -2.6; sw = 1.1;
+      if (this.t > 0.95) { this.set('attack'); Sound.longJump(); }
+    } else if (this.state === 'attack') {
+      lean = 0.55; armX = -1.5; sw = 1.2; this.walk(12.5, dt);
+      if (this.clampArena()) { this.set('stunned'); Sound.crash(); Cam.shake = 0.35; puff(this.pos.x, this.pos.y + 0.5, this.pos.z, 0xc8b080, 12, 5); }
+      else if (this.t > 1.5) this.set('cooldown');
+    } else if (this.state === 'stunned') {
+      lean = -0.55; armX = 0.6; if (this.t > 2) this.set('cooldown');
+    } else if (this.t > 1) this.set(on ? 'telegraph' : 'patrol');
+    this.anim += dt * 9;
+    p.legs[0].rotation.x = Math.sin(this.anim) * sw * 0.6; p.legs[1].rotation.x = -Math.sin(this.anim) * sw * 0.6;
+    p.arms[0].rotation.x = p.arms[1].rotation.x = armX; p.arms[0].rotation.z = -0.3; p.arms[1].rotation.z = 0.3;
+    p.body.rotation.x = lean;
+    this.birds.visible = this.state === 'stunned'; this.birds.rotation.y += dt * 6;
+    this.model.visible = !(this.invuln > 0 && Math.floor(Game.time * 16) % 2);
+  }
+  clampArena() {
+    const L = 4.9, x = clamp(this.pos.x, -L, L), z = clamp(this.pos.z, -L, L), hit = x !== this.pos.x || z !== this.pos.z;
+    this.pos.x = x; this.pos.z = z; return hit;
+  }
+  contact() {
+    const P = Player;
+    const d = this.distToPlayer(), dy = P.pos.y - this.pos.y;
+    if (P.whipT > 0.08 && d < 2.8 && Math.abs(dy) < 2) { this.hit('whip'); return; }
+    if (d > this.r + CFG.radius || dy > this.h + 0.1 || dy < -CFG.height) return;
+    if (P.state === 'pound') { this.hit('pound'); P.vel.set(0, 12, 0); P.set('air'); P.jumpType = 'bounce'; return; }
+    if (P.vel.y < -1 && dy > this.h * 0.6) { P.vel.y = 13; P.set('air'); P.jumpType = 'bounce'; P.airT = 0; Sound.stomp(); return; }
+    this.bump();
+  }
+  bump() {
+    if (this.state === 'stunned') return pushAway(Player.pos, this.pos, this.r + CFG.radius);
+    if (hurtPlayer(this.state === 'attack' ? 3 : 1, this.pos.x, this.pos.z) && this.state === 'attack') this.set('cooldown');
+    else pushAway(Player.pos, this.pos, this.r + CFG.radius);
+  }
+  hit() {
+    if (this.invuln > 0) return;
+    if (this.state !== 'stunned') {                 // only open while stunned
+      this.invuln = 0.4; Sound.land();
+      if (Player.whipT > 0) { const dx = Player.pos.x - this.pos.x, dz = Player.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1; Player.vel.set(dx / d * 8, 6, dz / d * 8); Player.set('air'); Player.jumpType = 'bounce'; Player.whipT = 0; }
+      return;
+    }
+    this.hp--; this.invuln = 1; Sound.crash(); puff(this.pos.x, this.pos.y + 1.5, this.pos.z, 0xffe060, 14, 6);
+    if (this.hp <= 0) { this.kill(); World.enemyStar(3, 0, 16, 0, 'The Bruiser is down!'); }
+    else { this.set('cooldown'); HUD.toast('BRUISER: ' + this.hp + ' HIT' + (this.hp > 1 ? 'S' : '') + ' LEFT'); }
+  }
+}
+
+// The star thief: faster than a jog, leaps the sinkhole, catchable with long jumps, dives and shortcuts.
+class Thief extends Enemy {
+  constructor() {
+    const path = [[10, 0, -26], [18, 0.5, -26], [27, 0.5, -26], [36, 0.5, -26], [44, 0, -26], [44, 0, -42], [27, 0, -43], [10, 0, -42]];
+    super(10, 0, -26); this.path = path.map(p => new V3(...p)); this.i = 1; this.from = this.path[0]; this.u = 0; this.r = 0.55; this.h = 1.1; this.tired = 0;
+    const m = quadruped(TX.furDark, 1.55, true); this.parts = m; this.model = m.root; World.group.add(m.root);
+    part(BOX(0.44, 0.1, 0.3), TX.sole, 0, 0.05, 0.3, m.body);
+    this.loot = starMesh(false); this.loot.scale.setScalar(0.32); this.loot.position.set(0, 0.5, 0); m.body.add(this.loot);
+  }
+  think(dt) {
+    const d = this.distToPlayer(), to = this.path[this.i], from = this.from;
+    if (this.state === 'patrol') { this.face(Player.pos.x, Player.pos.z, dt); if (d < 9 && Math.abs(Player.pos.y - this.pos.y) < 4) { this.set('telegraph'); Sound.hiss(); HUD.toast('STOP, THIEF!'); } }
+    else if (this.state === 'telegraph') { if (this.t > 0.6) this.set('attack'); }
+    else if (this.state === 'cooldown') { this.face(Player.pos.x, Player.pos.z, dt); if (d < 9 && this.t > 0.2) this.set('attack'); else if (d > 34) this.set('patrol'); }
+    else {                                            // fleeing along the route
+      const len = Math.max(0.1, Math.hypot(to.x - from.x, to.z - from.z));
+      this.u = Math.min(1, this.u + dt * 9.6 / len);
+      this.pos.lerpVectors(from, to, this.u);
+      const leap = len > 6 && from.z === -26 && to.z === -26;
+      if (leap) this.pos.y += Math.sin(this.u * Math.PI) * 2.6;
+      this.yaw = Math.atan2(to.x - from.x, to.z - from.z);
+      if (this.u >= 1) {
+        this.from = to; this.i = (this.i + 1) % this.path.length; this.u = 0;
+        if (d > 15) this.set('cooldown');             // stops to taunt
+      }
+      this.anim += dt * 18;
+    }
+    const run = this.state === 'attack';
+    this.parts.legs.forEach((l, i) => l.rotation.x = run ? Math.sin(this.anim + (i % 2 ? Math.PI : 0)) * 0.8 : 0);
+    this.parts.tail.rotation.y = Math.sin(Game.time * 9) * 0.5; this.loot.rotation.y += dt * 4;
+    this.parts.body.position.y = this.state === 'cooldown' ? 0.42 + Math.abs(Math.sin(Game.time * 7)) * 0.25 : 0.42;
+  }
+  contact() {
+    const P = Player, d = this.distToPlayer(), dy = P.pos.y - this.pos.y;
+    if ((P.whipT > 0.08 && d < 2.3 && Math.abs(dy) < 1.8) || (d < this.r + CFG.radius + 0.15 && dy < this.h + 0.4 && dy > -1.5)) this.hit();
+  }
+  hit() {
+    if (this.dead) return;
+    this.dead = true; this.dieT = 0.35; this.loot.visible = false; Sound.stomp(); puff(this.pos.x, this.pos.y + 0.6, this.pos.z, 0xffe060, 14, 5);
+    const overPit = groundAt(this.pos.x, this.pos.y + 1, this.pos.z, 0.3).h === -Infinity || this.pos.y > 1;
+    World.enemyStar(4, overPit ? 27 : this.pos.x, overPit ? 2 : this.pos.y + 1.4, overPit ? -26 : this.pos.z, 'You got the star back!');
+  }
+}
+
+/* =========================== CAMERA ================================== */
+const Cam = { yaw: Math.PI, pitch: 0.33, dist: 9, cur: 9, look: new V3(), shake: 0, idle: 9 };
+function updateCamera(dt, snap) {
+  const P = Player;
+  if (Game.state === 'star') {
+    const k = 1 - Math.exp(-3 * dt), a = P.yaw;
+    const goal = new V3(P.pos.x + Math.sin(a) * 4, P.pos.y + 1.7, P.pos.z + Math.cos(a) * 4);
+    camera.position.lerp(goal, k); Cam.look.lerp(new V3(P.pos.x, P.pos.y + 1.4, P.pos.z), k); camera.lookAt(Cam.look); return;
+  }
+  const manual = Math.abs(Input.camX) > 0.01 || Math.abs(Input.camY) > 0.01 || Input.mx || Input.my;
+  Cam.idle = manual ? 0 : Cam.idle + dt;
+  Cam.yaw -= Input.camX * 2.6 * dt + Input.mx * 0.0032;
+  Cam.pitch = clamp(Cam.pitch + Input.camY * 1.6 * dt + Input.my * 0.0026, -0.15, 1.25);
+  Input.mx = Input.my = 0;
+  // drift gently behind Reggie, never while running toward the lens
+  const sp = Math.hypot(P.vel.x, P.vel.z);
+  if (Cam.idle > 1.5 && sp > 3 && P.state === 'ground') {
+    const d = angDiff(P.yaw, Cam.yaw);
+    if (Math.abs(d) < 2.3) Cam.yaw += d * 0.7 * dt;
+  }
+  const tgt = new V3(P.pos.x, P.pos.y + 1.4, P.pos.z);
+  if (snap) Cam.look.copy(tgt);
+  else {
+    const k = 1 - Math.exp(-14 * dt);
+    Cam.look.x = lerp(Cam.look.x, tgt.x, k); Cam.look.z = lerp(Cam.look.z, tgt.z, k);
+    Cam.look.y = lerp(Cam.look.y, tgt.y, 1 - Math.exp(-(P.state === 'ground' ? 7 : 4.5) * dt));
+    Cam.look.y = clamp(Cam.look.y, tgt.y - 2.2, tgt.y + 2.2);
+  }
+  const cp = Math.cos(Cam.pitch);
+  const off = new V3(-Math.sin(Cam.yaw) * cp, Math.sin(Cam.pitch), -Math.cos(Cam.yaw) * cp);
+  const want = Cam.look.clone().addScaledVector(off, Cam.dist);
+  const free = Math.max(2.2, rayBlocked(Cam.look, want) * Cam.dist - 0.4);
+  Cam.cur = snap || free < Cam.cur ? free : lerp(Cam.cur, free, 1 - Math.exp(-4 * dt));
+  camera.position.copy(Cam.look).addScaledVector(off, Cam.cur);
+  if (Cam.shake > 0) { Cam.shake -= dt; camera.position.x += rand(-1, 1) * Cam.shake * 0.5; camera.position.y += rand(-1, 1) * Cam.shake * 0.5; }
+  camera.lookAt(Cam.look);
+}
+
+/* ======================== HUD & GAME LOOP ============================ */
+const $ = id => document.getElementById(id);
+const HUD = {
+  toastT: 0, last: '',
+  init() {
+    const svg = $('dial'), NS = 'http://www.w3.org/2000/svg';
+    const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+    let crimp = '';
+    for (let i = 0; i < 42; i++) { const a = i / 42 * 6.283, r = i % 2 ? 48 : 43; crimp += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(1) + ' ' + (Math.sin(a) * r).toFixed(1); }
+    el('path', { d: crimp + 'Z', fill: '#c9ced8', stroke: '#141018', 'stroke-width': 3 });
+    el('circle', { r: 39, fill: '#241c2c' });
+    this.slices = [];
+    for (let i = 0; i < 8; i++) {
+      const a = -1.5708 + i * 0.7854, b = a + 0.7854;
+      this.slices.push(el('path', { class: 'slice', d: `M0 0L${36 * Math.cos(a)} ${36 * Math.sin(a)}A36 36 0 0 1 ${36 * Math.cos(b)} ${36 * Math.sin(b)}Z`, stroke: '#141018', 'stroke-width': 2.5 }));
+    }
+    // Reggie's face for the lives counter
+    const g = $('face').getContext('2d');
+    const poly = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.fill(); };
+    poly('#8c8c94', [[6, 26], [8, 4], [26, 16]]); poly('#8c8c94', [[58, 26], [56, 4], [38, 16]]);
+    poly('#8c8c94', [[10, 18], [54, 18], [62, 40], [32, 60], [2, 40]]);
+    poly('#24222a', [[8, 28], [28, 30], [24, 42], [6, 40]]); poly('#24222a', [[56, 28], [36, 30], [40, 42], [58, 40]]);
+    poly('#fff', [[16, 32], [23, 32], [23, 38], [16, 38]]); poly('#fff', [[41, 32], [48, 32], [48, 38], [41, 38]]);
+    poly('#eeeae0', [[24, 42], [40, 42], [44, 52], [32, 60], [20, 52]]); poly('#141018', [[28, 43], [36, 43], [32, 49]]);
+    poly('#1c1c22', [[14, 22], [18, 10], [44, 9], [50, 22]]); poly('#1c1c22', [[42, 17], [63, 16], [63, 22], [44, 22]]);
+  },
+  hurt() { const d = $('dialwrap'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); $('flash').style.opacity = 0.55; },
+  toast(msg, t = 2.2) { $('toast').textContent = msg; $('toast').style.opacity = 1; this.toastT = t; },
+  update(dt) {
+    this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
+    $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 2);
+    const H = Player.health, inLevel = Game.where === 'level';
+    const key = [H, Game.lives, World.capCount, World.sliceCount, stars.join(), inLevel, Input.pad].join('|');
+    if (key === this.last) return; this.last = key;
+    const col = H > 5 ? '#46c8ff' : H > 3 ? '#58d858' : H > 1 ? '#ffc828' : '#ff4030';
+    this.slices.forEach((s, i) => { s.setAttribute('fill', col); s.classList.toggle('gone', i >= H); });
+    $('lives').textContent = 'x ' + Game.lives;
+    const two = n => String(n).padStart(2, '0');
+    $('caps').textContent = 'x ' + two(World.capCount);
+    $('pie').textContent = World.sliceCount + '/8';
+    $('pierow').style.display = $('caprow').style.display = inLevel ? '' : 'none';
+    $('starcount').textContent = 'x ' + two(stars.filter(Boolean).length);
+    $('hint').textContent = Input.pad ? 'A jump · X attack · B crouch · right stick camera · Start pause' : 'Space jump · E/click attack · Shift crouch · Q/R or mouse camera · P pause';
+  }
+};
+
+const Game = {
+  state: 'title', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null,
+  load(where) {
+    if (World) scene.remove(World.group);
+    where === 'hub' ? buildHub() : buildLevel();
+    this.where = where; scene.add(World.group);
+    World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the star!', 3); };
+    Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
+    Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; updateCamera(0.016, true);
+    this.pendingStar = null; HUD.last = '';
+  },
+  start() {
+    Sound.init(); $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
+    HUD.toast('Walk through door 1', 3);
+  },
+  pause(on) {
+    this.state = on ? 'pause' : 'play'; $('pause').style.display = on ? 'flex' : 'none';
+    if (on) {
+      $('starlist').innerHTML = STAR_NAMES.map((n, i) => `<li class="${stars[i] ? 'got' : ''}"><b>${stars[i] ? '★' : '☆'} ${n}</b><span>${STAR_HINTS[i]}</span></li>`).join('');
+      $('quit').style.display = this.where === 'level' ? '' : 'none';
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else lockPointer();
+  },
+  die(fell) {
+    if (this.state !== 'play') return;
+    this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = '';
+    $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell ? 'SPLOOSH!' : 'OUCH!';
+    $('sub').textContent = this.lives <= 0 ? 'Your stars are safe.' : '';
+    $('banner').style.display = 'flex';
+  },
+  getStar(s) {
+    s.live = false; const P = Player;
+    this.state = 'star'; this.t = 0; stars[s.i] = true; saveStars(); Sound.fanfare(); HUD.last = '';
+    P.vel.set(0, 0, 0); P.set('star'); P.whipT = 0; P.jumpType = ''; P.invuln = 0;
+    const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity) P.pos.y = g;
+    P.yaw = Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z);
+    this.pendingStar = s;
+    $('big').textContent = 'YOU GOT A STAR!'; $('sub').textContent = STAR_NAMES[s.i]; $('banner').style.display = 'flex'; $('banner').classList.add('low');
+  },
+  endBanner() { $('banner').style.display = 'none'; $('banner').classList.remove('low'); },
+
+  step(dt) {
+    this.time += dt;
+    const P = Player;
+    for (const m of World.movers) m.update(this.time);
+    if (this.state === 'play') {
+      updatePlayer(dt, Cam.yaw);
+      if (this.state !== 'play') return;
+      for (const e of World.enemies) e.update(dt);
+      this.collect();
+      if (this.where === 'hub' && Math.abs(P.pos.x) < 1.8 && P.pos.z < -10.4) { Sound.appear(); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); }
+    } else if (this.state === 'dead') {
+      this.t += dt;
+      if (this.t > 2.2) {
+        this.endBanner();
+        if (this.lives <= 0) this.lives = CFG.startLives;
+        this.state = 'play'; this.load('hub');
+      }
+    } else if (this.state === 'star') {
+      this.t += dt;
+      const s = this.pendingStar;
+      s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
+      if (this.t > 3.6) { this.endBanner(); this.state = 'play'; this.load('hub'); HUD.toast(stars.every(Boolean) ? 'ALL 5 STARS! Legend.' : 'Star saved!', 4); }
+    }
+    // pellets
+    for (let i = World.pellets.length - 1; i >= 0; i--) {
+      const b = World.pellets[i]; b.life -= dt;
+      const next = b.m.position.clone().addScaledVector(b.v, dt);
+      let gone = b.life <= 0 || rayBlocked(b.m.position, next) < 1 || next.y < 0 && groundAt(next.x, 0, next.z, 0.05).h === 0;
+      b.m.position.copy(next);
+      const dy = next.y - P.pos.y, top = P.crouching || P.state === 'slide' ? 0.8 : 1.6;
+      if (!gone && this.state === 'play' && dy > 0 && dy < top && Math.hypot(next.x - P.pos.x, next.z - P.pos.z) < 0.55) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
+      if (gone) { World.group.remove(b.m); World.pellets.splice(i, 1); }
+    }
+    for (let i = World.effects.length - 1; i >= 0; i--) {
+      const f = World.effects[i]; f.life -= dt;
+      if (f.ring) { const s = 1 + (0.4 - f.life) * 7; f.m.scale.set(s, s, 1); f.m.material.opacity = Math.max(0, f.life * 2.5); }
+      else { f.v.y -= f.gravity * dt; f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(Math.max(0.05, f.life * 2)); }
+      if (f.life <= 0) { World.group.remove(f.m); World.effects.splice(i, 1); }
+    }
+  },
+  collect() {
+    const P = Player, near = (p, r) => Math.abs(p.x - P.pos.x) < r && Math.abs(p.z - P.pos.z) < r && p.y - P.pos.y > -0.6 && p.y - P.pos.y < 2.1;
+    for (const c of World.caps) if (c.live && near(c.m.position, 0.9)) {
+      c.live = false; c.m.visible = false; World.capCount++; Sound.cap(); P.health = Math.min(CFG.maxHealth, P.health + 1);
+      if (World.capCount === 100) World.enemyStar(1, P.pos.x, P.pos.y + 3.2, P.pos.z, '100 caps!');
+    }
+    for (const c of World.slices) if (c.live && near(c.m.position, 1.1)) {
+      c.live = false; c.m.visible = false; World.sliceCount++; Sound.slice(); HUD.toast('PIZZA ' + World.sliceCount + '/8', 1.5);
+      if (World.sliceCount === 8) World.enemyStar(2, P.pos.x, P.pos.y + 3.2, P.pos.z, 'Whole pie!');
+    }
+    for (const s of World.stars) if (s.live && !(s.delay > 0) && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 1.7) { this.getStar(s); break; }
+  }
+};
+
+function spin(dt) {
+  const t = Game.time;
+  for (const c of World.caps) c.m.rotation.y += dt * 4;
+  for (const c of World.slices) { c.m.rotation.y += dt * 2; }
+  for (const s of World.stars) if (s.live) { s.delay -= dt; s.m.rotation.y += dt * 2.2; s.m.position.y = s.y + Math.sin(t * 2.5) * 0.2; if (Math.random() < dt * 8 && !stars[s.i]) puff(s.m.position.x + rand(-1, 1), s.m.position.y + rand(-1, 1), s.m.position.z + rand(-1, 1), 0xfff4a0, 1, 0.5); }
+  if (World.portal) World.portal.material.opacity = 0.82 + Math.sin(t * 3) * 0.12;
+}
+
+let lastT = performance.now(), acc = 0;
+const STEP = 1 / 60;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (Game.manual) return;
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  tick(dt);
+}
+function tick(dt) {
+  pollInput();
+  if (Input.pressed.mute) { Sound.muted = !Sound.muted; HUD.toast(Sound.muted ? 'Sound off' : 'Sound on', 1); }
+  if (Game.state === 'title') { if (Input.pressed.start || Input.pressed.jump) Game.start(); }
+  else if (Input.pressed.pause && (Game.state === 'play' || Game.state === 'pause')) Game.pause(Game.state === 'play');
+  else if (Game.state === 'pause' && Input.pressed.jump) Game.pause(false);
+  else if (Game.state === 'pause' && Input.pressed.attack && Game.where === 'level') { Game.pause(false); Game.load('hub'); }
+
+  if (Game.state !== 'pause') {
+    acc += dt;
+    while (acc >= STEP) {
+      if (Game.state !== 'title') Game.step(STEP);
+      else { Game.time += STEP; for (const m of World.movers) m.update(Game.time); }
+      Input.pressed = {}; acc -= STEP;
+    }
+    spin(dt); animateReggie(dt);
+    if (Game.state === 'title') { Cam.yaw = Math.PI + Math.sin(Game.time * 0.3) * 0.5; }
+    updateCamera(dt);
+    Sound.music(dt, Game.state === 'play');
+    HUD.update(dt);
+  } else Input.pressed = {};
+
+  sun.position.set(Player.pos.x + 30, Player.pos.y + 42, Player.pos.z + 22); sun.target.position.copy(Player.pos);
+  sky.position.copy(camera.position);
+  renderer.render(scene, camera);
+}
+
+HUD.init();
+Game.load('hub');
+$('play').addEventListener('click', () => Game.start());
+$('resume').addEventListener('click', () => Game.pause(false));
+$('quit').addEventListener('click', () => { Game.pause(false); Game.load('hub'); });
+addEventListener('pointerdown', () => Sound.init());
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && Game.state === 'play' && !Input.pad && Game.hadLock) Game.pause(true); Game.hadLock = !!document.pointerLockElement; });
+$('full').addEventListener('click', () => { try { const p = document.documentElement.requestFullscreen(); p && p.catch(() => {}); } catch (e) {} Game.start(); });
+window.RR = { Game, Player, Input, Cam, tick, get World() { return World; }, stars };
+requestAnimationFrame(frame);
