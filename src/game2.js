@@ -473,11 +473,6 @@ function updatePlayer(dt, camYaw) {
     }
     // too steep to stand on: slide downhill
     const sl = slopeAt(P.pos.x, P.pos.z);
-    if (World.cliffs) {                                    // sliding but going nowhere: he is wedged against something, so let him walk and jump out
-      const moved = Math.hypot(P.pos.x - (P.wasX ?? 1e9), P.pos.z - (P.wasZ ?? 1e9)); P.wasX = P.pos.x; P.wasZ = P.pos.z; P.wedge = Math.max(0, (P.wedge || 0) - dt);
-      P.pinned = P.steep > 0.15 && moved < 2 * dt ? (P.pinned || 0) + dt : 0; if (P.pinned > 0.2) { P.pinned = 0; P.wedge = 0.9; P.steep = 0; }
-      if (P.wedge > 0) sl.m = 0;
-    }
     if (sl.m > 0.85 && P.pos.y < World.terrain(P.pos.x, P.pos.z) + 0.2) { P.vel.x -= sl.x / sl.m * 52 * dt; P.vel.z -= sl.z / sl.m * 52 * dt; P.chain = 0; }
     if (World.cliffs) {                                    // a snowy cliff: no footing, down you go
       if (sl.m > 1.25 && P.pos.y < World.terrain(P.pos.x, P.pos.z) + 0.2) {

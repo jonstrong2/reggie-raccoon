@@ -6488,11 +6488,6 @@ function updatePlayer(dt, camYaw) {
     }
     // too steep to stand on: slide downhill
     const sl = slopeAt(P.pos.x, P.pos.z);
-    if (World.cliffs) {                                    // sliding but going nowhere: he is wedged against something, so let him walk and jump out
-      const moved = Math.hypot(P.pos.x - (P.wasX ?? 1e9), P.pos.z - (P.wasZ ?? 1e9)); P.wasX = P.pos.x; P.wasZ = P.pos.z; P.wedge = Math.max(0, (P.wedge || 0) - dt);
-      P.pinned = P.steep > 0.15 && moved < 2 * dt ? (P.pinned || 0) + dt : 0; if (P.pinned > 0.2) { P.pinned = 0; P.wedge = 0.9; P.steep = 0; }
-      if (P.wedge > 0) sl.m = 0;
-    }
     if (sl.m > 0.85 && P.pos.y < World.terrain(P.pos.x, P.pos.z) + 0.2) { P.vel.x -= sl.x / sl.m * 52 * dt; P.vel.z -= sl.z / sl.m * 52 * dt; P.chain = 0; }
     if (World.cliffs) {                                    // a snowy cliff: no footing, down you go
       if (sl.m > 1.25 && P.pos.y < World.terrain(P.pos.x, P.pos.z) + 0.2) {
@@ -8094,7 +8089,9 @@ function chuteMesh() {
     for (const s of [-1, 1]) { const line = []; for (let l = from; l <= stop; l += 3) { const q = chuteSpot(l, s * half); line.push(new V3(q.x, q.y + 0.1, q.z)); } if (line.length > 1) { const t = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line), line.length * 2, 0.34, 5); const a = t.attributes.uv; for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (stop - from) / 3); World.group.add(new THREE.Mesh(t, mat(TX.candy))); } }
     from = stop;
   }
-  for (let l = 44; l < len - 50; l += 36) { const q = chuteSpot(l, 0), y = terrainAt(q.x, q.z); if (q.y - y < 3 || inGap(l)) continue; const h = q.y - y + 1, g = new THREE.CylinderGeometry(0.75, 0.95, h, 9), a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * 2, a.getY(i) * h / 4); deco(g, TX.candy, q.x, y + h / 2 - 1, q.z); World.solids.push({ x0: q.x - 0.8, x1: q.x + 0.8, z0: q.z - 0.8, z1: q.z + 0.8, y0: y - 1, y1: q.y - 0.6, noCam: true, can: true }); }
+  // legs stand only where he can walk all the way round them: on steep rock a leg makes a slot to get stuck in
+  const roomy = l => { const q = chuteSpot(l, 0); if (inGap(l) || q.y - terrainAt(q.x, q.z) < 3) return false; for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if (slopeAt(q.x + x, q.z + z).m > 0.8) return false; return true; };
+  for (let at = 44; at < len - 50; at += 36) { const l = [0, 5, -5, 10, -10, 15, -15].map(d => at + d).find(roomy); if (l === undefined) continue; const q = chuteSpot(l, 0), y = terrainAt(q.x, q.z); const h = q.y - y + 1, g = new THREE.CylinderGeometry(0.75, 0.95, h, 9), a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * 2, a.getY(i) * h / 4); deco(g, TX.candy, q.x, y + h / 2 - 1, q.z); World.solids.push({ x0: q.x - 0.8, x1: q.x + 0.8, z0: q.z - 0.8, z1: q.z + 0.8, y0: y - 1, y1: q.y - 0.6, noCam: true, can: true }); }
 }
 function startSled(l, u, v, tray) {
   const P = Player; P.set('flush'); P.sled = { l, u, vu: 0, v, hop: 0, vh: 0, tray }; P.jumpType = ''; P.whipT = 0; P.crouching = false; P.ground = null; P.buffer = 0; Sound.land();
@@ -8384,7 +8381,7 @@ function cottage(x, z, axis, wall, roof) {                         // Reggie-siz
   for (const f of faces) { const F = side(x, z, f[0], f[1], (f[0] ? W : D) / 2), door = f === toward; if (door) { F.dab(0, y, 0, 2.9, 4.8, 0.2, 0xffffff); F.trim(0, y, 0.08, 2.3, 4.4, 0.24, TX.doorRed); F.dab(0, y - 0.1, 0, 3.4, 0.35, 1.4, 0xe8eefa); } for (const a of door ? [-3.2, 3.2] : [0]) { F.dab(a, y + 2.4, 0, 2.6, 2.6, 0.18, 0xffffff); F.trim(a, y + 2.65, 0.06, 2.1, 2.1, 0.22, TX.litWin); F.dab(a, y + 2.2, 0, 3, 0.3, 0.6, 0xf4f8ff); } if (door) { const [hx, hz] = F.at(0, 1.4); halo(hx, y + 3.6, hz, 11, 0xffb050, 0.4); } }
   const [cx, , cz] = P(3, 0, -2.2); block(cx, y + 9, cz, 1.8, 5.6, 1.8, TX.brick, { tile: 2 }); block(cx, y + 14.6, cz, 2.3, 0.45, 2.3, TX.snow); World.movers.push({ update: () => { if (Math.random() < 0.03 && Math.hypot(Player.pos.x - x, Player.pos.z - z) < 90) puff(cx, y + 15.6, cz, 0xe8e0f4, 1, 2); } });
 }
-function plank(s, u, size, h = 13, tex = TX.ice) { const p = onPath(s, u), b = block(p.x, p.y - h, p.z, size, h, size, tex, { tile: 3 }); return b; }
+function plank(s, u, size) { const p = onPath(s, u); loose(p.x, p.y, p.z, size, 1.6, TX.ice); }   // floats, so nothing stands in the chute below to get stuck behind
 function loose(x, y, z, w, h, tex) { const m = new THREE.Mesh(boxGeo(w, h, w, 3), vmat(tex)); const c = new THREE.Mesh(boxGeo(w * 1.04, 0.3, w * 1.04, 3), vmat(TX.snow)); if (tex !== TX.iceCrack) { c.position.y = h / 2; m.add(c); } m.position.set(x, y - h / 2, z); World.group.add(m); const s = { x0: x - w / 2, x1: x + w / 2, z0: z - w / 2, z1: z + w / 2, y0: y - h, y1: y, ice: tex === TX.iceCrack, loose: true }; World.solids.push(s); return { m, s }; }
 function floe(p, dir, amp, rate, phase) { // slides (or bobs, when dir has a y) on a sine
   const { m, s } = loose(p.x, p.y, p.z, 4.4, 1.6, TX.ice); let last = 0;
