@@ -107,13 +107,14 @@ function pollInput() {
 
 /* =========================== AUDIO =================================== */
 const Sound = {
-  ctx: null, out: null, muted: false, musicT: 0, step: 0,
+  ctx: null, out: null, muted: false,
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       this.ctx = new AC(); this.out = this.ctx.createGain(); this.out.gain.value = 0.5; this.out.connect(this.ctx.destination);
       const n = this.ctx.sampleRate; this.noiseBuf = this.ctx.createBuffer(1, n, n);
       const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      this.loadSongs();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   },
@@ -159,28 +160,34 @@ const Sound = {
       this.tone(f, f, t > 1.2 ? 0.8 : 0.18, 'square', 0.14, t); this.tone(f / 2, f / 2, 0.2, 'triangle', 0.2, t);
     });
   },
-  // a tiny original chiptune loop
-  music(dt, on) {
-    if (!this.ctx || this.muted || !on) return;
-    this.musicT -= dt; if (this.musicT > 0) return;
-    this.musicT += 0.19; if (this.musicT < 0) this.musicT = 0.19;
-    const bass = [110, 0, 165, 0, 131, 0, 196, 0, 98, 0, 147, 0, 123, 0, 165, 185];
-    const lead = [440, 0, 523, 587, 0, 523, 440, 0, 392, 0, 440, 494, 0, 392, 330, 0, 440, 0, 523, 659, 0, 587, 523, 0, 494, 440, 392, 0, 440, 0, 0, 0];
-    if (World.day) {                                 // sunny stroll for the street
-      const db = [131, 0, 196, 0, 165, 0, 196, 0, 175, 0, 220, 0, 196, 0, 147, 165], dl = [659, 0, 784, 0, 880, 784, 659, 0, 698, 0, 880, 0, 784, 0, 587, 0, 659, 0, 784, 1046, 0, 988, 880, 0, 784, 698, 659, 0, 523, 0, 0, 0];
-      const q = db[this.step % 16], m = dl[this.step % 32];
-      if (q) this.tone(q, q, 0.2, 'triangle', 0.1);
-      if (m && (this.step % 128) >= 32) this.tone(m, m, 0.16, 'triangle', 0.06);
-      if (this.step % 4 === 2) this.noise(0.03, 7000, 0.05);
-      this.step++; return;
+  /* Two songs, packed in as mp3: "hub" for the cul-de-sac, "level" for the trailer park.
+     Both run at 145 bpm and end on a ringing chord, so each lap starts on beat 176 while the last one fades. */
+  songs: {}, song: '', songGain: null, nextLap: 0, LAP: 176 * 60 / 145,
+  loadSongs() {
+    this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.out);
+    for (const k in MUSIC) {
+      const raw = atob(MUSIC[k]), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      delete MUSIC[k]; this.ctx.decodeAudioData(bytes.buffer, b => { this.songs[k] = b; }, () => {});
     }
-    const b = bass[this.step % 16], l = lead[this.step % 32];
-    if (b) this.tone(b, b, 0.17, 'triangle', 0.11);
-    if (l && (this.step % 64) >= 16) this.tone(l, l, 0.14, 'square', 0.03);
-    if (this.step % 4 === 2) this.noise(0.04, 6000, 0.08);
-    this.step++;
+  },
+  lap(at) {
+    const s = this.ctx.createBufferSource(); s.buffer = this.songs[this.song]; s.connect(this.songGain); s.start(at); this.nextLap = at + this.LAP;
+  },
+  music(state) {
+    if (!this.ctx || !this.bus) return;
+    const now = this.ctx.currentTime, want = World.day ? 'hub' : 'level';
+    if (want !== this.song && this.songs[want]) {
+      if (this.songGain) { const old = this.songGain; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, 0.12); setTimeout(() => old.disconnect(), 900); }
+      this.song = want; this.songGain = this.ctx.createGain(); this.songGain.gain.value = 0; this.songGain.connect(this.bus); this.lap(now + 0.15);
+    }
+    if (!this.songGain) return;
+    if (now > this.nextLap - 0.5) this.lap(Math.max(now + 0.02, this.nextLap));
+    const vol = this.muted ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14 }[state];
+    if (vol !== this.vol || this.volFor !== this.songGain) { this.vol = vol; this.volFor = this.songGain; this.songGain.gain.setTargetAtTime(vol, now, 0.15); }
+    const cut = Mood.under ? 520 : 20000; if (cut !== this.cut) { this.cut = cut; this.bus.frequency.setTargetAtTime(cut, now, 0.08); }   // muffled under water
   }
 };
+document.addEventListener('visibilitychange', () => { const c = Sound.ctx; if (c) document.hidden ? c.suspend() : c.resume(); });
 
 /* =========================== TEXTURES ================================ */
 // Tiny canvases + bilinear filtering = the blurry 64-bit cartridge look.

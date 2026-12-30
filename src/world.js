@@ -692,6 +692,8 @@ function buildLevel() {
   deco(boxGeo(30, 0.7, 0.7), TX.yellow, -19, 23, -23.5); deco(boxGeo(0.8, 8.6, 0.8), TX.yellow, -6, 18.8, -23.5);
   deco(boxGeo(2.4, 2, 2.4), TX.glass, -4, 22, -23.5); deco(boxGeo(3, 2.2, 2), TX.concrete, -2, 23, -23.5);
   addStar(0, -8.4, 16.2, -23.5);
+  // broken gangway to the Bruiser's roof: one ordinary jump across the gap
+  for (const [z, d] of [[-18.95, 3.1], [-13.2, 2.4]]) { block(-7.5, 14, z, 3.4, 0.5, d, TX.wood, { tile: 3 }); for (const s of [-1.55, 1.55]) deco(boxGeo(0.14, 0.3, d), TX.rust, -7.5 + s, 14.6, z); }
 
   /* --- house trailer and porch --- */
   const trailer = (x, z) => {

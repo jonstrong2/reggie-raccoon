@@ -1256,11 +1256,11 @@ function tick(dt) {
     }
     spin(dt); animateReggie(dt);
     if (Game.state === 'title') Title.camera(); else updateCamera(dt);
-    Sound.music(dt, Game.state === 'play');
     HUD.update(dt);
   } else Input.pressed = {};
 
   sun.position.set(Player.pos.x + (World.day ? 18 : 30), Player.pos.y + 42, Player.pos.z + (World.day ? 30 : 22)); sun.target.position.copy(Player.pos);
+  Sound.music(Game.state);
   sky.position.copy(camera.position); sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
   renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);
