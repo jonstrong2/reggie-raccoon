@@ -336,7 +336,7 @@ scene.add(sky);
 
 let World = null;
 function newWorld() {
-  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], doors: [], terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
+  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], gates: [], holes: [], terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
 }
 function addStatic(geo, material) {
   geo.computeBoundingBox();

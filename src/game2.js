@@ -968,7 +968,7 @@ const Game = {
   },
   start() {
     goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
-    HUD.toast('Door 1 is the run-down house on the left', 3.5);
+    HUD.toast('Find the glowing trash can', 3.5);
   },
   pause(on) {
     this.state = on ? 'pause' : 'play'; $('pause').style.display = on ? 'flex' : 'none';
@@ -1017,9 +1017,14 @@ const Game = {
       this.cans(); updateCapPhysics(dt);
       this.collect();
       this.doorCd -= dt;
-      for (const d of World.doors) if (P.pos.y < 1 && Math.hypot(P.pos.x - d.x, P.pos.z - d.z) < 1.1) {
-        if (d.level === 1) { Sound.appear(); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); break; }
-        if (this.doorCd <= 0) { this.doorCd = 3; Sound.land(); HUD.toast(stars.filter(Boolean).length >= d.need ? 'Level ' + d.level + ' is coming soon' : 'Locked. You need ' + d.need + ' stars.', 2.5); }
+      for (const d of World.gates) {
+        const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = stars.filter(Boolean).length;
+        if (d.enter === 'top') {                               // hop into the giant can
+          if (dist < d.r && Math.abs(P.pos.y - d.y) < 0.3 && P.state !== 'air') { Sound.appear(); puff(d.x, d.y + 0.5, d.z, 0x1fe0c8, 16, 5); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); break; }
+        } else if (dist < d.r + 1.2 && Math.abs(P.pos.y - d.y) < 2 && this.doorCd <= 0) {
+          this.doorCd = 3; Sound.land();
+          HUD.toast(have < d.need ? 'Need ' + d.need + ' stars' : d.level ? 'Level ' + d.level + ' is coming soon' : 'It will open in a later update', 2.5);
+        }
       }
     } else if (this.state === 'dead') {
       this.t += dt;
@@ -1054,11 +1059,11 @@ const Game = {
   doorCd: 0,
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind) {
-    const d = World.doors[0], n = { x: d.n[0], z: d.n[1] }, P = Player;
-    const out = kind === 'walk' ? 2.4 : 1.6;
-    P.reset(new V3(d.x + n.x * out, kind === 'walk' ? 0 : 1, d.z + n.z * out), Math.atan2(n.x, n.z));
-    if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 6, 13, n.z * 6); Sound.triple(); }
-    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * 9, 10, n.z * 9); P.bounced = false; Sound.hurt(); }
+    const d = World.gates.find(g => g.level === 1), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk';
+    const x = d.x + n.x * (walk ? 5 : 2.8), z = d.z + n.z * (walk ? 5 : 2.8);
+    P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : d.y + 0.4, z), Math.atan2(n.x, n.z));
+    if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 5, 12, n.z * 5); Sound.triple(); }
+    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * 8, 8, n.z * 8); P.bounced = false; Sound.hurt(); }
     Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; updateCamera(0.016, true);
   },
   cans() {

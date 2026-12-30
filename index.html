@@ -4830,7 +4830,7 @@ scene.add(sky);
 
 let World = null;
 function newWorld() {
-  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], doors: [], terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
+  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], gates: [], holes: [], terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
 }
 function addStatic(geo, material) {
   geo.computeBoundingBox();
@@ -5103,7 +5103,7 @@ function hillHeight(x, z) {
 const inRect = (x, z, r) => x > r[0] && x < r[1] && z > r[2] && z < r[3];
 function terrainAt(x, z) {
   if (!World || !World.terrain) return -Infinity;
-  if (PITS.some(p => inRect(x, z, p))) return -Infinity;
+  if (World.holes.some(p => inRect(x, z, p))) return -Infinity;
   return World.terrain(x, z);
 }
 function slopeAt(x, z) {
@@ -5112,22 +5112,23 @@ function slopeAt(x, z) {
   return { x: gx, z: gz, m: Math.hypot(gx, gz) };
 }
 // Ground mesh in 50 x 50 chunks, so anything off screen is skipped.
-function buildTerrain() {
+function buildTerrain(height = hillHeight, half = 100, holes = PITS, pick = null) {
   const chunks = new Map(), S = 2;
   const push = (mat, x0, z0) => {
     const key = mat.uuid + Math.floor((x0 + 100) / 50) + ',' + Math.floor((z0 + 100) / 50);
     if (!chunks.has(key)) chunks.set(key, { mat, pos: [], uv: [], col: [], nor: [] });
     const c = chunks.get(key);
     for (const [x, z] of [[x0, z0], [x0, z0 + S], [x0 + S, z0 + S], [x0, z0], [x0 + S, z0 + S], [x0 + S, z0]]) {
-      const h = hillHeight(x, z), g = slopeAt(x, z), l = Math.hypot(g.x, 1, g.z), v = clamp(0.88 + h * 0.025, 0.8, 1.1);
+      const h = height(x, z), g = slopeAt(x, z), l = Math.hypot(g.x, 1, g.z), v = clamp(0.88 + h * 0.025, 0.8, 1.1);
       c.pos.push(x, h, z); c.uv.push(x / 6, -z / 6); c.col.push(v, v, v); c.nor.push(-g.x / l, 1 / l, -g.z / l);
     }
   };
   const grass = vmat(TX.grass), dirt = vmat(TX.dirt), slag = vmat(TX.scrap);
-  for (let x = -100; x < 100; x += S) for (let z = -100; z < 100; z += S) {
+  for (let x = -half; x < half; x += S) for (let z = -half; z < half; z += S) {
     const cx = x + 1, cz = z + 1;
-    if (PITS.some(p => inRect(cx, cz, p))) continue;
-    const h = hillHeight(cx, cz);
+    if (holes.some(p => inRect(cx, cz, p))) continue;
+    const h = height(cx, cz);
+    if (pick) { push(pick(cx, cz, h), x, z); continue; }
     const isSlag = Math.hypot(cx + 92, cz + 92) < 13;
     const isDirt = h > 3.2 || (cx < -52 && cz < 34 && cz > -34) || (cx > 40 && cx < 52 && Math.abs(cz) < 50) ||
       (cx > 14 && cx < 40 && cz < -36 && cz > -50) || (Math.abs(cx) < 4 && cz > 44) || (cz > 52 && cx > 52 && Math.abs(cz - 68) < 5);
@@ -5170,6 +5171,7 @@ Object.assign(TX, {
   asphalt: canvasTex(64, 64, g => speckle(g, 64, 64, '#48464e', ['#3c3a42', '#56545c', '#605c60'], 600, 2)),
   bark: canvasTex(16, 32, g => { speckle(g, 16, 32, '#6a4526', ['#523418', '#7c5430'], 60, 2); g.fillStyle = '#3a2410'; for (let x = 1; x < 16; x += 4) g.fillRect(x, 0, 1, 32); }),
   leaves: canvasTex(32, 32, g => speckle(g, 32, 32, '#2f7a2c', ['#1f5c20', '#45953a', '#5cac44'], 200, 4)),
+  pool: canvasTex(32, 32, g => { speckle(g, 32, 32, '#2a8cc8', ['#3aa0dc', '#2078b0'], 80, 4); g.strokeStyle = 'rgba(220,250,255,.5)'; for (let y = 4; y < 32; y += 9) { g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(8, y - 3, 16, y); g.quadraticCurveTo(24, y + 3, 32, y); g.stroke(); } }),
   creek: canvasTex(64, 64, g => speckle(g, 64, 64, '#1f4a44', ['#2a6458', '#163632', '#5a9a50'], 260, 6))
 });
 
@@ -5198,30 +5200,30 @@ function addWire(x0, z0, x1, z1, y) {
 }
 
 // House with eaves too high to jump to. face is the direction the front door looks.
-function house(cx, cz, face, siding, roof, pipeSide = 1) {
+function house(cx, cz, face, siding, roof, pipeSide = 1, Y = 0) {
   const n = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] }[face], alongZ = !!n[0];
   const W = 12, D = 9, w = alongZ ? D : W, d = alongZ ? W : D;
-  block(cx, 0, cz, w, 8, d, siding, { tile: 4 });
-  block(cx, 8, cz, w + 1.4, 0.5, d + 1.4, TX.sidingC, { tile: 3 });   // eaves and gutter
-  if (alongZ) { ramp(cx - (w + 1.4) / 4, 8.5, cz, (w + 1.4) / 2, 2.6, d + 1.4, '+x', roof); ramp(cx + (w + 1.4) / 4, 8.5, cz, (w + 1.4) / 2, 2.6, d + 1.4, '-x', roof); }
-  else { ramp(cx, 8.5, cz - (d + 1.4) / 4, w + 1.4, 2.6, (d + 1.4) / 2, '+z', roof); ramp(cx, 8.5, cz + (d + 1.4) / 4, w + 1.4, 2.6, (d + 1.4) / 2, '-z', roof); }
-  block(cx - (alongZ ? 1.6 : 4), 9, cz - (alongZ ? 4 : 1.6), 1.2, 3, 1.2, TX.red, { tile: 1.2 });  // chimney
+  block(cx, Y, cz, w, 8, d, siding, { tile: 4 });
+  block(cx, Y + 8, cz, w + 1.4, 0.5, d + 1.4, TX.sidingC, { tile: 3 });   // eaves and gutter
+  if (alongZ) { ramp(cx - (w + 1.4) / 4, Y + 8.5, cz, (w + 1.4) / 2, 2.6, d + 1.4, '+x', roof); ramp(cx + (w + 1.4) / 4, Y + 8.5, cz, (w + 1.4) / 2, 2.6, d + 1.4, '-x', roof); }
+  else { ramp(cx, Y + 8.5, cz - (d + 1.4) / 4, w + 1.4, 2.6, (d + 1.4) / 2, '+z', roof); ramp(cx, Y + 8.5, cz + (d + 1.4) / 4, w + 1.4, 2.6, (d + 1.4) / 2, '-z', roof); }
+  block(cx - (alongZ ? 1.6 : 4), Y + 9, cz - (alongZ ? 4 : 1.6), 1.2, 3, 1.2, TX.red, { tile: 1.2 });  // chimney
   const front = D / 2, tx = -n[1], tz = n[0];                       // tangent along the front wall
   const at = (along, out) => [cx + n[0] * (front + out) + tx * along, cz + n[1] * (front + out) + tz * along];
-  const trim = (along, y, bw, bh, tex, out = 0.06) => { const [x, z] = at(along, out); deco(boxGeo(alongZ ? 0.12 : bw, bh, alongZ ? bw : 0.12, 0), tex, x, y, z); };
+  const trim = (along, y, bw, bh, tex, out = 0.06) => { const [x, z] = at(along, out); deco(boxGeo(alongZ ? 0.12 : bw, bh, alongZ ? bw : 0.12, 0), tex, x, Y + y, z); };
   for (const a of [-3.6, 3.6]) for (const y of [2.4, 5.8]) { trim(a, y, 2.3, 1.9, TX.sidingC, 0.04); trim(a, y, 1.9, 1.5, TX.glass, 0.1); }
   trim(0, 5.8, 2.3, 1.9, TX.sidingC, 0.04); trim(0, 5.8, 1.9, 1.5, TX.glass, 0.1);
   trim(0, 1.7, 2.6, 3.4, TX.sidingC, 0.02);
   // downspout up to the gutter, on the front corner
   const [px, pz] = at(pipeSide * 5.4, 0.95);
-  const pipe = addPole(px, pz, 0, 8.5, TX.tin, 0.14, false);
+  const pipe = addPole(px, pz, Y, Y + 8.5, TX.tin, 0.14, false);
   const [ex, ez] = at(pipeSide * 5.4, 0.7);
-  pipe.n = { x: n[0], z: n[1] }; pipe.roof = { y1: 8.5 }; pipe.ex = ex; pipe.ez = ez;
+  pipe.n = { x: n[0], z: n[1] }; pipe.roof = { y1: Y + 8.5 }; pipe.ex = ex; pipe.ez = ez;
   return { door: at(0, 0.12), n, at };
 }
 function fenceRun(x0, z0, x1, z1) { // low picket fence, easy to hop
   const len = Math.hypot(x1 - x0, z1 - z0), along = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-  block((x0 + x1) / 2, 0, (z0 + z1) / 2, along ? len : 0.3, 0.9, along ? 0.3 : len, TX.sidingC, { tile: 1 });
+  block((x0 + x1) / 2, Math.max(0, terrainAt((x0 + x1) / 2, (z0 + z1) / 2)), (z0 + z1) / 2, along ? len : 0.3, 0.9, along ? 0.3 : len, TX.sidingC, { tile: 1 });
 }
 function mailbox(x, z) {
   deco(boxGeo(0.2, 1.1, 0.2), TX.wood, x, 0.55, z);
@@ -5231,61 +5233,222 @@ function mailbox(x, z) {
 function boundary(half, tex, h) {
   for (const [x, z, w, d] of [[0, -half - 0.5, half * 2 + 2, 1], [0, half + 0.5, half * 2 + 2, 1], [-half - 0.5, 0, 1, half * 2], [half + 0.5, 0, 1, half * 2]]) {
     const s = block(x, 0, z, w, 60, d, null); s.noCam = true;
-    for (let i = -half; i < half; i += 25) {
+    for (let i = -half; h > 0 && i < half; i += 25) {
       const g = boxGeo(w > d ? 25 : 1, h, w > d ? 1 : 25, 4);
       g.translate(w > d ? i + 12.5 : x, h / 2, w > d ? z : i + 12.5); addStatic(g, vmat(tex));
     }
   }
 }
 
-/* ---------- hub: the cul-de-sac ---------- */
-const DOOR_STARS = [0, 3, 7, 12];
+/* ---------- hub: Reggie's street ---------- */
+// flat pads under buildings: x, z, radius, height, fade distance
+const PADS = [
+  [0, 58, 8, 0, 8], [-24, 22, 14, 0, 8], [24, 8, 19, 0, 8], [42, 38, 11, 0, 8], [-44, 36, 9, 0.5, 7],
+  [-30, -16, 16, 1.5, 9], [32, -30, 12, 2, 9], [-46, -44, 8, 3, 9], [0, -52, 13, 9, 17]
+];
+const STREET_HILLS = [[-10, 0, 1.8, 9], [15, -15, 2.4, 9], [-50, 6, 4, 12], [52, -6, 4.5, 12], [16, 58, 2, 8], [-22, 60, 2.6, 9], [0, -50, 7, 22], [46, -52, 5, 13]];
+function hubHeight(x, z) {
+  let h = 0;
+  for (const [hx, hz, a, r] of STREET_HILLS) h += a * Math.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (r * r));
+  const th = Math.atan2(z, x), edge = 68 + Math.sin(th * 3) * 5 + Math.sin(th * 7 + 1) * 2.5;
+  h += 15 * smooth((Math.hypot(x, z) - edge) / 12);              // wooded ridge all round, no square fence
+  for (const [px, pz, r, ph, fade] of PADS) h = lerp(h, ph, smooth((r + fade - Math.hypot(x - px, z - pz)) / fade));
+  return h - 1.2 * Math.exp(-(((z - 44 - Math.sin(x * 0.09) * 2) / 3.2) ** 2)) * smooth((58 - Math.abs(x)) / 8);
+}
+// a road ribbon that follows the ground
+function road(points, width, tex) {
+  const pos = [], uv = [], col = [];
+  let run = 0;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [ax, az] = points[i], [bx, bz] = points[i + 1], len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 1.5);
+    const nx = -(bz - az) / len * width / 2, nz = (bx - ax) / len * width / 2;
+    for (let k = 0; k < n; k++) {
+      const p = [k / n, (k + 1) / n].map(t => [lerp(ax, bx, t), lerp(az, bz, t)]);
+      for (let c = 0; c < 2; c++) {
+        const quad = [[0, c], [1, c], [1, c + 1], [0, c], [1, c + 1], [0, c + 1]];
+        for (const [e, s] of quad) {
+          const x = p[e][0] + nx * (1 - s), z = p[e][1] + nz * (1 - s);
+          pos.push(x, hubHeight(x, z) + 0.09, z); uv.push(s * width / 8, (run + (e ? len / n : 0)) / 4); col.push(1, 1, 1);
+        }
+      }
+      run += len / n;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  if (g.attributes.normal.getY(0) < 0) for (let i = 0; i < pos.length / 3; i++) g.attributes.normal.setXYZ(i, 0, 1, 0);
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
+  World.group.add(m);
+}
+
+/* ---------- gates: glowing level entrances and keyhole doors ---------- */
+const beamTex = canvasTex(8, 64, g => { const r = g.createLinearGradient(0, 0, 0, 64); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = r; g.fillRect(0, 0, 8, 64); }, false);
+const gateColor = need => stars.filter(Boolean).length < need ? 0xff3428 : 0x1fe0c8;
+const starCount = () => stars.filter(Boolean).length;
+function beam(x, y, z, color, radius) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.7, radius, 34, 14, 1, true),
+    new THREE.MeshBasicMaterial({ map: beamTex, color, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  m.position.set(x, y + 17, z); World.group.add(m);
+  World.movers.push({ update: t => { m.material.opacity = 0.45 + Math.sin(t * 2.4) * 0.12; m.rotation.y = t * 0.4; } });
+}
+function padlock(x, y, z) {
+  const g = new THREE.Group(), gold = new THREE.MeshLambertMaterial({ color: 0xffc830, emissive: 0x503800 });
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 0.5), gold));
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.14, 6, 12, Math.PI), mat(TX.tin)); bow.position.y = 0.6; g.add(bow);
+  for (const s of [-0.27, 0.27]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.04), flat(0x221608)); k.position.set(0, -0.05, s); g.add(k); }
+  g.position.set(x, y, z); World.group.add(g);
+  World.movers.push({ update: t => { g.position.y = y + Math.sin(t * 2) * 0.25; g.rotation.y = t * 1.2; } });
+}
+// big cartoon keyhole and the number of stars a plain door wants. No glow: no level behind it yet.
+function keyDoor(x, y, z, ry, need) {
+  const tex = canvasTex(64, 128, g => {
+    g.fillStyle = '#7a4a24'; g.fillRect(0, 0, 64, 128); g.strokeStyle = '#2a1808'; g.lineWidth = 6; g.strokeRect(0, 0, 64, 128);
+    g.fillStyle = '#ffd428'; g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 - 1.5708, r = i % 2 ? 13 : 28; g.lineTo(32 + Math.cos(a) * r, 36 + Math.sin(a) * r); }
+    g.fill(); g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#2a1808'; g.font = 'bold 17px Arial'; g.textAlign = 'center'; g.fillText(String(need), 32, 43);
+    g.fillStyle = '#e8b83c'; g.beginPath(); g.arc(32, 82, 19, 0, 7); g.fill(); g.fillRect(19, 92, 26, 28);
+    g.fillStyle = '#140c04'; g.beginPath(); g.arc(32, 82, 9, 0, 7); g.fill(); g.beginPath(); g.moveTo(32, 80); g.lineTo(43, 112); g.lineTo(21, 112); g.fill();
+  }, false);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 4), new THREE.MeshBasicMaterial({ map: tex }));
+  m.position.set(x, y + 2, z); m.rotation.y = ry; World.group.add(m);
+  World.gates.push({ x: x + Math.sin(ry) * 0.6, y, z: z + Math.cos(ry) * 0.6, r: 1.5, need, name: 'This door' });
+}
+// the giant trash can: hop in the top
+function canGate(x, z, nx, nz) {
+  const y = hubHeight(x, z), color = starCount() >= 5 ? 0xffc81e : gateColor(0);
+  const body = new THREE.CylinderGeometry(2.3, 2, 4.4, 16); deco(body, TX.tin, x, y + 2.2, z);
+  for (const h of [0.6, 2.2, 3.8]) deco(new THREE.CylinderGeometry(2.38, 2.38, 0.25, 16, 1, true), TX.concrete, x, y + h, z);
+  World.solids.push({ x0: x - 1.7, x1: x + 1.7, z0: z - 1.7, z1: z + 1.7, y0: y, y1: y + 4.4, can: true });
+  const goo = new THREE.Mesh(new THREE.CircleGeometry(2.05, 16), new THREE.MeshBasicMaterial({ color })); goo.rotation.x = -Math.PI / 2; goo.position.set(x, y + 4.43, z); World.group.add(goo);
+  const lid = new THREE.Group();
+  lid.add(new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.45, 0.3, 16), mat(TX.tin)));
+  const knob = new THREE.Mesh(new THREE.BoxGeometry(1, 0.45, 0.35), mat(TX.tire)); knob.position.y = 0.35; lid.add(knob);
+  World.group.add(lid);
+  World.movers.push({ update: t => { lid.position.set(x, y + 7.6 + Math.sin(t * 1.7) * 0.3, z); lid.rotation.set(0.18, t * 0.8, 0); } });
+  beam(x, y + 4.4, z, color, 1.9);
+  sign(x + nx * 2.45, y + 2.3, z + nz * 2.45, ['TRAILER PARK', starCount() + ' / 5 STARS'], 2.8, Math.atan2(nx, nz));
+  // a step up beside it
+  crate(x - nz * 3.3, z + nx * 3.3, 2.2, y);
+  World.gates.push({ x, y: y + 4.4, z, r: 1.9, need: 0, level: 1, n: [nx, nz], enter: 'top' });
+}
+
 function buildHub() {
   World = newWorld();
-  World.spawn.set(0, 0, 12);
-  block(0, -2, 0, 72, 2, 72, TX.grass, { tile: 6 });
-  deco(new THREE.CylinderGeometry(14, 14, 0.04, 28), TX.concrete, 0, 0.02, -2);
-  deco(new THREE.CylinderGeometry(12.6, 12.6, 0.04, 28), TX.asphalt, 0, 0.04, -2);
-  deco(boxGeo(9, 0.04, 26, 4), TX.asphalt, 0, 0.045, 22);
-  for (let z = 12; z < 34; z += 4) deco(boxGeo(0.3, 0.02, 1.8, 0), TX.hazard, 0, 0.08, z);
-  boundary(36, TX.fence, 5);
-  const total = stars.filter(Boolean).length;
-  const homes = [
-    [-24, 2, '+x', TX.sidingA, TX.shingle, -1], [-13, -24, '+z', TX.sidingB, TX.shingleDark, -1],
-    [13, -24, '+z', TX.sidingC, TX.shingle, 1], [24, 2, '-x', TX.sidingD, TX.shingleDark, 1]
-  ];
-  const names = ['TRAILER PARK', 'LEVEL 2', 'LEVEL 3', 'LEVEL 4'];
-  World.doors = homes.map(([x, z, face, siding, roof, side], i) => {
-    const h = house(x, z, face, siding, roof, side), [dx, dz] = h.door, open = total >= DOOR_STARS[i];
-    const ry = Math.atan2(h.n[0], h.n[1]);
-    const art = canvasTex(64, 96, g => {
-      if (open) for (let r = 60; r > 0; r -= 6) { g.fillStyle = `hsl(${40 + r * 2},90%,${75 - r / 1.4}%)`; g.beginPath(); g.arc(32, 48, r, 0, 7); g.fill(); }
-      else { g.fillStyle = '#4a2c18'; g.fillRect(0, 0, 64, 96); g.fillStyle = '#2e1a0c'; g.fillRect(8, 8, 48, 34); g.fillRect(8, 52, 48, 36); }
-      g.textAlign = 'center'; g.fillStyle = '#ffd428'; g.font = 'bold 34px Arial';
-      g.fillText(open ? String(i + 1) : '★' + DOOR_STARS[i], 32, 60);
-    }, false);
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.2), new THREE.MeshBasicMaterial({ map: art }));
-    door.position.set(dx + h.n[0] * 0.08, 1.62, dz + h.n[1] * 0.08); door.rotation.y = ry; World.group.add(door);
-    const [sx, sz] = h.at(0, 0.3);
-    sign(sx, 4.1, sz, [names[i], i === 0 ? stars.filter(Boolean).length + ' / 5 STARS' : open ? 'coming soon' : 'need ' + DOOR_STARS[i] + ' stars'], 3.2, ry);
-    const [mx, mz] = h.at(-2.6, 6); mailbox(mx, mz);
-    return { x: dx + h.n[0] * 0.5, z: dz + h.n[1] * 0.5, n: h.n, need: DOOR_STARS[i], level: i + 1 };
-  });
-  fenceRun(-32, 14, -20, 14); fenceRun(20, 14, 32, 14); fenceRun(-4, -30, 4, -30);
-  powerPole(-16, -9, 9.6); powerPole(16, -9, 9.6); powerPole(16, 16, 9.6); powerPole(-16, 16, 9.6);
-  addWire(-16, -9, 16, -9, 9.6); addWire(16, -9, 16, 16, 9.6); addWire(-16, -9, -16, 16, 9.6);
-  tree(-27, 24, 8); tree(27, 25, 9); tree(0, -24, 10);
-  addPole(8, 22, 0, 7, TX.tin, 0.12);
-  car(-10, 24, TX.car[1], false, 0); car(21, -10, TX.car[3], false, 0);
-  addCan(-7, 4); addCan(8, -6); addCan(-20, 18);
-  sign(0, 3.4, -35.3, ['REGGIE\'S STREET', 'stars open doors'], 6);
+  World.terrain = hubHeight;
+  World.spawn.set(0, 0, 58);
+  const grass = vmat(TX.grass), dirt = vmat(TX.dirt);
+  buildTerrain(hubHeight, 88, [], (x, z, h) => (h > 11 || h < -0.45) ? dirt : grass);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(116, 8), new THREE.MeshLambertMaterial({ map: TX.pool, transparent: true, opacity: 0.85 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(0, -0.55, 44); TX.pool.repeat.set(24, 2); World.group.add(water);
+  World.movers.push({ update: t => { TX.pool.offset.x = t * 0.12; } });
+  road([[0, 64], [0, 50], [0, 38], [-3, 28], [0, 16], [4, 4], [3, -10], [-6, -20], [-6, -30], [0, -40], [0, -43]], 5.5, TX.asphalt);
+  road([[3, 8], [15, -2]], 4, TX.concrete);
+  road([[-2, 24], [-14, 23]], 3, TX.concrete);
+  boundary(86, TX.fence, 0);
+
+  // footbridge
+  block(0, -0.35, 44, 6.4, 0.4, 11, TX.wood);
+  for (const s of [-3, 3]) for (let z = 39.5; z <= 48.5; z += 3) deco(boxGeo(0.22, 1.1, 0.22), TX.wood, s, 0.6, z);
+  for (const s of [-3, 3]) deco(boxGeo(0.14, 0.14, 9.4), TX.wood, s, 1.15, 44);
+  sign(-5.5, 2.6, 53, ['REGGIE\'S STREET', 'stars open doors'], 4.6); deco(boxGeo(0.3, 2.4, 0.3), TX.wood, -5.5, 1, 52.9);
+
+  /* 1. the run-down rental: sagging porch and junk, with the giant can out front */
+  house(-28, 22, '+x', TX.sidingA, TX.shingle, -1);
+  block(-20.6, 0, 22, 4, 0.4, 10, TX.wood);
+  for (const [z, lean] of [[17.5, 0.05], [22, -0.09], [26.5, 0.12]]) deco(boxGeo(0.25, 3.4, 0.25), TX.wood, -19, 2, z, 0, lean);
+  deco(boxGeo(4.6, 0.2, 10.4), TX.rust, -20.5, 3.8, 22, 0, -0.07);
+  tireStack(-18, 31, 3); barrel(-20, 12); car(-27, 35, TX.car[3], true, 0);
+  canGate(-11, 20, 1, 0);
+
+  /* 2. the garage house: door rolled up, workbench, and a humming beer fridge */
+  house(31, 18, '-x', TX.sidingB, TX.shingleDark, 1);
+  block(27, 0, 2.6, 11, 5, 0.6, TX.sidingB); block(27, 0, 10.8, 11, 5, 0.6, TX.sidingB); block(32.2, 0, 6.7, 0.6, 5, 7.6, TX.sidingB);
+  block(27, 5, 6.7, 11.6, 0.5, 9.2, TX.shingleDark);
+  deco(new THREE.CylinderGeometry(0.45, 0.45, 7.6, 8), TX.tin, 21.8, 4.6, 6.7, Math.PI / 2, Math.PI / 2);
+  deco(boxGeo(8, 0.04, 7.6), TX.concrete, 27, 0.05, 6.7);
+  block(27.5, 0, 3.7, 4.6, 1.1, 1.5, TX.wood);                       // workbench and tools
+  for (const [x, w, h, t] of [[26, 0.3, 1.3, TX.tin], [27, 1, 0.35, TX.red], [28.4, 0.25, 1, TX.rust], [29.2, 0.8, 0.8, TX.tin]]) deco(boxGeo(w, h, 0.1, 0), t, x, 2.5, 2.98);
+  deco(boxGeo(0.7, 0.5, 0.5, 0), TX.red, 26.3, 1.35, 3.7); tireStack(30.6, 9.6, 3);
+  const fc = gateColor(3);
+  block(30.6, 0, 6.7, 1.8, 3.4, 2.4, null);
+  const fridge = new THREE.Mesh(boxGeo(1.8, 3.4, 2.4, 0), new THREE.MeshLambertMaterial({ color: 0xd8dce0, emissive: new THREE.Color(fc).multiplyScalar(0.3) })); fridge.position.set(30.6, 1.7, 6.7); World.group.add(fridge);
+  for (const [y, h] of [[2.75, 1], [1.1, 1.9]]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, 2.1), new THREE.MeshBasicMaterial({ color: fc, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); d.position.set(29.66, y, 6.7); World.group.add(d); }
+  deco(boxGeo(0.14, 1.2, 0.14, 0), TX.tire, 29.6, 1.5, 7.5);
+  beam(30, 5.5, 6.7, fc, 1.2);
+  if (starCount() < 3) padlock(27.2, 2.4, 6.7);
+  World.gates.push({ x: 29.2, y: 0, z: 6.7, r: 1.8, need: 3, level: 2 });
+
+  /* 3. the pool house: the back door wants ten stars */
+  const py = 1.5;
+  house(-30, -12, '+x', TX.sidingC, TX.shingle, 1, py);
+  block(-30, py, -21.5, 8, 5, 6, TX.sidingC); block(-30, py + 5, -21.5, 9, 0.4, 7, TX.shingle);
+  keyDoor(-34.6, py, -12, -Math.PI / 2, 10);
+  for (const [x, z, w, d] of [[-40, -15.5, 0.5, 9.5], [-40 - 7, -15.5, 0.5, 9.5], [-43.5, -10.5, 7.5, 0.5], [-43.5, -20.5, 7.5, 0.5]]) block(x, py, z, w, 0.9, d, TX.sidingB, { tile: 1 });
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 9.6), new THREE.MeshLambertMaterial({ color: 0x8ff0ff, map: TX.pool })); pool.rotation.x = -Math.PI / 2; pool.position.set(-43.5, py + 0.65, -15.5); World.group.add(pool);
+  fenceRun(-20, -28, -20, -22);
+
+  /* 4. the treehouse lot */
+  const ty = 2;
+  tree(30, -28, 15); tree(42, -34, 13);
+  block(30, ty + 7, -30.6, 6, 0.5, 4, TX.wood); block(30, ty + 7.5, -32.3, 5, 2.6, 0.5, TX.wood); block(30, ty + 10.1, -30.8, 6.4, 0.4, 4.4, TX.shingle);
+  for (let i = 0; i < 4; i++) block(34.4 + i * 1.9, ty + 7.1, -31.6 - i * 0.6, 1.5, 0.25, 2.2, TX.wood);
+  block(42, ty + 7, -35.6, 4, 0.5, 4, TX.wood);
+  block(24.5, ty, -26, 3, 2.4, 3, TX.crate, { tile: 2.4 }); block(25.5, ty + 4.4, -31, 2.4, 0.4, 2.4, TX.wood);
+
+  /* 5. the flamingo place */
+  house(46, 40, '-x', TX.sidingD, TX.shingle, -1);
+  for (const [x, z, r] of [[35, 34, 0.4], [37, 38, 2], [34, 43, 3.6], [38, 46, 1], [33, 30, 5]]) {
+    const y = hubHeight(x, z);
+    deco(boxGeo(0.1, 1.2, 0.1, 0), TX.pink, x, y + 0.6, z);
+    deco(boxGeo(0.45, 0.5, 0.9, 0), TX.pink, x, y + 1.35, z, r); deco(boxGeo(0.14, 0.8, 0.14, 0), TX.pink, x + Math.sin(r) * 0.4, y + 1.85, z + Math.cos(r) * 0.4, r);
+    deco(boxGeo(0.24, 0.22, 0.4, 0), TX.pink, x + Math.sin(r) * 0.55, y + 2.3, z + Math.cos(r) * 0.55, r);
+  }
+  /* camper in the drive */
+  block(-44, 0.5, 36, 9, 3.2, 4.4, TX.trailer, { tile: 5 }); deco(boxGeo(9.4, 0.3, 4.8), TX.tin, -44, 3.75, 36);
+  for (const x of [-47, -41]) deco(new THREE.CylinderGeometry(0.6, 0.6, 4.8, 8), TX.tire, x, 0.9, 36, 0, 0) ;
+  crate(-38.4, 36, 1.8, 0.5);
+
+  /* the spooky house on the hill: you can see it from everywhere */
+  const hy = 9;
+  house(0, -55, '+z', TX.sidingD, TX.shingleDark, 1, hy);
+  block(-8.6, hy, -55, 4.6, 14, 4.6, TX.sidingD, { tile: 4 }); block(-8.6, hy + 14, -55, 5.6, 0.5, 5.6, TX.shingleDark);
+  deco(new THREE.ConeGeometry(4, 6, 4), TX.shingleDark, -8.6, hy + 17.5, -55, Math.PI / 4);
+  keyDoor(0, hy, -50.3, 0, 30);
+  for (const x of [-9.6, -7.6]) deco(boxGeo(0.9, 1.4, 0.1, 0), TX.hazard, x, hy + 11, -52.65);
+  fenceRun(-12, -42, -4, -42); fenceRun(4, -42, 12, -42);
+
+  /* water tower landmark, with a ladder to the top */
+  const wy = 3;
+  for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) deco(boxGeo(0.5, 12, 0.5), TX.rust, -46 + a, wy + 6, -44 + b);
+  block(-46, wy + 12, -44, 8, 0.5, 8, TX.wood);
+  World.solids.push({ x0: -49, x1: -43, z0: -47, z1: -41, y0: wy + 12.5, y1: wy + 17 });
+  deco(new THREE.CylinderGeometry(3.4, 3.4, 4.5, 12), TX.tin, -46, wy + 14.75, -44); deco(new THREE.ConeGeometry(3.8, 2, 12), TX.rust, -46, wy + 18, -44);
+  const ladder = addPole(-41.6, -44, wy, wy + 12.5, TX.rust, 0.14, false);
+  ladder.n = { x: 1, z: 0 }; ladder.roof = { y1: wy + 12.5 }; ladder.ex = -42; ladder.ez = -44;
+
+  /* storm drain, mailboxes, poles, wires and woods */
+  deco(boxGeo(3.4, 0.06, 2.2), TX.tire, 6.4, hubHeight(6.4, -6) + 0.1, -6);
+  for (let i = -1; i <= 1; i++) deco(boxGeo(0.25, 0.08, 2.2), TX.tin, 6.4 + i, hubHeight(6.4, -6) + 0.14, -6);
+  mailbox(-5, 26); mailbox(12, 14); mailbox(40, 30);
+  powerPole(-7, 33, 10); powerPole(9, 20, 10); powerPole(10, -4, 10);
+  addWire(-7, 33, 9, 20, 10); addWire(9, 20, 10, -4, 10);
+  addCan(-5, 8); addCan(14, 30); addCan(-18, -2);
+  for (let i = 0; i < 70; i++) {                                   // woods along the ridge
+    const a = i / 70 * 6.283 + srand() * 0.06, r = 66 + srand() * 14, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    tree(x, z, 7 + srand() * 5);
+  }
+  for (const [x, z] of [[-14, 54], [13, 52], [20, 34], [-36, 52], [50, 16], [-55, 16], [16, -40], [-16, -36], [52, -24]]) tree(x, z, 7 + srand() * 3);
   flushStatics();
 }
 
 /* ---------- level 1: Trailer Park & Scrapyard ---------- */
 function buildLevel() {
   World = newWorld();
-  World.terrain = hillHeight;
+  World.terrain = hillHeight; World.holes = PITS;
   World.spawn.set(0, 0, 90);
   buildTerrain();
   pitWalls(PITS[0], TX.sludge); pitWalls(PITS[1], TX.creek);
@@ -6412,7 +6575,7 @@ const Game = {
   },
   start() {
     goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
-    HUD.toast('Door 1 is the run-down house on the left', 3.5);
+    HUD.toast('Find the glowing trash can', 3.5);
   },
   pause(on) {
     this.state = on ? 'pause' : 'play'; $('pause').style.display = on ? 'flex' : 'none';
@@ -6461,9 +6624,14 @@ const Game = {
       this.cans(); updateCapPhysics(dt);
       this.collect();
       this.doorCd -= dt;
-      for (const d of World.doors) if (P.pos.y < 1 && Math.hypot(P.pos.x - d.x, P.pos.z - d.z) < 1.1) {
-        if (d.level === 1) { Sound.appear(); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); break; }
-        if (this.doorCd <= 0) { this.doorCd = 3; Sound.land(); HUD.toast(stars.filter(Boolean).length >= d.need ? 'Level ' + d.level + ' is coming soon' : 'Locked. You need ' + d.need + ' stars.', 2.5); }
+      for (const d of World.gates) {
+        const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = stars.filter(Boolean).length;
+        if (d.enter === 'top') {                               // hop into the giant can
+          if (dist < d.r && Math.abs(P.pos.y - d.y) < 0.3 && P.state !== 'air') { Sound.appear(); puff(d.x, d.y + 0.5, d.z, 0x1fe0c8, 16, 5); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); break; }
+        } else if (dist < d.r + 1.2 && Math.abs(P.pos.y - d.y) < 2 && this.doorCd <= 0) {
+          this.doorCd = 3; Sound.land();
+          HUD.toast(have < d.need ? 'Need ' + d.need + ' stars' : d.level ? 'Level ' + d.level + ' is coming soon' : 'It will open in a later update', 2.5);
+        }
       }
     } else if (this.state === 'dead') {
       this.t += dt;
@@ -6498,11 +6666,11 @@ const Game = {
   doorCd: 0,
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind) {
-    const d = World.doors[0], n = { x: d.n[0], z: d.n[1] }, P = Player;
-    const out = kind === 'walk' ? 2.4 : 1.6;
-    P.reset(new V3(d.x + n.x * out, kind === 'walk' ? 0 : 1, d.z + n.z * out), Math.atan2(n.x, n.z));
-    if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 6, 13, n.z * 6); Sound.triple(); }
-    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * 9, 10, n.z * 9); P.bounced = false; Sound.hurt(); }
+    const d = World.gates.find(g => g.level === 1), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk';
+    const x = d.x + n.x * (walk ? 5 : 2.8), z = d.z + n.z * (walk ? 5 : 2.8);
+    P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : d.y + 0.4, z), Math.atan2(n.x, n.z));
+    if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 5, 12, n.z * 5); Sound.triple(); }
+    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * 8, 8, n.z * 8); P.bounced = false; Sound.hurt(); }
     Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; updateCamera(0.016, true);
   },
   cans() {
