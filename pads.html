@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controller test</title>
+<style>body{margin:0;padding:2vh 3vw;background:#100c18;color:#fff;font:bold 2.6vh Arial}h1{font-size:4vh;color:#ffd428;margin:0 0 1vh}.d{border:3px solid #48608c;border-radius:10px;padding:1vh 2vw;margin:1vh 0;background:#1b2b4d}.d b{color:#4ee06a}.n{color:#ffd428}</style>
+<h1>Controller test</h1>
+<p>Press <span class="n">A</span> on each controller and on the remote. Push both sticks all the way around. Then take a photo of this screen.</p>
+<div id="out">Nothing detected yet.</div>
+<div id="ua" style="font-size:1.8vh;opacity:.7"></div>
+<script>
+const seen = {};
+document.getElementById('ua').textContent = navigator.userAgent;
+function loop() {
+  requestAnimationFrame(loop);
+  const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
+  const out = pads.map(p => {
+    const s = seen[p.index + p.id] || (seen[p.index + p.id] = { buttons: new Set(), axes: new Set() });
+    const down = p.buttons.map((b, i) => b.pressed || b.value > 0.4 ? i : -1).filter(i => i >= 0);
+    down.forEach(i => s.buttons.add(i)); p.axes.forEach((v, i) => { if (Math.abs(v) > 0.5) s.axes.add(i); });
+    const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    return `<div class="d"><span class="n">#${p.index}</span> ${esc(p.id)}<br>mapping: <b>${p.mapping || 'none'}</b> &nbsp; buttons: <b>${p.buttons.length}</b> &nbsp; axes: <b>${p.axes.length}</b><br>
+pressed now: <b>${down.join(', ') || '-'}</b> &nbsp; ever pressed: <b>${[...s.buttons].join(', ') || '-'}</b><br>
+axes now: <b>${p.axes.map(v => v.toFixed(1)).join('  ')}</b> &nbsp; axes that moved: <b>${[...s.axes].join(', ') || '-'}</b></div>`;
+  }).join('');
+  if (out) document.getElementById('out').innerHTML = out;
+}
+loop();
+</script>
