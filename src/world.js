@@ -189,7 +189,7 @@ function buildHub() {
     const [sx, sz] = h.at(0, 0.3);
     sign(sx, 4.1, sz, [names[i], i === 0 ? stars.filter(Boolean).length + ' / 5 STARS' : open ? 'coming soon' : 'need ' + DOOR_STARS[i] + ' stars'], 3.2, ry);
     const [mx, mz] = h.at(-2.6, 6); mailbox(mx, mz);
-    return { x: dx + h.n[0] * 0.5, z: dz + h.n[1] * 0.5, need: DOOR_STARS[i], level: i + 1 };
+    return { x: dx + h.n[0] * 0.5, z: dz + h.n[1] * 0.5, n: h.n, need: DOOR_STARS[i], level: i + 1 };
   });
   fenceRun(-32, 14, -20, 14); fenceRun(20, 14, 32, 14); fenceRun(-4, -30, 4, -30);
   powerPole(-16, -9, 9.6); powerPole(16, -9, 9.6); powerPole(16, 16, 9.6); powerPole(-16, 16, 9.6);

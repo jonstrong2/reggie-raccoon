@@ -67,7 +67,14 @@ const blobTex = canvasTex(32, 32, g => { const r = g.createRadialGradient(16, 16
 const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
 blob.rotation.x = -Math.PI / 2; blob.renderOrder = 2; scene.add(blob);
 
+const aimArrow = new THREE.Group();
+{ const m = new THREE.MeshBasicMaterial({ color: 0xffd428 });
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 4), m); head.rotation.x = Math.PI / 2; head.position.z = 2.2;
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.9), m); shaft.position.z = 1.4;
+  aimArrow.add(head, shaft); scene.add(aimArrow); }
 function animateReggie(dt) {
+  aimArrow.visible = Player.state === 'handstand';
+  if (aimArrow.visible) { aimArrow.position.set(Player.pos.x, Player.pos.y + 0.3, Player.pos.z); aimArrow.rotation.y = Player.yaw; }
   const P = Player, R = reggie, sp = Math.hypot(P.vel.x, P.vel.z), t = Game.time;
   P.anim += dt * (4 + sp * 1.25);
   const sw = Math.sin(P.anim);
@@ -97,13 +104,17 @@ function animateReggie(dt) {
   else if (P.state === 'climb') { const c = clamp(P.stateT / P.climbTime, 0, 1); bx = Math.sin(c * Math.PI) * 0.8; armA = armB = lerp(-2.7, 0, c); legA = -1.4 * Math.sin(c * Math.PI); legB = 0.2; }
   else if (P.state === 'pole') { const w = Math.sin(P.climbAnim || 0); armA = -2.3 + w * 0.5; armB = -2.3 - w * 0.5; armOut = 0.05; legA = -1.25 + w * 0.3; legB = -1.25 - w * 0.3; bx = 0.05; }
   else if (P.state === 'handstand') { bx = Math.PI; armA = armB = -3.1; armOut = 0.15; legA = Math.sin(t * 3) * 0.2; legB = -legA; hipY = 0.95; }
+  else if (P.state === 'eject') { bx = clamp(P.stateT / 0.75, 0, 1) * Math.PI * 2; armA = armB = -2.8; armOut = 0.7; legA = legB = -0.8; }
+  else if (P.state === 'cheer') { armA = armB = -2.9; armOut = 0.7; hipY += Math.abs(Math.sin(P.stateT * 9)) * 0.18; }
+  else if (P.state === 'ragdoll') { bx = -P.stateT * 9; bz = Math.sin(P.stateT * 13) * 0.9; armA = Math.sin(P.stateT * 17) * 2; armB = -armA - 1; armOut = 1.7; legA = Math.sin(P.stateT * 15) * 1.4; legB = -legA; }
+  else if (P.state === 'getup') { const k = smooth((P.stateT - 0.8) / 0.6); bx = -1.5 * (1 - k); hipY = lerp(0.3, 0.72, k); armOut = lerp(1.4, 0.25, k); legA = lerp(-1.4, 0, k); legB = lerp(-1.1, 0, k); }
   else if (P.state === 'star') { armB = -3.0; armA = 0.3; armOut = 0.45; legA = 0.1; legB = -0.1; bz = 0.06; }
   if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
 
   R.root.position.copy(P.pos);
   R.root.rotation.y = P.yaw;
   R.body.position.y = hipY;
-  const snap = P.whipT > 0 || P.jumpType === 'triple' || P.jumpType === 'side' || P.state === 'pound' || P.state === 'rollout' || P.state === 'handstand';
+  const snap = P.whipT > 0 || P.jumpType === 'triple' || P.jumpType === 'side' || P.state === 'pound' || P.state === 'rollout' || P.state === 'handstand' || P.state === 'eject' || P.state === 'ragdoll' || P.state === 'getup';
   const k = snap ? 1 : 1 - Math.exp(-18 * dt);
   R.body.rotation.x += angDiff(bx, R.body.rotation.x) * k;
   R.body.rotation.y += angDiff(by, R.body.rotation.y) * k;
@@ -173,8 +184,8 @@ function updatePole(dt, inX, inZ) {
   if (P.state === 'handstand') {
     P.pos.set(p.x, p.y1, p.z);
     if (P.stateT < 0.25) return;
+    if (Math.abs(side) > 0.3 && Math.abs(up) < 0.6) P.yaw -= side * 3.2 * dt;   // spin to aim
     if (P.buffer > 0) {                                   // big backflip off the top
-      const mag = Math.hypot(inX, inZ); if (mag > 0.3) P.yaw = Math.atan2(inX, inZ);
       leavePole(Math.sin(P.yaw) * 6, 18, Math.cos(P.yaw) * 6, 'side'); Sound.triple();
     } else if (Input.pressed.crouch && groundAt(p.x, p.y1, p.z, 0.2).s?.wire) {  // step down onto the line
       P.ground = groundAt(p.x, p.y1, p.z, 0.2).s; P.set('ground'); P.poleCd = 0.4; P.pole = null;
@@ -303,6 +314,18 @@ function updatePlayer(dt, camYaw) {
   let sp = Math.hypot(P.vel.x, P.vel.z);
   const grounded = P.state === 'ground' || P.state === 'slide' || (P.state === 'rollout' && false);
 
+  if (P.state === 'eject' || P.state === 'ragdoll') {       // flying out of the door
+    P.vel.y -= 32 * dt; P.pos.addScaledVector(P.vel, dt);
+    const floor = groundAt(P.pos.x, P.pos.y + 0.5, P.pos.z).h;
+    if (P.vel.y < 0 && P.pos.y <= floor) {
+      P.pos.y = floor;
+      if (P.state === 'ragdoll' && !P.bounced) { P.bounced = true; P.vel.set(P.vel.x * 0.4, 5, P.vel.z * 0.4); Sound.stomp(); puff(P.pos.x, P.pos.y + 0.3, P.pos.z, 0xc8b080, 10, 4); }
+      else { if (P.state === 'eject') { P.set('cheer'); Sound.appear(); } else { P.set('getup'); Sound.land(); } P.vel.set(0, 0, 0); }
+    }
+    return;
+  }
+  if (P.state === 'cheer') { if (P.stateT > 1) P.set('ground'); return; }
+  if (P.state === 'getup') { if (P.stateT > 1.5) { P.set('ground'); P.invuln = 0.5; } return; }
   P.ledgeCd -= dt;
   P.poleCd -= dt;
   if (P.state === 'hang' || P.state === 'climb') { updateLedge(dt, inX, inZ); return; }
@@ -521,6 +544,12 @@ class Enemy {
     this.bump();
   }
   bump() {}
+  shadow() {
+    if (!this.blob) { this.blob = new THREE.Mesh(blob.geometry, blob.material); this.blob.rotation.x = -Math.PI / 2; this.blob.renderOrder = 2; World.group.add(this.blob); }
+    const h = groundAt(this.pos.x, this.pos.y + 0.3, this.pos.z, 0.2).h;
+    this.blob.visible = this.model.visible && !this.dead && h > -Infinity;
+    if (this.blob.visible) { this.blob.position.set(this.pos.x, h + 0.09, this.pos.z); this.blob.scale.setScalar(this.r * 1.9); }
+  }
   update(dt) {
     if (this.dead) {
       this.dieT -= dt; this.model.scale.y = Math.max(0.05, this.model.scale.y - dt * 4); this.model.position.copy(this.pos);
@@ -784,12 +813,45 @@ const Title = {
     renderer.autoClear = false; renderer.clearDepth(); renderer.render(this.scene, this.cam); renderer.autoClear = true;
   },
   // menu driven by stick, d-pad or arrow keys
+  row: 0, col: 0, armed: -1, prevY: 0,
+  files(on) {
+    $('files').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex';
+    this.row = slot; this.col = 0; this.armed = -1; if (on) this.drawFiles();
+  },
+  drawFiles() {
+    for (let i = 0; i < 3; i++) {
+      const s = readSlot(i);
+      $('file' + i).textContent = 'FILE ' + (i + 1) + '   ' + (s ? '★ ' + s.filter(Boolean).length + ' / 5' : 'NEW GAME');
+      $('erase' + i).textContent = this.armed === i ? 'SURE?' : 'ERASE';
+      $('erase' + i).style.visibility = s ? 'visible' : 'hidden';
+      $('file' + i).classList.toggle('sel', this.row === i && this.col === 0);
+      $('erase' + i).classList.toggle('sel', this.row === i && this.col === 1);
+    }
+    $('filesback').classList.toggle('sel', this.row === 3);
+  },
+  pick(i) { useSlot(i); Game.lives = CFG.startLives; Game.load('hub'); Game.start(); },
+  erase(i) {                                   // needs two presses
+    if (this.armed === i) { eraseSlot(i); this.armed = -1; this.col = 0; } else this.armed = i;
+    this.drawFiles();
+  },
+  filesInput(x, y) {
+    if (y && y !== this.prevY) { this.row = (this.row + (y > 0 ? 3 : 1)) % 4; this.col = 0; this.armed = -1; this.drawFiles(); }
+    if (x && x !== this.prevX && this.row < 3) { this.col = x > 0 && readSlot(this.row) ? 1 : 0; this.armed = -1; this.drawFiles(); }
+    if (Input.pressed.crouch || Input.pressed.pause && !Input.pressed.start) this.files(false);
+    else if (Input.pressed.jump || Input.pressed.start) { if (this.row === 3) this.files(false); else this.col ? this.erase(this.row) : this.pick(this.row); }
+  },
   input() {
+    const y = Math.abs(Input.moveY) > 0.5 ? Math.sign(Input.moveY) : 0;
+    if ($('files').style.display === 'flex') {
+      const fx = Math.abs(Input.moveX) > 0.5 ? Math.sign(Input.moveX) : 0;
+      this.filesInput(fx, y); this.prevX = fx; this.prevY = y; return;
+    }
+    this.prevY = y;
     const open = $('how').style.display === 'flex', x = Math.abs(Input.moveX) > 0.5 ? Math.sign(Input.moveX) : 0;
     if (open) { if (Input.pressed.start || Input.pressed.jump || Input.pressed.crouch || Input.pressed.pause) this.how(false); }
     else {
       if (x && x !== this.prevX) this.select(x > 0 ? 1 : 0);
-      if (Input.pressed.start || Input.pressed.jump) this.sel ? this.how(true) : Game.start();
+      if (Input.pressed.start || Input.pressed.jump) this.sel ? this.how(true) : this.files(true);
     }
     this.prevX = x;
   },
@@ -905,7 +967,7 @@ const Game = {
     this.pendingStar = null; HUD.last = '';
   },
   start() {
-    goFullScreen(); Sound.init(); $('how').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
+    goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
     HUD.toast('Door 1 is the run-down house on the left', 3.5);
   },
   pause(on) {
@@ -915,6 +977,11 @@ const Game = {
       $('quit').style.display = this.where === 'level' ? '' : 'none';
       if (document.pointerLockElement) document.exitPointerLock();
     } else lockPointer();
+  },
+  toTitle() {
+    this.pause(false); this.state = 'title'; this.load('hub');
+    $('hud').style.display = 'none'; $('toast').style.opacity = 0; $('title').style.display = 'flex'; Title.t = 0;
+    if (document.pointerLockElement) document.exitPointerLock();
   },
   die(fell) {
     if (this.state !== 'play') return;
@@ -939,9 +1006,14 @@ const Game = {
     const P = Player;
     for (const m of World.movers) m.update(this.time);
     if (this.state === 'play') {
+      const old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
+      if (old) {
+        if (Input.pressed.attack) { Input.pressed.attack = false; this.getStar(old); return; }
+        HUD.toast('Press ' + (Input.pad ? 'X' : 'E') + ' to leave with this star', 0.15);
+      }
       updatePlayer(dt, Cam.yaw);
       if (this.state !== 'play') return;
-      for (const e of World.enemies) { const d = e.distToPlayer(); e.model.visible = d < 62 && !(e.dead && e.dieT <= 0); if (d < 60) e.update(dt); }
+      for (const e of World.enemies) { const d = e.distToPlayer(); e.model.visible = d < 62 && !(e.dead && e.dieT <= 0); if (d < 60) e.update(dt); e.shadow(); }
       this.cans(); updateCapPhysics(dt);
       this.collect();
       this.doorCd -= dt;
@@ -954,13 +1026,13 @@ const Game = {
       if (this.t > 2.2) {
         this.endBanner();
         if (this.lives <= 0) this.lives = CFG.startLives;
-        this.state = 'play'; this.load('hub');
+        this.state = 'play'; this.load('hub'); this.arrive('died');
       }
     } else if (this.state === 'star') {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
-      if (this.t > 3.6) { this.endBanner(); this.state = 'play'; this.load('hub'); HUD.toast(stars.every(Boolean) ? 'ALL 5 STARS! Legend.' : 'Star saved!', 4); }
+      if (this.t > 3.6) { this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star'); HUD.toast(stars.every(Boolean) ? 'ALL 5 STARS! Legend.' : 'Star saved!', 4); }
     }
     // pellets
     for (let i = World.pellets.length - 1; i >= 0; i--) {
@@ -980,6 +1052,15 @@ const Game = {
     }
   },
   doorCd: 0,
+  // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
+  arrive(kind) {
+    const d = World.doors[0], n = { x: d.n[0], z: d.n[1] }, P = Player;
+    const out = kind === 'walk' ? 2.4 : 1.6;
+    P.reset(new V3(d.x + n.x * out, kind === 'walk' ? 0 : 1, d.z + n.z * out), Math.atan2(n.x, n.z));
+    if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 6, 13, n.z * 6); Sound.triple(); }
+    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * 9, 10, n.z * 9); P.bounced = false; Sound.hurt(); }
+    Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; updateCamera(0.016, true);
+  },
   cans() {
     const P = Player;
     for (const c of World.cans) {
@@ -1004,7 +1085,7 @@ const Game = {
       c.live = false; c.m.visible = false; World.sliceCount++; Sound.slice(); HUD.toast('PIZZA ' + World.sliceCount + '/8', 1.5);
       if (World.sliceCount === 8) World.enemyStar(2, P.pos.x, P.pos.y + 3.2, P.pos.z, 'Whole pie!');
     }
-    for (const s of World.stars) if (s.live && !(s.delay > 0) && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 1.7) { this.getStar(s); break; }
+    for (const s of World.stars) if (s.live && !stars[s.i] && !(s.delay > 0) && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 1.7) { this.getStar(s); break; }
   }
 };
 
@@ -1037,7 +1118,8 @@ function tick(dt) {
   if (Game.state === 'title') Title.input();
   else if (Input.pressed.pause && (Game.state === 'play' || Game.state === 'pause')) Game.pause(Game.state === 'play');
   else if (Game.state === 'pause' && Input.pressed.jump) Game.pause(false);
-  else if (Game.state === 'pause' && Input.pressed.attack && Game.where === 'level') { Game.pause(false); Game.load('hub'); }
+  else if (Game.state === 'pause' && Input.pressed.attack && Game.where === 'level') { Game.pause(false); Game.load('hub'); Game.arrive('walk'); }
+  else if (Game.state === 'pause' && Input.pressed.crouch) Game.toTitle();
 
   if (Game.state !== 'pause') {
     acc += dt;
@@ -1064,9 +1146,15 @@ document.addEventListener('fullscreenchange', () => { $('full').style.display = 
 if (!document.documentElement.requestFullscreen) $('full').style.display = 'none';
 
 Game.load('hub');
-$('play').addEventListener('click', e => { e.currentTarget.blur(); Game.start(); });
+$('play').addEventListener('click', e => { e.currentTarget.blur(); Title.files(true); });
+for (let i = 0; i < 3; i++) {
+  $('file' + i).addEventListener('click', e => { e.currentTarget.blur(); Title.pick(i); });
+  $('erase' + i).addEventListener('click', e => { e.currentTarget.blur(); Title.row = i; Title.col = 1; Title.erase(i); });
+}
+$('filesback').addEventListener('click', e => { e.currentTarget.blur(); Title.files(false); });
+$('totitle').addEventListener('click', e => { e.currentTarget.blur(); Game.toTitle(); });
 $('resume').addEventListener('click', () => Game.pause(false));
-$('quit').addEventListener('click', () => { Game.pause(false); Game.load('hub'); });
+$('quit').addEventListener('click', () => { Game.pause(false); Game.load('hub'); Game.arrive('walk'); });
 addEventListener('pointerdown', () => Sound.init());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && Game.state === 'play' && !Input.pad && Game.hadLock) Game.pause(true); Game.hadLock = !!document.pointerLockElement; });
 $('full').addEventListener('click', e => { e.currentTarget.blur(); goFullScreen(); });

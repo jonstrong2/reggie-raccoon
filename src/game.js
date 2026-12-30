@@ -37,11 +37,19 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const turnToward = (a, b, max) => a + clamp(angDiff(b, a), -max, max);
 
-/* ---------- save data ---------- */
-const SAVE_KEY = 'reggie64-save';
-let stars = [false, false, false, false, false];
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (Array.isArray(s)) stars = stars.map((_, i) => !!s[i]); } catch (e) {}
-const saveStars = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(stars)); } catch (e) {} };
+/* ---------- save data: three files ---------- */
+const SLOT_KEY = i => 'reggie64-slot' + (i + 1);
+const stars = [false, false, false, false, false];
+let slot = 0;
+function readSlot(i) { try { const s = JSON.parse(localStorage.getItem(SLOT_KEY(i))); return Array.isArray(s) ? s : null; } catch (e) { return null; } }
+function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); }
+function eraseSlot(i) { try { localStorage.removeItem(SLOT_KEY(i)); } catch (e) {} if (i === slot) stars.fill(false); }
+const saveStars = () => { try { localStorage.setItem(SLOT_KEY(slot), JSON.stringify(stars)); } catch (e) {} };
+try { // the old single save becomes File 1
+  const old = localStorage.getItem('reggie64-save');
+  if (old) { if (!localStorage.getItem(SLOT_KEY(0))) localStorage.setItem(SLOT_KEY(0), old); localStorage.removeItem('reggie64-save'); }
+} catch (e) {}
+{ const s = readSlot(0); if (s) s.forEach((v, k) => { stars[k] = !!v; }); }
 
 /* =========================== INPUT =================================== */
 const Input = {
@@ -293,7 +301,6 @@ function wedgeGeo(w, h, d) { // slope rising toward -z
 
 /* ======================== SCENE & LEVEL ============================== */
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, 1, 0.3, 600);
@@ -306,9 +313,6 @@ addEventListener('resize', resize); resize();
 
 const hemi = new THREE.HemisphereLight(0xbcd8ff, 0x9a6a48, 1.55);
 const sun = new THREE.DirectionalLight(0xffc680, 2.1);
-sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 140 });
-sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.04;
 scene.add(hemi, sun, sun.target);
 scene.fog = new THREE.Fog(0xf0a878, 65, 175);
 
@@ -353,6 +357,7 @@ const vmat = (tex, color) => mat(tex, color, { vertexColors: true });
 function block(x, y, z, w, h, d, tex, opts = {}) {
   const s = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + h };
   if (!opts.ghost) World.solids.push(s);
+  if (tex && y <= 0.05 && y >= -0.5 && h > 0.6 && w < 22 && d < 22) groundShade(x, z, w * 1.3 + 0.5, d * 1.3 + 0.5);
   if (tex) { const g = boxGeo(w, h, d, opts.tile || 2); g.translate(x, y + h / 2, z); addStatic(g, vmat(tex)); }
   return s;
 }
@@ -372,6 +377,7 @@ function deco(geo, tex, x, y, z, ry = 0, rz = 0) {
 function car(x, z, tex, alongX = true, y) {
   if (y === undefined) y = Math.max(0, terrainAt(x, z));
   const w = alongX ? 4.4 : 2.2, d = alongX ? 2.2 : 4.4;
+  groundShade(x, z, w + 0.8, d + 0.8);
   block(x, y + 0.35, z, w, 0.8, d, tex, { ghost: true, tile: 3 }); World.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + 1.15 });
   block(x + (alongX ? -0.3 : 0), y + 1.15, z + (alongX ? 0 : -0.3), alongX ? 2.2 : 2, 0.85, alongX ? 2 : 2.2, TX.glass, { tile: 2 });
   deco(boxGeo(alongX ? 2.3 : 2.1, 0.12, alongX ? 2.1 : 2.3), tex, x + (alongX ? -0.3 : 0), y + 2.0, z + (alongX ? 0 : -0.3));
@@ -523,6 +529,7 @@ function addCan(x, z, y) {
   lid.add(new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.1, 10), canMat));
   g.add(lid);
   const glow = new THREE.Sprite(glowMat); glow.position.y = 1.35; glow.scale.setScalar(1.9); g.add(glow);
+  const sh = new THREE.Mesh(blob.geometry, blob.material); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.08; sh.scale.setScalar(1.3); g.add(sh);
   World.group.add(g);
   const solid = { x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5, y0: y, y1: y + 1.25, can: true };
   World.solids.push(solid);
@@ -568,4 +575,12 @@ function signTexture(lines, bg = '#5a3a1c') {
 function sign(x, y, z, lines, w = 4, ry = 0) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), new THREE.MeshBasicMaterial({ map: signTexture(lines) }));
   m.position.set(x, y, z); m.rotation.y = ry; World.group.add(m);
+}
+
+const shadeMat = new THREE.MeshBasicMaterial({
+  map: canvasTex(32, 32, g => { g.filter = 'blur(3px)'; g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(4, 4, 24, 24); }, false),
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
+});
+function groundShade(x, z, w, d) {
+  const q = new THREE.PlaneGeometry(w, d); q.rotateX(-Math.PI / 2); q.translate(x, Math.max(0, terrainAt(x, z)) + 0.07, z); addStatic(q, shadeMat);
 }

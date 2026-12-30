@@ -28,6 +28,10 @@ canvas{display:block}
 #menu button{min-width:34vh;font-size:4vh;padding:1.4vh 4vh}
 #menu button.sel,#menu button:hover{outline:5px solid #ffd428;transform:translateY(-3px) scale(1.05)}
 #fps{display:none;position:fixed;left:1vh;bottom:1vh;font:bold 2.2vh Arial;color:#8f8;text-shadow:0 1px 3px #000;pointer-events:none}
+#files{display:none;background:rgba(14,8,28,.9);justify-content:safe center;gap:1vh}
+.file{display:flex;gap:2vh;align-items:center}
+.file button:first-child{min-width:52vh;white-space:pre}
+#files button.sel,#pause button:hover{outline:5px solid #ffd428}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #how{display:none;background:rgba(14,8,28,.92);justify-content:safe center}
 #full{position:fixed;right:1.5vh;bottom:1.5vh;z-index:5;font-size:3.4vh;padding:.3vh 1.6vh;background:rgba(20,16,30,.7);opacity:.8}
@@ -67,6 +71,13 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <button id="howbtn" class="alt">HOW TO PLAY</button>
   </div>
 </div>
+<div id="files" class="screen">
+  <div class="o" style="font-size:6vh;color:#ffd428">CHOOSE A FILE</div>
+  <div class="file"><button id="file0"></button><button id="erase0" class="alt"></button></div>
+  <div class="file"><button id="file1"></button><button id="erase1" class="alt"></button></div>
+  <div class="file"><button id="file2"></button><button id="erase2" class="alt"></button></div>
+  <button id="filesback" class="alt">BACK</button>
+</div>
 <div id="how" class="screen">
   <div class="o" style="font-size:5vh;color:#ffd428">HOW TO PLAY</div>
   <table>
@@ -80,9 +91,10 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <tr><td>Side somersault</td><td colspan="2">reverse direction, then jump</td></tr>
     <tr><td>Wall kick</td><td colspan="2">jump into a wall, jump again</td></tr>
     <tr><td>Ledge grab</td><td colspan="2">push in or jump to climb, pull back or crouch to drop</td></tr>
-    <tr><td>Climb poles, trees, pipes</td><td colspan="2">jump into one, stick up / down; jump leaps off</td></tr>
+    <tr><td>Climb poles, trees, pipes</td><td colspan="2">jump into one, stick up / down; jump leaps off (spin in a handstand to aim)</td></tr>
     <tr><td>Handstand flip</td><td colspan="2">keep pushing up at an open pole top, then jump</td></tr>
     <tr><td>Trash cans</td><td colspan="2">smash with any attack or a stomp</td></tr>
+    <tr><td>Leave with an old star</td><td>X beside it</td><td>E beside it</td></tr>
     <tr><td>Rollout</td><td colspan="2">jump as your dive lands</td></tr>
   </table>
   <button id="howback">BACK</button>
@@ -92,8 +104,8 @@ small{font:bold 1.8vh Arial;opacity:.8}
 <div id="pause" class="screen">
   <div class="o" style="font-size:6vh;color:#ffd428">PAUSED</div>
   <ul id="starlist"></ul>
-  <div><button id="resume">RESUME</button><button id="quit" class="alt">BACK TO DEN</button></div>
-  <small>A / Space resume · X / E back to the den · M mute</small>
+  <div><button id="resume">RESUME</button><button id="quit" class="alt">BACK TO THE STREET</button><button id="totitle" class="alt">CHANGE FILE</button></div>
+  <small>A / Space resume · X / E back to the street · B / Shift change file · M mute</small>
 </div>
 <script>
 /* three.js (MIT license), packed in so the game runs offline */
