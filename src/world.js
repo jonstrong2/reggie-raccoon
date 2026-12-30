@@ -27,6 +27,7 @@ function terrainAt(x, z) {
   return World.terrain(x, z);
 }
 function slopeAt(x, z) {
+  if (World.slope) return World.slope(x, z);
   const t = World.terrain; if (!t) return { x: 0, z: 0, m: 0 };
   const gx = (t(x + 0.4, z) - t(x - 0.4, z)) / 0.8, gz = (t(x, z + 0.4) - t(x, z - 0.4)) / 0.8;
   return { x: gx, z: gz, m: Math.hypot(gx, gz) };
@@ -444,7 +445,7 @@ function keyDoor(F, a, y, need) {
 }
 // LEVEL 1: a real trash can knocked on its side, mouth facing the street. Walk in.
 function canGate(x, z) {
-  const R = 1.55, len = 4.2, back = z - len, color = starCount() >= 5 ? GOLD : TEAL, cy = R - 0.12;
+  const R = 1.55, len = 4.2, back = z - len, color = starsIn(1) >= 5 ? GOLD : TEAL, cy = R - 0.12;
   const shell = (r, l, off, side, tex) => { const g = new THREE.CylinderGeometry(r, r * 0.93, l, 18, 1, true); g.rotateX(Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex, side, emissive: side === THREE.BackSide ? new THREE.Color(color).multiplyScalar(0.55) : 0x101010 })); m.position.set(x, cy, z - off); World.group.add(m); };
   shell(R, len, len / 2, THREE.FrontSide, TX.tin); shell(R - 0.05, len, len / 2, THREE.BackSide, TX.tin);
   for (const o of [0.12, 1.4, 2.8, len - 0.1]) { const t = new THREE.TorusGeometry(R * (1 - o * 0.017) + 0.02, 0.09, 5, 20); deco(t, TX.tin, x, cy, z - o); }
@@ -461,18 +462,19 @@ function canGate(x, z) {
   const lid = new THREE.CylinderGeometry(1.7, 1.7, 0.18, 18); lid.rotateX(0.12); deco(lid, TX.tin, x + 4.2, 0.35, z + 2.4); paint(boxGeo(0.9, 0.25, 0.2, 0), 0x55595e, x + 4.2, 0.6, z + 2.4);
   for (const [dx, dz, r] of [[-3.4, 0.4, 1.1], [-4.6, -1.4, 0.9], [3.2, -2, 1]]) { leafBall(r, x + dx, r * 0.72, z + dz, TX.tire, 1); paint(new THREE.ConeGeometry(0.25, 0.6, 5), 0x2c2a30, x + dx, r * 1.65, z + dz); }
   paint(boxGeo(1.7, 0.2, 1.7, 0), 0xe6d2a4, x - 2.7, 0.16, z + 3, 0.5); paint(boxGeo(0.35, 1, 0.35, 0), 0xc83a30, x + 2.4, 0.2, z + 4.4, 1, 1.5); paint(new THREE.TorusGeometry(0.4, 0.13, 5, 8, 3.6).rotateX(1.57), 0xffd83c, x - 1.9, 0.2, z + 5.2);
-  paint(boxGeo(0.25, 2.4, 0.25, 0), 0x8a5e34, x - 5.6, 1.2, z + 1.8); sign(x - 5.6, 2.9, z + 2, ['TRAILER PARK', starCount() + ' / 5 STARS'], 4.2);
+  paint(boxGeo(0.25, 2.4, 0.25, 0), 0x8a5e34, x - 5.6, 1.2, z + 1.8); sign(x - 5.6, 2.9, z + 2, ['TRAILER PARK', starsIn(1) + ' / 5 STARS'], 4.2);
   World.gates.push({ level: 1, enter: 'walk', x, y: 0, z, n: [0, 1], need: 0 });
 }
 // LEVEL 2: the manhole in the middle of the circle
 function manhole() {
-  const open = starCount() >= 3, color = open ? TEAL : RED, r = 1.9;
+  const open = starCount() >= 3, color = open ? starsIn(2) >= 5 ? GOLD : TEAL : RED, r = 1.9;
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 9, 18, 1, true), new THREE.MeshLambertMaterial({ map: TX.brick, side: THREE.BackSide, emissive: new THREE.Color(color).multiplyScalar(0.35) })); shaft.position.y = -4.5; World.group.add(shaft);
   const goo = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); goo.rotation.x = -Math.PI / 2; goo.position.y = -4; World.group.add(goo);
   World.movers.push({ update: t => { goo.rotation.z = t * 1.5; } });
   const rim = new THREE.TorusGeometry(r + 0.18, 0.2, 5, 24); rim.rotateX(Math.PI / 2); deco(rim, TX.tin, 0, 0.08, 0);
   const cover = (x, y, tilt) => { const g = new THREE.CylinderGeometry(2.1, 2.1, 0.3, 24); const m = new THREE.Mesh(g, [mat(TX.tin), mat(TX.manhole), mat(TX.manhole)]); m.position.set(x, y, 0); m.rotation.z = tilt; World.group.add(m); };
   if (open) {
+    paint(boxGeo(0.25, 2.4, 0.25, 0), 0x8a5e34, -5.6, 1.2, -1); sign(-5.6, 2.9, -0.8, ['DOWN THE DRAIN', starsIn(2) + ' / 5 STARS'], 4.2);
     World.holes = [...World.holes, { x: 0, z: 0, r }];
     cover(4.8, 0.28, 0.04); World.solids.push({ x0: 3.2, x1: 6.4, z0: -1.6, z1: 1.6, y0: 0, y1: 0.42 });
     glowShaft(0, -3, 0, r - 0.1, r + 1.2, 13, color, 0.6); halo(0, 1, 0, 11, color, 0.5); glowPool(0, 0.16, 0, 15, 15, color, 0.5);
@@ -488,7 +490,7 @@ function manhole() {
 /* ---------- the neighbourhood ---------- */
 function buildHub() {
   seed = 4242;                                                     // same street every visit
-  World = newWorld(); World.cell = 200; World.day = true;
+  World = newWorld(); World.cell = 200; World.day = true; World.mood = 'day';
   World.holes = [POOL];
   hubGround();
   World.terrain = hubHeight; World.spawn.set(0, 0.05, 106);
@@ -643,7 +645,7 @@ function buildHub() {
 
 /* ---------- level 1: Trailer Park & Scrapyard ---------- */
 function buildLevel() {
-  World = newWorld();
+  World = newWorld(); World.level = 1;
   World.terrain = hillHeight; World.holes = PITS;
   World.spawn.set(0, 0, 90);
   buildTerrain();

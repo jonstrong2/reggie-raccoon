@@ -20,6 +20,8 @@ Or download `index.html` and open it in a browser. It runs offline.
 | Climb poles, trees, pipes | jump into one, stick up / down; jump leaps off | |
 | Handstand flip | keep pushing up at an open pole top, then jump | |
 | Trash cans | smash with any attack or a stomp | |
+| Swim | tap jump to stroke, hold to kick; stick up dives, down climbs | |
+| Whip spat balls back | tail whip just before they hit | |
 | Frame-rate counter | Select / View | F |
 | Rollout | jump as your dive lands | |
 

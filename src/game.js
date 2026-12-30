@@ -21,13 +21,18 @@ const CFG = {
   ledge: { reach: 1.9, hang: 1.7, slow: 0.65, fast: 0.28 },
   maxHealth: 8, startLives: 3
 };
-const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOWN', 'STOP, THIEF!'];
+const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOWN', 'STOP, THIEF!', 'TURN IT UP', 'BIG STINKY', 'THE DEEP DIVE', 'THE BIG FLUSH', '100 BOTTLECAPS'];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
   'Grab 100 bottlecaps in one visit.',
   'Find all 8 pizza slices in one visit.',
   'Climb the tower. Beat the Junkyard Bruiser.',
-  'A cat swiped a star. Run them down by the sinkhole.'
+  'A cat swiped a star. Run them down by the sinkhole.',
+  'Open the 3 red valves, then swim up the big glass tube.',
+  'Beat the squid on the floating deck.',
+  'Reach the drain at the bottom of the squid pool.',
+  'Ride the sludge slide from the top of the Junction.',
+  'Grab 100 bottlecaps in one visit.'
 ];
 
 const V3 = THREE.Vector3;
@@ -39,7 +44,8 @@ const turnToward = (a, b, max) => a + clamp(angDiff(b, a), -max, max);
 
 /* ---------- save data: three files ---------- */
 const SLOT_KEY = i => 'reggie64-slot' + (i + 1);
-const stars = [false, false, false, false, false];
+const stars = new Array(10).fill(false);
+const starsIn = level => stars.slice(level * 5 - 5, level * 5).filter(Boolean).length;
 let slot = 0;
 function readSlot(i) { try { const s = JSON.parse(localStorage.getItem(SLOT_KEY(i))); return Array.isArray(s) ? s : null; } catch (e) { return null; } }
 function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); }
@@ -144,6 +150,12 @@ const Sound = {
   stroke() { this.noise(0.3, 420, 0.35); this.tone(180, 320, 0.2, 'sine', 0.1); },
   glub() { this.tone(260, 520, 0.09, 'sine', 0.12); this.tone(340, 640, 0.09, 'sine', 0.1, 0.1); },
   lowAir() { this.tone(988, 988, 0.09, 'square', 0.16); this.tone(740, 740, 0.12, 'square', 0.16, 0.13); },
+  gargle() { for (let i = 0; i < 6; i++) this.tone(110 + (i % 2) * 70, 90 + (i % 2) * 110, 0.1, 'sawtooth', 0.12, i * 0.11); },
+  spit() { this.noise(0.18, 700, 0.6); this.tone(260, 90, 0.2, 'sawtooth', 0.2); },
+  squish() { this.noise(0.25, 300, 0.6); this.tone(220, 70, 0.22, 'sine', 0.3); },
+  valve() { [0, 0.16, 0.32].forEach(d => this.tone(520, 300, 0.12, 'sawtooth', 0.14, d)); this.noise(0.9, 2400, 0.4, 0.4); },
+  rumble() { this.noise(1.6, 110, 0.9); this.tone(60, 38, 1.4, 'sawtooth', 0.16); },
+  roar() { this.tone(170, 60, 0.9, 'sawtooth', 0.28); this.noise(0.8, 260, 0.6); },
   gasp() { this.noise(0.25, 1500, 0.35); },
   plink() { this.tone(1800, 300, 0.09, 'square', 0.2); this.noise(0.05, 3000, 0.4); },
   aim() { this.tone(880, 880, 0.06, 'square', 0.08); this.tone(880, 880, 0.06, 'square', 0.08, 0.6); },
@@ -170,15 +182,22 @@ const Sound = {
       delete MUSIC[k]; this.ctx.decodeAudioData(bytes.buffer, b => { this.songs[k] = b; }, () => {});
     }
   },
+  src: song => song === 'sewer' ? 'level' : song,
   lap(at) {
-    const s = this.ctx.createBufferSource(); s.buffer = this.songs[this.song]; s.connect(this.songGain); s.start(at); this.nextLap = at + this.LAP;
+    const s = this.ctx.createBufferSource(); const rate = this.song === 'sewer' ? 0.8 : 1;
+    s.buffer = this.songs[this.src(this.song)]; s.playbackRate.value = rate; s.connect(this.songGain); s.start(at); this.nextLap = at + this.LAP / rate;
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
-    const now = this.ctx.currentTime, want = World.day ? 'hub' : 'level';
-    if (want !== this.song && this.songs[want]) {
+    const now = this.ctx.currentTime, want = World.day ? 'hub' : World.mood === 'sewer' ? 'sewer' : 'level';
+    if (want !== this.song && this.songs[this.src(want)]) {
       if (this.songGain) { const old = this.songGain; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, 0.12); setTimeout(() => old.disconnect(), 900); }
-      this.song = want; this.songGain = this.ctx.createGain(); this.songGain.gain.value = 0; this.songGain.connect(this.bus); this.lap(now + 0.15);
+      this.song = want; this.songGain = this.ctx.createGain(); this.songGain.gain.value = 0; 
+      if (want === 'sewer') {
+        const lp = this.ctx.createBiquadFilter(), d = this.ctx.createDelay(1), fb = this.ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1500; d.delayTime.value = 0.3875; fb.gain.value = 0.45;
+        this.songGain.connect(lp); lp.connect(this.bus); lp.connect(d); d.connect(fb); fb.connect(d); fb.connect(this.bus);
+      } else this.songGain.connect(this.bus);
+      this.lap(now + 0.15);
     }
     if (!this.songGain) return;
     if (now > this.nextLap - 0.5) this.lap(Math.max(now + 0.02, this.nextLap));
@@ -366,25 +385,27 @@ const sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 6
 sunDisc.scale.setScalar(120); scene.add(sunDisc);
 const Mood = { fog: new THREE.Color(), near: 65, far: 175, under: false };
 function setMood(day) {
+  const sewer = World.mood === 'sewer'; sky.visible = !sewer;
   sky.material.map = day ? daySky : duskSky; sunDisc.visible = day;
   hemi.color.set(day ? 0xe6f4ff : 0xbcd8ff); hemi.groundColor.set(day ? 0xa8b88a : 0x9a6a48); hemi.intensity = day ? 1.9 : 1.55;
   sun.color.set(day ? 0xfff3d2 : 0xffc680); sun.intensity = day ? 1.9 : 2.1;
   Mood.fog.set(day ? 0xc2e4f8 : 0xf0a878); Mood.near = day ? 190 : 65; Mood.far = day ? 560 : 175; Mood.under = null;
+  if (sewer) { hemi.color.set(0xe4f0c0); hemi.groundColor.set(0x5c6a34); hemi.intensity = 1.7; sun.color.set(0xfff0c8); sun.intensity = 0.9; Mood.fog.set(0x1a2412); Mood.near = 34; Mood.far = 135; }
 }
 // thick blue-green haze while the lens is below the surface
 function moodCamera() {
   const w = waterAt(camera.position.x, camera.position.z), under = !!w && camera.position.y < w.y;
   if (under !== Mood.under) {
-    Mood.under = under; sky.visible = !under; sunDisc.visible = !under && World.day; for (const c of World.clouds) c.visible = !under;
+    Mood.under = under; sky.visible = !under && World.mood !== 'sewer'; sunDisc.visible = !under && World.day; for (const c of World.clouds) c.visible = !under;
     if (under) { scene.fog.color.set(w.fog); scene.fog.near = 2; scene.fog.far = 58; scene.background = new THREE.Color(w.fog); }
-    else { scene.fog.color.copy(Mood.fog); scene.fog.near = Mood.near; scene.fog.far = Mood.far; scene.background = null; }
+    else { scene.fog.color.copy(Mood.fog); scene.fog.near = Mood.near; scene.fog.far = Mood.far; scene.background = World.mood === 'sewer' ? Mood.fog : null; }
     document.getElementById('wet').style.opacity = under ? 1 : 0;
   }
 }
 
 let World = null;
 function newWorld() {
-  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], gates: [], holes: [], waters: [], clouds: [], cell: 80, day: false, terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
+  return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], gates: [], holes: [], waters: [], clouds: [], cell: 80, day: false, mood: 'dusk', level: 0, spaces: null, shells: [], slide: null, balls: [], valves: [], vents: [], decals: [], terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };
 }
 function addStatic(geo, material) {
   geo.computeBoundingBox();
@@ -450,7 +471,7 @@ function tireStack(x, z, n) {
 
 /* ---------- collision queries ---------- */
 function topAt(s, x, z) {
-  if (!s.ramp) return s.y1;
+  if (!s.ramp) return s.tilt ? s.y1 + (x - (s.x0 + s.x1) / 2) * s.tilt.x + (z - (s.z0 + s.z1) / 2) * s.tilt.z : s.y1;
   const a = s.ramp;
   let t = a[1] === 'z' ? (z - s.z0) / (s.z1 - s.z0) : (x - s.x0) / (s.x1 - s.x0);
   if (a[0] === '-') t = 1 - t;
@@ -489,7 +510,7 @@ function pushOut(p, r, h) {
       p.x += f[1] * (f[0] + r); p.z += f[2] * (f[0] + r); n = { x: f[1], z: f[2] };
     }
   }
-  return n;
+  return World.spaces ? pushSpaces(p, r, h) || n : n;
 }
 function rayBlocked(a, b, forCamera) { // fraction along a->b of the first hit (1 = clear)
   const o = [a.x, a.y, a.z], d = [b.x - a.x, b.y - a.y, b.z - a.z];
@@ -497,6 +518,9 @@ function rayBlocked(a, b, forCamera) { // fraction along a->b of the first hit (
   if (World.terrain) for (let i = 1; i <= 14; i++) {
     const t = i / 14, th = World.terrain(o[0] + d[0] * t, o[2] + d[2] * t);
     if (th > 0.05 && o[1] + d[1] * t < th + (forCamera ? 0.5 : 0)) { best = (i - 1) / 14; break; }
+  }
+  if (World.spaces) for (let i = 1; i <= 26; i++) {
+    const t = i / 26; if (!inSpace(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t, forCamera ? 0.5 : 0.1)) { best = Math.min(best, (i - 1) / 26); break; }
   }
   for (const s of World.solids) {
     if (s.ramp || (forCamera && s.noCam)) continue;
@@ -603,12 +627,12 @@ function updateCapPhysics(dt) {
     if (!c.v) continue;
     const p = c.m.position; c.wait -= dt; c.v.y -= 22 * dt;
     const nx = p.x + c.v.x * dt, nz = p.z + c.v.z * dt;
-    const inWall = World.solids.some(s => !s.ramp && nx > s.x0 && nx < s.x1 && nz > s.z0 && nz < s.z1 && p.y > s.y0 && p.y < s.y1 - 0.3);
+    const inWall = World.solids.some(s => !s.ramp && nx > s.x0 && nx < s.x1 && nz > s.z0 && nz < s.z1 && p.y > s.y0 && p.y < s.y1 - 0.3) || (World.spaces && !inSpace(nx, p.y, nz, 0.5));
     if (inWall) c.v.x = c.v.z = 0; else { p.x = nx; p.z = nz; }
     p.y += c.v.y * dt;
     const g = groundAt(p.x, p.y, p.z, 0.2).h;
     if (c.v.y < 0 && p.y < g + 0.6) { p.y = g + 0.6; if (c.v.y > -4) c.v = null; else { c.v.y *= -0.4; c.v.x *= 0.5; c.v.z *= 0.5; } }
-    else if (p.y < -5) { c.v = null; p.set(c.safe.x, c.safe.y, c.safe.z); }
+    else if (p.y < (World.spaces ? -48 : -5)) { c.v = null; p.set(c.safe.x, c.safe.y, c.safe.z); }
   }
 }
 
