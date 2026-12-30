@@ -16,6 +16,7 @@ Or download `index.html` and open it in a browser. It runs offline.
 | Ground pound (in air) | B or LT | Shift / C |
 | Side somersault | reverse direction, then jump | |
 | Wall kick | jump into a wall, jump again | |
+| Ledge grab | jump at a ledge, then push in or jump to climb; pull back or crouch to drop | |
 | Rollout | jump as your dive lands | |
 
 ## Editing

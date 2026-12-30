@@ -18,6 +18,7 @@ const CFG = {
   sideFlip: { up: 16, speed: 5.5 },
   wallKick: { up: 13.8, speed: 9.5, window: 0.22 },
   dive: { speed: 13.5, up: 5 },
+  ledge: { reach: 1.9, hang: 1.7, slow: 0.65, fast: 0.28 },
   maxHealth: 8, startLives: 3
 };
 const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOWN', 'STOP, THIEF!'];

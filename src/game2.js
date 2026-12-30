@@ -93,6 +93,8 @@ function animateReggie(dt) {
   } else if (P.state === 'rollout') {
     bx = clamp(P.stateT / 0.45, 0, 1) * Math.PI * 2; legA = legB = -1.6; armA = armB = -1.5; hipY = 0.65;
   } else if (P.state === 'hurt') { bx = -0.6; armOut = 1.6; legA = -0.6; legB = 0.4; }
+  else if (P.state === 'hang') { armA = armB = -2.7; armOut = 0.3; legA = Math.sin(t * 2) * 0.12; legB = -legA; }
+  else if (P.state === 'climb') { const c = clamp(P.stateT / P.climbTime, 0, 1); bx = Math.sin(c * Math.PI) * 0.8; armA = armB = lerp(-2.7, 0, c); legA = -1.4 * Math.sin(c * Math.PI); legB = 0.2; }
   else if (P.state === 'star') { armB = -3.0; armA = 0.3; armOut = 0.45; legA = 0.1; legB = -0.1; bz = 0.06; }
   if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
 
@@ -135,9 +137,64 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0 });
   }
 };
+/* ---------- ledge grab (Mario 64 style) ---------- */
+// A ledge is the top edge of a block Reggie faces, within arm's reach, with room to stand on it.
+function findLedge(P) {
+  const f = { x: Math.sin(P.yaw), z: Math.cos(P.yaw) };
+  for (const s of World.solids) {
+    if (s.ramp) continue;
+    const rise = s.y1 - P.pos.y;
+    if (rise <= CFG.step || rise > CFG.ledge.reach) continue;
+    const cx = clamp(P.pos.x, s.x0, s.x1), cz = clamp(P.pos.z, s.z0, s.z1);
+    const dx = P.pos.x - cx, dz = P.pos.z - cz, d = Math.hypot(dx, dz);
+    if (d < 0.01 || d > CFG.radius + 0.22) continue;
+    const n = Math.abs(dx) > Math.abs(dz) ? { x: Math.sign(dx), z: 0 } : { x: 0, z: Math.sign(dz) };
+    if (-(f.x * n.x + f.z * n.z) < 0.6) continue;              // must be facing the wall
+    const ex = n.x ? cx : clamp(cx, s.x0 + 0.25, s.x1 - 0.25), ez = n.z ? cz : clamp(cz, s.z0 + 0.25, s.z1 - 0.25);
+    const top = { x: ex - n.x * 0.5, z: ez - n.z * 0.5 };      // where he ends up standing
+    const blocked = World.solids.some(o => o !== s && o.y0 < s.y1 + CFG.height && o.y1 > s.y1 + 0.05 &&
+      (top.x - clamp(top.x, o.x0, o.x1)) ** 2 + (top.z - clamp(top.z, o.z0, o.z1)) ** 2 < 0.09);
+    if (blocked) continue;
+    const floor = groundAt(ex + n.x * 0.5, s.y1 - CFG.step - 0.6, ez + n.z * 0.5, 0.2).h;
+    if (s.y1 - floor < 1.3) continue;                          // too low to hang from
+    return { s, n, x: ex, z: ez, floor };
+  }
+  return null;
+}
+function grabLedge(L) {
+  const P = Player;
+  P.ledge = L; P.set('hang'); P.jumpType = ''; P.vel.set(0, 0, 0); P.buffer = 0; P.chain = 0; P.chainT = 0; P.ground = null; P.lastWall = null;
+  P.yaw = Math.atan2(-L.n.x, -L.n.z);
+  placeOnLedge();
+  Sound.land();
+}
+function placeOnLedge() {
+  const P = Player, L = P.ledge;
+  P.pos.set(L.x + L.n.x * 0.48, Math.max(L.floor, L.s.y1 - CFG.ledge.hang), L.z + L.n.z * 0.48);
+}
+function updateLedge(dt, inX, inZ) {
+  const P = Player, L = P.ledge;
+  if (L.s.dx) L.x += L.s.dx;                                   // ride the magnet
+  if (P.state === 'hang') {
+    placeOnLedge();
+    const toward = -(inX * L.n.x + inZ * L.n.z);
+    if (P.buffer > 0 || (toward > 0.6 && P.stateT > 0.3)) {
+      const fast = P.buffer > 0;
+      P.buffer = 0; P.climbTime = fast ? CFG.ledge.fast : CFG.ledge.slow; P.climbFrom = P.pos.y; P.set('climb');
+      fast ? Sound.jump() : Sound.land();
+    } else if (Input.pressed.crouch || (toward < -0.6 && P.stateT > 0.15)) {
+      P.pos.x += L.n.x * 0.15; P.pos.z += L.n.z * 0.15; P.set('air'); P.airT = 0; P.coyote = 0; P.ledgeCd = 0.45; P.ledge = null;
+    }
+    return;
+  }
+  // climbing: up first, then over the edge
+  const k = Math.min(1, P.stateT / P.climbTime), up = Math.min(1, k / 0.6), over = clamp((k - 0.5) / 0.5, 0, 1);
+  P.pos.set(L.x + L.n.x * lerp(0.48, -0.5, over), lerp(P.climbFrom, L.s.y1, up), L.z + L.n.z * lerp(0.48, -0.5, over));
+  if (k >= 1) { P.set('ground'); P.ground = L.s; P.ledge = null; P.landT = 0.1; }
+}
 const fwd = yaw => ({ x: Math.sin(yaw), z: Math.cos(yaw) });
 function setSpeed(P, yaw, s) { const f = fwd(yaw); P.vel.x = f.x * s; P.vel.z = f.z * s; }
 
@@ -182,6 +239,13 @@ function updatePlayer(dt, camYaw) {
   const inYaw = Math.atan2(inX, inZ);
   let sp = Math.hypot(P.vel.x, P.vel.z);
   const grounded = P.state === 'ground' || P.state === 'slide' || (P.state === 'rollout' && false);
+
+  P.ledgeCd -= dt;
+  if (P.state === 'hang' || P.state === 'climb') { updateLedge(dt, inX, inZ); return; }
+  if (P.state === 'air' && P.vel.y <= 1.5 && P.ledgeCd <= 0) {
+    const L = findLedge(P);
+    if (L) { grabLedge(L); return; }
+  }
 
   // carried by moving platforms
   if (grounded && P.ground && P.ground.dx) P.pos.x += P.ground.dx;
@@ -289,7 +353,7 @@ function updatePlayer(dt, camYaw) {
       if (P.state === 'air' && into < -3.5 && P.airT > 0.08) {
         const ahead = P.pos.y + 0.6;
         const same = P.lastWall && P.lastWall.x * wall.x + P.lastWall.z * wall.z > 0.9;
-        if (!same && groundAt(P.pos.x, ahead - CFG.step, P.pos.z).h < P.pos.y - 0.5) {
+        if (!same && !(P.ledgeCd <= 0 && findLedge(P)) && groundAt(P.pos.x, ahead - CFG.step, P.pos.z).h < P.pos.y - 0.5) {
           P.wallN = wall; P.set('wall'); P.vel.set(0, Math.min(P.vel.y, 2), 0); Sound.land();
           if (P.buffer > 0) P.stateT = 0;
         }
