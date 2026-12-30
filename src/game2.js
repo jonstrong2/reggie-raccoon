@@ -1268,7 +1268,8 @@ const Game = {
 function spin(dt) {
   const t = Game.time;
   const px = Player.pos.x, pz = Player.pos.z;
-  for (const c of World.caps) { if (!c.live) continue; c.m.visible = Math.abs(c.m.position.x - px) < 70 && Math.abs(c.m.position.z - pz) < 70; c.m.rotation.y += dt * 4; }
+  for (const c of World.caps) if (c.live) c.m.rotation.y += dt * 4;
+  drawCaps(px, pz);
   for (const c of World.cans) if (c.live) c.g.visible = Math.abs(c.x - px) < 85 && Math.abs(c.z - pz) < 85;
   glowMat.opacity = 0.45 + Math.sin(t * 3.4) * 0.3; canMat.emissive.setScalar(0.12 + Math.sin(t * 3.4) * 0.09);
   for (const c of World.slices) { c.m.rotation.y += dt * 2; }
@@ -1335,13 +1336,5 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 $('full').addEventListener('click', e => { e.currentTarget.blur(); goFullScreen(); });
 $('howbtn').addEventListener('click', e => { e.currentTarget.blur(); Title.how(true); });
 $('howback').addEventListener('click', e => { e.currentTarget.blur(); Title.how(false); });
-// the phone took the graphics away: hold the game still, carry on when they come back, start afresh if they do not
-let lostT = 0;
-renderer.domElement.addEventListener('webglcontextlost', e => {
-  e.preventDefault(); if (Game.state === 'title') return;
-  if (Game.state === 'play') { Game.pause(true); lostT = -1; } $('pausehead').textContent = 'ONE SEC...';
-  setTimeout(() => { if (renderer.getContext().isContextLost()) location.reload(); }, 6000);
-});
-renderer.domElement.addEventListener('webglcontextrestored', () => { $('pausehead').textContent = 'PAUSED'; if (lostT < 0 && Game.state === 'pause') Game.pause(false); lostT = 0; });
 window.RR = { Game, Player, Input, Cam, renderer, tick, get World() { return World; }, stars };
 requestAnimationFrame(frame);

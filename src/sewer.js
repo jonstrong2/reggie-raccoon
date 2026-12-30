@@ -69,12 +69,13 @@ const FLUSH = (() => {
   const P = [[46, 14], [56, 16], [60, 28], [58, 44], [72, 54], [96, 50], [118, 56], [124, 74], [112, 90], [92, 90], [74, 84], [62, 92], [66, 110], [84, 114], [104, 116], [108, 134], [92, 146], [70, 141], [54, 126], [36.5, 112]];
   const curve = new THREE.CatmullRomCurve3(P.map(p => new V3(p[0], 0, p[1])), false, 'centripetal'), N = 420, pts = curve.getSpacedPoints(N), len = curve.getLength();
   const y = f => 36.6 - 13 * smooth(f / 0.24) - 17.5 * f;
-  return { pts, N, len, half: 4.6, y, open: [[0.31, 0.4], [0.62, 0.7]], gaps: [[0.425, 0.445], [0.915, 0.932]] };
+  // the ground the slide covers, with room at the sides and past both ends for looking ahead
+  const xs = pts.map(p => p.x), zs = pts.map(p => p.z), box = [Math.min(...xs) - 8, Math.max(...xs) + 8, Math.min(...zs) - 8, Math.max(...zs) + 8];
+  return { pts, N, len, box, half: 4.6, y, open: [[0.31, 0.4], [0.62, 0.7]], gaps: [[0.425, 0.445], [0.915, 0.932]] };
 })();
 const inRange = (list, f) => list.some(([a, b]) => f > a && f < b);
 function flushAt(x, z) { // nearest point on the slide, or null when far from it
-  if (x < 38 || x > 134 || z < 6 || z > 156) return null;
-  const { pts, N } = FLUSH; let bi = 0, bd = 1e9;
+  const { pts, N, box: B } = FLUSH; if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return null; let bi = 0, bd = 1e9;
   for (let i = 0; i <= N; i += 6) { const d = (pts[i].x - x) ** 2 + (pts[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
   for (let i = Math.max(0, bi - 6), e = Math.min(N, bi + 6); i <= e; i++) { const d = (pts[i].x - x) ** 2 + (pts[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
   let out = null;
@@ -326,8 +327,15 @@ class Arm {
 
 /* ---------- enemies ---------- */
 // melt the still parts of a model into one mesh per material, so a room full of enemies stays cheap to draw
+// small one-colour bits (eyes, brows, buttons, noses) all share a single painted material
+const tint = new Map();
+function tintOf(tex) {
+  if (!tint.has(tex)) { const c = tex.image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, a = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) a[k] += d[i + k]; tint.set(tex, new THREE.Color().setRGB(...a.map(v => v / (d.length / 4) / 255), THREE.SRGBColorSpace)); }
+  return tint.get(tex);
+}
+const isBit = m => m.material.map && [TX.white, TX.cap, TX.coal, TX.carrot].includes(m.material.map);
 function bake(group) {
-  const by = new Map(); for (const m of [...group.children]) if (m.isMesh && !m.isInstancedMesh && !m.children.length) { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(g); group.remove(m); m.geometry.dispose(); }
+  const by = new Map(); for (const m of [...group.children]) if (m.isMesh && !m.isInstancedMesh && !m.children.length) { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); let mt = m.material; if (isBit(m)) { const c = tintOf(mt.map), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); mt = vmat(TX.plain); } if (!by.has(mt)) by.set(mt, []); by.get(mt).push(g); group.remove(m); m.geometry.dispose(); }
   for (const [mt, list] of by) group.add(new THREE.Mesh(THREE.mergeGeometries(list), mt));
 }
 const angryFace = (parent, y, z, s) => { // white eyes under slanted brows: mad, never happy

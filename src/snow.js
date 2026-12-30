@@ -184,7 +184,7 @@ class Chucker extends Enemy {                                     // hucks snowb
 class Snowball extends Enemy {                                    // asleep it is a lump of snow. Awake it grows as it chases
   constructor(x, z) {
     super(x, terrainAt(x, z), z); const root = this.model = new THREE.Group(); World.group.add(root); this.spin = pivot(0, 0, 0, root); part(new THREE.IcosahedronGeometry(1, 2), TX.snow, 0, 0, 0, this.spin); for (const s of [0, 2.1, 4.2]) part(CONE(0.12, 0.5, 4), TX.bark, Math.cos(s) * 0.98, Math.sin(s) * 0.98, 0.2, this.spin).rotation.z = s - 1.57;
-    this.brow = pivot(0, 0, 0, root); angryFace(this.brow, 0.25, 0.92, 1.1); this.size(0.7);
+    this.brow = pivot(0, 0, 0, root); angryFace(this.brow, 0.25, 0.92, 1.1); bake(this.spin); bake(this.brow); this.size(0.7);
   }
   size(r) { this.r = r; this.h = r * 2; }
   think(dt) {
@@ -224,11 +224,11 @@ function rollers(dt, playing) {
   }
 }
 // grumpy icicles: walk underneath and down they come
-function addIcicle(x, y, z, size = 1) { const m = new THREE.Group(), g = new THREE.ConeGeometry(0.62, 3, 6); g.rotateX(Math.PI); part(g, TX.ice, 0, -1.5, 0, m); angryFace(m, -0.75, 0.5, 0.8); m.position.set(x, y, z); m.scale.setScalar(size); World.group.add(m); World.icicles.push({ m, x, y, z, size, st: 'hang', t: 0, v: 0 }); }
+function addIcicle(x, y, z, size = 1) { const m = new THREE.Group(), g = new THREE.ConeGeometry(0.62, 3, 6); g.rotateX(Math.PI); part(g, TX.ice, 0, -1.5, 0, m); angryFace(m, -0.75, 0.5, 0.8); bake(m); m.position.set(x, y, z); m.scale.setScalar(size); World.group.add(m); World.icicles.push({ m, x, y, z, size, st: 'hang', t: 0, v: 0 }); }
 function icicles(dt, playing) {
   const P = Player;
   for (const c of World.icicles) {
-    c.t += dt; const d = Math.hypot(P.pos.x - c.x, P.pos.z - c.z);
+    c.t += dt; const d = Math.hypot(P.pos.x - c.x, P.pos.z - c.z); c.m.visible = c.st !== 'gone' && d < 75;
     if (c.st === 'hang') { if (c.m.scale.x < c.size) c.m.scale.setScalar(Math.min(c.size, c.m.scale.x + dt * 0.8)); else { if (d < 9) c.m.rotation.y = Math.atan2(P.pos.x - c.x, P.pos.z - c.z); if (playing && d < 2.9 && P.pos.y < c.y - 3 && P.pos.y > c.y - 17) { c.st = 'shake'; c.t = 0; Sound.tone(1500, 700, 0.25, 'square', 0.1); } } }
     else if (c.st === 'shake') { c.m.position.x = c.x + Math.sin(c.t * 70) * 0.12; if (c.t > 0.42) { c.st = 'fall'; c.v = 0; } }
     else if (c.st === 'fall') {
@@ -426,7 +426,7 @@ function island(x, y, z, r, k) {
 /* ---------- the level ---------- */
 function buildSnow() {
   seed = 4100; World = newWorld(); const W = World, L = GL.lake;
-  Object.assign(W, { level: 3, mood: 'snow', cell: 90, cliffs: true, air: 1.9, spawnYaw: Math.PI, shake: { st: 'calm', t: 24 }, gems: [], gemCount: 0, bits: [], rolls: [], rollGuns: [], icicles: [], mittens: [], brittle: [], crown: [], bumps: [], av: null });
+  Object.assign(W, { level: 3, mood: 'snow', cell: 200, cliffs: true, air: 1.9, spawnYaw: Math.PI, shake: { st: 'calm', t: 24 }, gems: [], gemCount: 0, bits: [], rolls: [], rollGuns: [], icicles: [], mittens: [], brittle: [], crown: [], bumps: [], av: null });
   Player.sled = null; Player.rideCd = 0; W.inDen = false; Player.steep = 0;
   W.terrain = globeHeight; globeGround(); W.spawn.set(0, terrainAt(0, 158), 158); chuteBuild(); chuteMesh();
   W.kill = p => p.y < -45;

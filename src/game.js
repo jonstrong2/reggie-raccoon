@@ -565,8 +565,17 @@ const capMats = [flat(0xe8c040), new THREE.MeshLambertMaterial({ map: capSide, e
 function addCap(x, z, y) {
   if (y === undefined) { const g = groundAt(x, 60, z, 0.2).h; y = (g === -Infinity ? 0 : g) + 0.7; }
   for (const s of World.solids) if (!s.ramp && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && y > s.y0 && y < s.y1) y = s.y1 + 0.7;
-  const m = new THREE.Mesh(capGeo, capMats); m.position.set(x, y, z); World.group.add(m);
+  const m = new THREE.Object3D(); m.position.set(x, y, z);                       // only a place: drawCaps draws them all in one go
   const c = { m, live: true, safe: m.position.clone() }; World.caps.push(c); return c;
+}
+function drawCaps(px, pz) {
+  const W = World, n = W.caps.length;
+  if (!W.capMesh || W.capMesh.instanceMatrix.count < n) {
+    if (W.capMesh) { W.group.remove(W.capMesh); W.capMesh.dispose(); }
+    W.capMesh = new THREE.InstancedMesh(capGeo, capMats, n + 40); W.capMesh.frustumCulled = false; W.group.add(W.capMesh);
+  }
+  let k = 0; for (const c of W.caps) if (c.live && c.m.visible && Math.abs(c.m.position.x - px) < 70 && Math.abs(c.m.position.z - pz) < 70) { c.m.updateMatrix(); W.capMesh.setMatrixAt(k++, c.m.matrix); }
+  W.capMesh.count = k; W.capMesh.visible = k > 0; W.capMesh.instanceMatrix.needsUpdate = true;
 }
 function capLine(x0, z0, x1, z1, n, y0, y1, arc = 0) {
   for (let i = 0; i < n; i++) {

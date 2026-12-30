@@ -110,7 +110,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
 <button id="full" title="Full screen" aria-label="Full screen">⛶</button>
 <div id="banner" class="screen"><div class="o" id="big"></div><div class="o" id="sub"></div></div>
 <div id="pause" class="screen">
-  <div class="o" style="font-size:6vh;color:#ffd428" id="pausehead">PAUSED</div>
+  <div class="o" style="font-size:6vh;color:#ffd428">PAUSED</div>
   <ul id="starlist"></ul>
   <div><button id="resume">RESUME</button><button id="quit" class="alt">BACK TO THE STREET</button><button id="totitle" class="alt">CHANGE FILE</button></div>
   <small>A / Space resume · X / E back to the street · B / Shift change file · M mute</small>
@@ -5071,8 +5071,17 @@ const capMats = [flat(0xe8c040), new THREE.MeshLambertMaterial({ map: capSide, e
 function addCap(x, z, y) {
   if (y === undefined) { const g = groundAt(x, 60, z, 0.2).h; y = (g === -Infinity ? 0 : g) + 0.7; }
   for (const s of World.solids) if (!s.ramp && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && y > s.y0 && y < s.y1) y = s.y1 + 0.7;
-  const m = new THREE.Mesh(capGeo, capMats); m.position.set(x, y, z); World.group.add(m);
+  const m = new THREE.Object3D(); m.position.set(x, y, z);                       // only a place: drawCaps draws them all in one go
   const c = { m, live: true, safe: m.position.clone() }; World.caps.push(c); return c;
+}
+function drawCaps(px, pz) {
+  const W = World, n = W.caps.length;
+  if (!W.capMesh || W.capMesh.instanceMatrix.count < n) {
+    if (W.capMesh) { W.group.remove(W.capMesh); W.capMesh.dispose(); }
+    W.capMesh = new THREE.InstancedMesh(capGeo, capMats, n + 40); W.capMesh.frustumCulled = false; W.group.add(W.capMesh);
+  }
+  let k = 0; for (const c of W.caps) if (c.live && c.m.visible && Math.abs(c.m.position.x - px) < 70 && Math.abs(c.m.position.z - pz) < 70) { c.m.updateMatrix(); W.capMesh.setMatrixAt(k++, c.m.matrix); }
+  W.capMesh.count = k; W.capMesh.visible = k > 0; W.capMesh.instanceMatrix.needsUpdate = true;
 }
 function capLine(x0, z0, x1, z1, n, y0, y1, arc = 0) {
   for (let i = 0; i < n; i++) {
@@ -7274,7 +7283,8 @@ const Game = {
 function spin(dt) {
   const t = Game.time;
   const px = Player.pos.x, pz = Player.pos.z;
-  for (const c of World.caps) { if (!c.live) continue; c.m.visible = Math.abs(c.m.position.x - px) < 70 && Math.abs(c.m.position.z - pz) < 70; c.m.rotation.y += dt * 4; }
+  for (const c of World.caps) if (c.live) c.m.rotation.y += dt * 4;
+  drawCaps(px, pz);
   for (const c of World.cans) if (c.live) c.g.visible = Math.abs(c.x - px) < 85 && Math.abs(c.z - pz) < 85;
   glowMat.opacity = 0.45 + Math.sin(t * 3.4) * 0.3; canMat.emissive.setScalar(0.12 + Math.sin(t * 3.4) * 0.09);
   for (const c of World.slices) { c.m.rotation.y += dt * 2; }
@@ -7341,14 +7351,6 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 $('full').addEventListener('click', e => { e.currentTarget.blur(); goFullScreen(); });
 $('howbtn').addEventListener('click', e => { e.currentTarget.blur(); Title.how(true); });
 $('howback').addEventListener('click', e => { e.currentTarget.blur(); Title.how(false); });
-// the phone took the graphics away: hold the game still, carry on when they come back, start afresh if they do not
-let lostT = 0;
-renderer.domElement.addEventListener('webglcontextlost', e => {
-  e.preventDefault(); if (Game.state === 'title') return;
-  if (Game.state === 'play') { Game.pause(true); lostT = -1; } $('pausehead').textContent = 'ONE SEC...';
-  setTimeout(() => { if (renderer.getContext().isContextLost()) location.reload(); }, 6000);
-});
-renderer.domElement.addEventListener('webglcontextrestored', () => { $('pausehead').textContent = 'PAUSED'; if (lostT < 0 && Game.state === 'pause') Game.pause(false); lostT = 0; });
 window.RR = { Game, Player, Input, Cam, renderer, tick, get World() { return World; }, stars };
 requestAnimationFrame(frame);
 
@@ -7422,12 +7424,13 @@ const FLUSH = (() => {
   const P = [[46, 14], [56, 16], [60, 28], [58, 44], [72, 54], [96, 50], [118, 56], [124, 74], [112, 90], [92, 90], [74, 84], [62, 92], [66, 110], [84, 114], [104, 116], [108, 134], [92, 146], [70, 141], [54, 126], [36.5, 112]];
   const curve = new THREE.CatmullRomCurve3(P.map(p => new V3(p[0], 0, p[1])), false, 'centripetal'), N = 420, pts = curve.getSpacedPoints(N), len = curve.getLength();
   const y = f => 36.6 - 13 * smooth(f / 0.24) - 17.5 * f;
-  return { pts, N, len, half: 4.6, y, open: [[0.31, 0.4], [0.62, 0.7]], gaps: [[0.425, 0.445], [0.915, 0.932]] };
+  // the ground the slide covers, with room at the sides and past both ends for looking ahead
+  const xs = pts.map(p => p.x), zs = pts.map(p => p.z), box = [Math.min(...xs) - 8, Math.max(...xs) + 8, Math.min(...zs) - 8, Math.max(...zs) + 8];
+  return { pts, N, len, box, half: 4.6, y, open: [[0.31, 0.4], [0.62, 0.7]], gaps: [[0.425, 0.445], [0.915, 0.932]] };
 })();
 const inRange = (list, f) => list.some(([a, b]) => f > a && f < b);
 function flushAt(x, z) { // nearest point on the slide, or null when far from it
-  if (x < 38 || x > 134 || z < 6 || z > 156) return null;
-  const { pts, N } = FLUSH; let bi = 0, bd = 1e9;
+  const { pts, N, box: B } = FLUSH; if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return null; let bi = 0, bd = 1e9;
   for (let i = 0; i <= N; i += 6) { const d = (pts[i].x - x) ** 2 + (pts[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
   for (let i = Math.max(0, bi - 6), e = Math.min(N, bi + 6); i <= e; i++) { const d = (pts[i].x - x) ** 2 + (pts[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
   let out = null;
@@ -7679,8 +7682,15 @@ class Arm {
 
 /* ---------- enemies ---------- */
 // melt the still parts of a model into one mesh per material, so a room full of enemies stays cheap to draw
+// small one-colour bits (eyes, brows, buttons, noses) all share a single painted material
+const tint = new Map();
+function tintOf(tex) {
+  if (!tint.has(tex)) { const c = tex.image, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, a = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) a[k] += d[i + k]; tint.set(tex, new THREE.Color().setRGB(...a.map(v => v / (d.length / 4) / 255), THREE.SRGBColorSpace)); }
+  return tint.get(tex);
+}
+const isBit = m => m.material.map && [TX.white, TX.cap, TX.coal, TX.carrot].includes(m.material.map);
 function bake(group) {
-  const by = new Map(); for (const m of [...group.children]) if (m.isMesh && !m.isInstancedMesh && !m.children.length) { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(g); group.remove(m); m.geometry.dispose(); }
+  const by = new Map(); for (const m of [...group.children]) if (m.isMesh && !m.isInstancedMesh && !m.children.length) { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); let mt = m.material; if (isBit(m)) { const c = tintOf(mt.map), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); mt = vmat(TX.plain); } if (!by.has(mt)) by.set(mt, []); by.get(mt).push(g); group.remove(m); m.geometry.dispose(); }
   for (const [mt, list] of by) group.add(new THREE.Mesh(THREE.mergeGeometries(list), mt));
 }
 const angryFace = (parent, y, z, s) => { // white eyes under slanted brows: mad, never happy
@@ -8149,7 +8159,7 @@ class Chucker extends Enemy {                                     // hucks snowb
 class Snowball extends Enemy {                                    // asleep it is a lump of snow. Awake it grows as it chases
   constructor(x, z) {
     super(x, terrainAt(x, z), z); const root = this.model = new THREE.Group(); World.group.add(root); this.spin = pivot(0, 0, 0, root); part(new THREE.IcosahedronGeometry(1, 2), TX.snow, 0, 0, 0, this.spin); for (const s of [0, 2.1, 4.2]) part(CONE(0.12, 0.5, 4), TX.bark, Math.cos(s) * 0.98, Math.sin(s) * 0.98, 0.2, this.spin).rotation.z = s - 1.57;
-    this.brow = pivot(0, 0, 0, root); angryFace(this.brow, 0.25, 0.92, 1.1); this.size(0.7);
+    this.brow = pivot(0, 0, 0, root); angryFace(this.brow, 0.25, 0.92, 1.1); bake(this.spin); bake(this.brow); this.size(0.7);
   }
   size(r) { this.r = r; this.h = r * 2; }
   think(dt) {
@@ -8189,11 +8199,11 @@ function rollers(dt, playing) {
   }
 }
 // grumpy icicles: walk underneath and down they come
-function addIcicle(x, y, z, size = 1) { const m = new THREE.Group(), g = new THREE.ConeGeometry(0.62, 3, 6); g.rotateX(Math.PI); part(g, TX.ice, 0, -1.5, 0, m); angryFace(m, -0.75, 0.5, 0.8); m.position.set(x, y, z); m.scale.setScalar(size); World.group.add(m); World.icicles.push({ m, x, y, z, size, st: 'hang', t: 0, v: 0 }); }
+function addIcicle(x, y, z, size = 1) { const m = new THREE.Group(), g = new THREE.ConeGeometry(0.62, 3, 6); g.rotateX(Math.PI); part(g, TX.ice, 0, -1.5, 0, m); angryFace(m, -0.75, 0.5, 0.8); bake(m); m.position.set(x, y, z); m.scale.setScalar(size); World.group.add(m); World.icicles.push({ m, x, y, z, size, st: 'hang', t: 0, v: 0 }); }
 function icicles(dt, playing) {
   const P = Player;
   for (const c of World.icicles) {
-    c.t += dt; const d = Math.hypot(P.pos.x - c.x, P.pos.z - c.z);
+    c.t += dt; const d = Math.hypot(P.pos.x - c.x, P.pos.z - c.z); c.m.visible = c.st !== 'gone' && d < 75;
     if (c.st === 'hang') { if (c.m.scale.x < c.size) c.m.scale.setScalar(Math.min(c.size, c.m.scale.x + dt * 0.8)); else { if (d < 9) c.m.rotation.y = Math.atan2(P.pos.x - c.x, P.pos.z - c.z); if (playing && d < 2.9 && P.pos.y < c.y - 3 && P.pos.y > c.y - 17) { c.st = 'shake'; c.t = 0; Sound.tone(1500, 700, 0.25, 'square', 0.1); } } }
     else if (c.st === 'shake') { c.m.position.x = c.x + Math.sin(c.t * 70) * 0.12; if (c.t > 0.42) { c.st = 'fall'; c.v = 0; } }
     else if (c.st === 'fall') {
@@ -8391,7 +8401,7 @@ function island(x, y, z, r, k) {
 /* ---------- the level ---------- */
 function buildSnow() {
   seed = 4100; World = newWorld(); const W = World, L = GL.lake;
-  Object.assign(W, { level: 3, mood: 'snow', cell: 90, cliffs: true, air: 1.9, spawnYaw: Math.PI, shake: { st: 'calm', t: 24 }, gems: [], gemCount: 0, bits: [], rolls: [], rollGuns: [], icicles: [], mittens: [], brittle: [], crown: [], bumps: [], av: null });
+  Object.assign(W, { level: 3, mood: 'snow', cell: 200, cliffs: true, air: 1.9, spawnYaw: Math.PI, shake: { st: 'calm', t: 24 }, gems: [], gemCount: 0, bits: [], rolls: [], rollGuns: [], icicles: [], mittens: [], brittle: [], crown: [], bumps: [], av: null });
   Player.sled = null; Player.rideCd = 0; W.inDen = false; Player.steep = 0;
   W.terrain = globeHeight; globeGround(); W.spawn.set(0, terrainAt(0, 158), 158); chuteBuild(); chuteMesh();
   W.kill = p => p.y < -45;
