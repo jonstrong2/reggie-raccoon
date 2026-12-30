@@ -61,13 +61,13 @@ function makeReggie() {
   root.scale.setScalar(1.02);
   return { root, body, torso, head, arms, legs, tail };
 }
-const reggie = makeReggie();
+let reggie = makeReggie();
 scene.add(reggie.root);
 const blobTex = canvasTex(32, 32, g => { const r = g.createRadialGradient(16, 16, 2, 16, 16, 16); r.addColorStop(0, 'rgba(0,0,0,.75)'); r.addColorStop(0.7, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); }, false);
-const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+let blob = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
 blob.rotation.x = -Math.PI / 2; blob.renderOrder = 2; scene.add(blob);
 
-const aimArrow = new THREE.Group();
+let aimArrow = new THREE.Group();
 { const m = new THREE.MeshBasicMaterial({ color: 0xffd428 });
   const head = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 4), m); head.rotation.x = Math.PI / 2; head.position.z = 2.2;
   const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.9), m); shaft.position.z = 1.4;
@@ -139,10 +139,10 @@ function animateReggie(dt) {
     s.scale.setScalar(1);
   });
   R.tail[0].scale.setScalar(P.whipT > 0 ? 1.35 : 1);
-  R.root.visible = !(P.invuln > 0 && P.state !== 'hurt' && Math.floor(t * 18) % 2);
+  R.root.visible = P.state !== 'down' && !(P.invuln > 0 && P.state !== 'hurt' && Math.floor(t * 18) % 2);
 
   const g = groundAt(P.pos.x, P.pos.y, P.pos.z, 0.2);
-  const wet = waterAt(P.pos.x, P.pos.z); blob.visible = g.h > -Infinity && !(wet && wet.y > g.h + 0.2 && World.level === 2);
+  const wet = waterAt(P.pos.x, P.pos.z); blob.visible = P.state !== 'down' && g.h > -Infinity && !(wet && wet.y > g.h + 0.2 && World.level === 2);
   if (blob.visible) {
     const sl = g.s === null ? slopeAt(P.pos.x, P.pos.z) : { x: 0, z: 0 };
     blob.position.set(P.pos.x, g.h + (World.day ? 0.12 : 0.06), P.pos.z);
@@ -152,7 +152,7 @@ function animateReggie(dt) {
 }
 
 /* ================ MARIO 64 PHYSICS CONTROLLER ======================== */
-const Player = {
+let Player = {
   pos: new V3(), vel: new V3(), yaw: Math.PI, state: 'ground', stateT: 0, anim: 0,
   jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, skidYaw: 0,
   whipT: 0, whipCd: 0, crouching: false, landT: 0, invuln: 0, wallN: null, lastWall: null,
@@ -288,7 +288,7 @@ function updateSwim(dt) {
     refillAir(dt);
   } else {
     P.under = true; P.air += dt; if (Math.random() < dt * 1.6) { bubbles(1); if (Math.random() < 0.4) Sound.glub(); }
-    if (P.air >= SWIM.slice) { P.air = 0; P.health--; HUD.last = ''; if (P.health <= 0) Game.die('drown'); }
+    if (P.air >= SWIM.slice) { P.air = 0; P.health--; HUD.last = ''; if (P.health <= 0) { Game.die('drown'); return; } }
     P.beep = (P.beep || 0) - dt; if (P.health <= 2 && P.beep <= 0) { P.beep = 1.1; Sound.lowAir(); HUD.toast('Come up for air!', 1); }
   }
 }
@@ -385,7 +385,7 @@ function groundJump(inX, inZ, mag, sp) {
 }
 function hurtPlayer(dmg, fromX, fromZ) {
   const P = Player;
-  if (P.invuln > 0 || Game.state !== 'play') return false;
+  if (P.invuln > 0 || Game.state !== 'play' || P.state === 'down') return false;
   P.health = Math.max(0, P.health - dmg); Sound.hurt(); HUD.hurt();
   const dx = P.pos.x - fromX, dz = P.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
   P.vel.set(dx / d * 7, 8, dz / d * 7); P.set('hurt'); P.invuln = 1.6; P.whipT = 0; P.ground = null; P.jumpType = '';
@@ -431,6 +431,7 @@ function updatePlayer(dt, camYaw) {
   }
   if (water && water.flow && (P.state === 'ground' || P.state === 'slide') && P.pos.y < water.y - 0.2) { const f = water.flow(P.pos.x, P.pos.z); P.pos.x += f.x * dt; P.pos.z += f.z * dt; }
   if (World.level === 2) sewerFeet(dt, water);
+  if (P.state === 'down') return;
   const wade = water && P.state === 'ground' ? clamp(1 - (water.y - P.pos.y) * 0.45, 0.45, 1) : 1;
   if (P.state === 'hang' || P.state === 'climb') { updateLedge(dt, inX, inZ); return; }
   if (P.state === 'pole' || P.state === 'handstand') { updatePole(dt, inX, inZ); return; }
@@ -661,8 +662,8 @@ class Enemy {
       this.dieT -= dt; this.model.scale.y = Math.max(0.05, this.model.scale.y - dt * 4); this.model.position.copy(this.pos);
       if (this.dieT <= 0) this.model.visible = false; return;
     }
-    this.t += dt; this.think(dt); if (Game.state === 'play') this.contact();
-    this.model.position.copy(this.pos); this.model.rotation.y = this.yaw;
+    this.t += dt; Coop.aim(this); this.think(dt); if (Game.state === 'play') Coop.each(() => this.contact());
+    this.model.position.copy(this.pos); this.model.rotation.y = this.yaw; useP(0);
   }
 }
 
@@ -763,6 +764,7 @@ class Bruiser extends Enemy {
     this.birds = pivot(0, 2.35, 0, m.root);
     for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), new THREE.MeshBasicMaterial({ color: 0xffe040 })); b.position.set(Math.cos(i * 2.09) * 0.55, 0, Math.sin(i * 2.09) * 0.55); this.birds.add(b); }
   }
+  wants() { return Player.pos.y > 12.5 && Math.abs(Player.pos.x) < 13 && Math.abs(Player.pos.z) < 13; }
   think(dt) {
     const p = this.parts, on = Player.pos.y > 12.5 && Math.abs(Player.pos.x) < 13 && Math.abs(Player.pos.z) < 13;
     this.invuln -= dt; let sw = 0, lean = 0, armX = 0;
@@ -931,6 +933,7 @@ const Title = {
   // menu driven by stick, d-pad or arrow keys
   row: 0, col: 0, armed: -1, prevY: 0,
   files(on) {
+    if (!on && Coop.on) Coop.set(false);
     $('files').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex';
     this.row = slot; this.col = 0; this.armed = -1; if (on) this.drawFiles();
   },
@@ -963,15 +966,16 @@ const Title = {
       this.filesInput(fx, y); this.prevX = fx; this.prevY = y; return;
     }
     this.prevY = y;
+    if (Coop.open) { Coop.lobbyInput(); Input.pressed = {}; return; }
     const open = $('how').style.display === 'flex', x = Math.abs(Input.moveX) > 0.5 ? Math.sign(Input.moveX) : 0;
     if (open) { if (Input.pressed.start || Input.pressed.jump || Input.pressed.crouch || Input.pressed.pause) this.how(false); }
     else {
-      if (x && x !== this.prevX) this.select(x > 0 ? 1 : 0);
-      if (Input.pressed.start || Input.pressed.jump) this.sel ? this.how(true) : this.files(true);
+      if (x && x !== this.prevX) this.select(clamp(this.sel + x, 0, 2));
+      if (Input.pressed.start || Input.pressed.jump) { if (this.sel === 2) this.how(true); else if (this.sel === 1) Coop.lobby(true); else { Coop.set(false); this.files(true); } }
     }
     this.prevX = x;
   },
-  select(i) { this.sel = i; $('play').classList.toggle('sel', i === 0); $('howbtn').classList.toggle('sel', i === 1); },
+  select(i) { this.sel = i; ['play', 'coopbtn', 'howbtn'].forEach((id, k) => $(id).classList.toggle('sel', i === k)); },
   how(on) { $('how').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex'; },
   camera() {                                   // Reggie faces the lens under the logo
     Player.yaw = 0;
@@ -988,7 +992,7 @@ function goFullScreen() {
   } catch (e) {}
 }
 /* =========================== CAMERA ================================== */
-const Cam = { yaw: Math.PI, pitch: 0.33, dist: 9, cur: 9, look: new V3(), shake: 0, idle: 9 };
+let Cam = { yaw: Math.PI, pitch: 0.33, dist: 9, cur: 9, look: new V3(), shake: 0, idle: 9 };
 function updateCamera(dt, snap) {
   const P = Player;
   if (Game.state === 'star') {
@@ -1038,17 +1042,7 @@ const $ = id => document.getElementById(id);
 const HUD = {
   toastT: 0, last: '',
   init() {
-    const svg = $('dial'), NS = 'http://www.w3.org/2000/svg';
-    const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
-    let crimp = '';
-    for (let i = 0; i < 42; i++) { const a = i / 42 * 6.283, r = i % 2 ? 48 : 43; crimp += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(1) + ' ' + (Math.sin(a) * r).toFixed(1); }
-    el('path', { d: crimp + 'Z', fill: '#c9ced8', stroke: '#141018', 'stroke-width': 3 });
-    el('circle', { r: 39, fill: '#241c2c' });
-    this.slices = [];
-    for (let i = 0; i < 8; i++) {
-      const a = -1.5708 + i * 0.7854, b = a + 0.7854;
-      this.slices.push(el('path', { class: 'slice', d: `M0 0L${36 * Math.cos(a)} ${36 * Math.sin(a)}A36 36 0 0 1 ${36 * Math.cos(b)} ${36 * Math.sin(b)}Z`, stroke: '#141018', 'stroke-width': 2.5 }));
-    }
+    this.dials = ['dial', 'dial2'].map(id => this.dial($(id))); this.slices = this.dials[0];
     // Reggie's face for the lives counter
     const g = $('face').getContext('2d');
     const poly = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.fill(); };
@@ -1059,17 +1053,25 @@ const HUD = {
     poly('#eeeae0', [[24, 42], [40, 42], [44, 52], [32, 60], [20, 52]]); poly('#141018', [[28, 43], [36, 43], [32, 49]]);
     poly('#1c1c22', [[14, 22], [18, 10], [44, 9], [50, 22]]); poly('#1c1c22', [[42, 17], [63, 16], [63, 22], [44, 22]]);
   },
-  hurt() { const d = $('dialwrap'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); $('flash').style.opacity = 0.55; },
+  dial(svg) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+    let crimp = '';
+    for (let i = 0; i < 42; i++) { const a = i / 42 * 6.283, r = i % 2 ? 48 : 43; crimp += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(1) + ' ' + (Math.sin(a) * r).toFixed(1); }
+    el('path', { d: crimp + 'Z', fill: '#c9ced8', stroke: '#141018', 'stroke-width': 3 });
+    el('circle', { r: 39, fill: '#241c2c' });
+    return [...Array(8)].map((_, i) => { const a = -1.5708 + i * 0.7854, b = a + 0.7854; return el('path', { class: 'slice', d: `M0 0L${36 * Math.cos(a)} ${36 * Math.sin(a)}A36 36 0 0 1 ${36 * Math.cos(b)} ${36 * Math.sin(b)}Z`, stroke: '#141018', 'stroke-width': 2.5 }); });
+  },
+  hurt() { if (Coop.on) { $('flash').style.top = Coop.cur ? '50%' : 0; $('flash').style.height = '50%'; } const d = $(Coop.cur ? 'dialwrap2' : 'dialwrap'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); $('flash').style.opacity = 0.55; },
   toast(msg, t = 2.2) { $('toast').textContent = msg; $('toast').style.opacity = 1; this.toastT = t; },
   update(dt) {
     this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
     $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 2);
-    const H = Player.health, inLevel = Game.where !== 'hub', sewer = World.level === 2;
+    const H = Player.health, H2 = Coop.on ? Coop.ps[1].P.health : 0, inLevel = Game.where !== 'hub', sewer = World.level === 2;
     $('dialwrap').style.filter = Player.under && H <= 2 && Game.time % 0.5 < 0.25 ? 'brightness(1.9)' : '';
-    const key = [H, Game.lives, World.capCount, World.sliceCount, World.level, World.valves.filter(v => v.on).length, stars.join(), inLevel, Input.pad].join('|');
+    const key = [H, H2, Coop.on, Game.lives, World.capCount, World.sliceCount, World.level, World.valves.filter(v => v.on).length, stars.join(), inLevel, Input.pad].join('|');
     if (key === this.last) return; this.last = key;
-    const col = H > 5 ? '#46c8ff' : H > 3 ? '#58d858' : H > 1 ? '#ffc828' : '#ff4030';
-    this.slices.forEach((s, i) => { s.setAttribute('fill', col); s.classList.toggle('gone', i >= H); });
+    [H, H2].forEach((v, d) => { const col = v > 5 ? '#46c8ff' : v > 3 ? '#58d858' : v > 1 ? '#ffc828' : '#ff4030'; this.dials[d].forEach((s, i) => { s.setAttribute('fill', col); s.classList.toggle('gone', i >= v); }); });
     $('lives').textContent = 'x ' + Game.lives;
     const two = n => String(n).padStart(2, '0');
     $('caps').textContent = 'x ' + two(World.capCount);
@@ -1087,8 +1089,11 @@ const Game = {
     where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : buildLevel();
     this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the star!', 3); };
-    Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
-    Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; updateCamera(0.016, true);
+    Coop.all(i => {
+      const a = World.spawnYaw, at = World.spawn.clone(); at.x += Math.cos(a) * i * 1.4; at.z -= Math.sin(a) * i * 1.4;
+      Player.reset(at, a); Player.health = CFG.maxHealth; if (Player.safe) Player.safe.copy(at);
+      Cam.yaw = a; Cam.pitch = 0.33; updateCamera(0.016, true);
+    });
     this.pendingStar = null; HUD.last = '';
   },
   start() {
@@ -1105,12 +1110,13 @@ const Game = {
     } else lockPointer();
   },
   toTitle() {
-    this.pause(false); this.state = 'title'; this.load('hub');
+    this.pause(false); this.state = 'title'; Coop.set(false); this.load('hub');
     $('hud').style.display = 'none'; $('toast').style.opacity = 0; $('title').style.display = 'flex'; Title.t = 0;
     if (document.pointerLockElement) document.exitPointerLock();
   },
   die(fell) {
     if (this.state !== 'play') return;
+    if (Coop.on && this.lives > 1 && Coop.ps[1 - Coop.cur].P.state !== 'down') { this.lives--; Coop.knockOut(); return; }
     this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = '';
     $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell ? 'SPLOOSH!' : 'OUCH!';
     $('sub').textContent = this.lives <= 0 ? 'Your stars are safe.' : '';
@@ -1122,7 +1128,8 @@ const Game = {
     P.vel.set(0, 0, 0); P.set('star'); P.whipT = 0; P.jumpType = ''; P.invuln = 0;
     const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity) P.pos.y = g;
     P.yaw = Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z);
-    this.pendingStar = s;
+    this.pendingStar = s; Coop.starBy = Coop.cur;
+    if (Coop.on) Coop.each(i => { if (i === Coop.starBy) return; const Q = Player; Q.vel.set(0, 0, 0); Q.set('star'); Q.whipT = 0; Q.jumpType = ''; const f = groundAt(Q.pos.x, Q.pos.y, Q.pos.z).h; if (f > -Infinity) Q.pos.y = f; });
     $('big').textContent = 'YOU GOT A STAR!'; $('sub').textContent = STAR_NAMES[s.i]; $('banner').style.display = 'flex'; $('banner').classList.add('low');
   },
   endBanner() { $('banner').style.display = 'none'; $('banner').classList.remove('low'); },
@@ -1132,31 +1139,37 @@ const Game = {
     const P = Player;
     for (const m of World.movers) m.update(this.time);
     if (this.state === 'play') {
-      const old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
-      if (old) {
-        if (Input.pressed.attack) { Input.pressed.attack = false; this.getStar(old); return; }
-        HUD.toast('Press ' + (Input.pad ? 'X' : 'E') + ' to leave with this star', 0.15);
+      for (const i of Coop.ids()) {
+        useP(i);
+        if (Player.state === 'down') { Coop.downTick(dt); continue; }
+        const P = Player, old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
+        if (old) {
+          if (Input.pressed.attack) { Input.pressed.attack = false; this.getStar(old); useP(0); return; }
+          HUD.toast('Press ' + (Input.pad ? 'X' : 'E') + ' to leave with this star', 0.15);
+        }
+        updatePlayer(dt, Cam.yaw); Coop.mark();
+        if (this.state !== 'play') { useP(0); return; }
       }
-      updatePlayer(dt, Cam.yaw);
-      if (this.state !== 'play') return;
-      for (const e of World.enemies) { const d = e.distToPlayer(); e.model.visible = d < (World.level === 2 ? 48 : 62) && !(e.dead && e.dieT <= 0); if (d < 60) e.update(dt); e.shadow(); }
-      this.cans(); updateCapPhysics(dt);
-      this.collect();
+      useP(0);
+      for (const e of World.enemies) { const d = Coop.nearest(e.pos); e.model.visible = d < (World.level === 2 ? 48 : 62) && !(e.dead && e.dieT <= 0); if (d < 60) e.update(dt); e.shadow(); }
+      Coop.each(() => this.cans()); updateCapPhysics(dt);
+      Coop.each(() => { if (this.state === 'play') this.collect(); });
       this.doorCd -= dt;
-      for (const d of World.gates) {
-        const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = stars.filter(Boolean).length;
+      doors: for (const i of Coop.ids()) for (const d of (useP(i), Player.state === 'down' || this.state !== 'play' ? [] : World.gates)) {
+        const P = Player, dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = stars.filter(Boolean).length;
         if (d.enter === 'walk') {                              // into the knocked-over can
-          if (Math.abs(P.pos.x - d.x) < 1.4 && P.pos.z < d.z - 0.9 && P.pos.z > d.z - 4 && P.pos.y < 2) { Sound.appear(); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); break; }
+          if (Math.abs(P.pos.x - d.x) < 1.4 && P.pos.z < d.z - 0.9 && P.pos.z > d.z - 4 && P.pos.y < 2) { Sound.appear(); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); break doors; }
         } else if (d.enter === 'drop') {                       // down the manhole
           if (dist < 1.95 && P.pos.y < -0.15) {
             const k = Math.min(1, 1.35 / (dist || 1)); P.pos.x = d.x + (P.pos.x - d.x) * k; P.pos.z = d.z + (P.pos.z - d.z) * k;
-            if (P.pos.y < -3) { Sound.appear(); this.load('sewer'); HUD.toast('Down the drain! Pause to see the five stars.', 4); break; }
+            if (P.pos.y < -3) { Sound.appear(); this.load('sewer'); HUD.toast('Down the drain! Pause to see the five stars.', 4); break doors; }
           }
         } else if (dist < d.r + 1.4 && Math.abs(P.pos.y - d.y) < 2 && this.doorCd <= 0) {
           this.doorCd = 3; Sound.land();
           HUD.toast(have < d.need ? 'Need ' + d.need + ' stars' : 'It will open in a later update', 2.5);
         }
       }
+      useP(0);
     } else if (this.state === 'dead') {
       this.t += dt;
       if (this.t > 2.2) {
@@ -1167,8 +1180,8 @@ const Game = {
       }
     } else if (this.state === 'star') {
       this.t += dt;
-      const s = this.pendingStar;
-      s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
+      const s = this.pendingStar, Q = Coop.on ? Coop.ps[Coop.starBy].P : P;
+      s.m.position.set(Q.pos.x, Q.pos.y + 2.5, Q.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
       if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(stars.every(Boolean) ? 'ALL 10 STARS! Legend.' : starsIn(lv) === 5 ? 'All 5 stars in this level!' : 'Star saved!', 4); }
     }
     if (World.level === 2) stepSewer(dt, this.state === 'play');
@@ -1178,8 +1191,10 @@ const Game = {
       const next = b.m.position.clone().addScaledVector(b.v, dt);
       let gone = b.life <= 0 || rayBlocked(b.m.position, next) < 1 || next.y < terrainAt(next.x, next.z);
       b.m.position.copy(next);
-      const dy = next.y - P.pos.y, top = P.crouching || P.state === 'slide' ? 0.8 : 1.6;
-      if (!gone && this.state === 'play' && dy > 0 && dy < top && Math.hypot(next.x - P.pos.x, next.z - P.pos.z) < 0.55) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
+      if (this.state === 'play') Coop.each(() => {
+        const P = Player, dy = next.y - P.pos.y, top = P.crouching || P.state === 'slide' ? 0.8 : 1.6;
+        if (!gone && dy > 0 && dy < top && Math.hypot(next.x - P.pos.x, next.z - P.pos.z) < 0.55) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
+      });
       if (gone) { World.group.remove(b.m); World.pellets.splice(i, 1); }
     }
     for (let i = World.effects.length - 1; i >= 0; i--) {
@@ -1192,17 +1207,22 @@ const Game = {
   doorCd: 0,
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind, level = 1) {
+    Coop.all(i => {
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
-    const x = d.x + n.x * out, z = d.z + n.z * out;
+    const x = d.x + n.x * out - n.z * i * 1.5, z = d.z + n.z * out + n.x * i * 1.5;
     P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : 0.4, z), Math.atan2(n.x, n.z));
     if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 7, level === 2 ? 15 : 11.5, n.z * 7); Sound.triple(); }
     if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * 10, 8, n.z * 10); P.bounced = false; Sound.hurt(); }
-    Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; Cam.idle = 0; updateCamera(0.016, true);
+    Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; Cam.idle = 0; updateCamera(0.016, true); if (P.safe) P.safe.copy(P.pos);
+    });
   },
   // washed up on the bank, coughing up water (the sewer will use this too)
   washUp(bank) {
-    const P = Player; P.reset(new V3(bank[0], terrainAt(...bank), bank[1]), 0); P.set('getup'); Cam.yaw = Math.PI; Cam.pitch = 0.35; Cam.idle = 0; updateCamera(0.016, true);
-    Sound.splash(); Sound.gasp(); puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xbfeaff, 12, 4);
+    Coop.all(i => {
+      const P = Player, at = new V3(bank[0] + i * 1.5, terrainAt(bank[0] + i * 1.5, bank[1]), bank[1]); P.reset(at, 0); P.set('getup'); if (P.safe) P.safe.copy(at); Cam.yaw = Math.PI; Cam.pitch = 0.35; Cam.idle = 0; updateCamera(0.016, true);
+      puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xbfeaff, 12, 4);
+    });
+    Sound.splash(); Sound.gasp();
   },
   cans() {
     const P = Player;
@@ -1234,9 +1254,9 @@ const Game = {
 
 function spin(dt) {
   const t = Game.time;
-  const px = Player.pos.x, pz = Player.pos.z;
-  for (const c of World.caps) { if (!c.live) continue; c.m.visible = Math.abs(c.m.position.x - px) < 70 && Math.abs(c.m.position.z - pz) < 70; c.m.rotation.y += dt * 4; }
-  for (const c of World.cans) if (c.live) c.g.visible = Math.abs(c.x - px) < 85 && Math.abs(c.z - pz) < 85;
+  const near = (x, z, r) => Coop.ids().some(i => { const p = Coop.on ? Coop.ps[i].P.pos : Player.pos; return Math.abs(x - p.x) < r && Math.abs(z - p.z) < r; });
+  for (const c of World.caps) { if (!c.live) continue; c.m.visible = near(c.m.position.x, c.m.position.z, 70); c.m.rotation.y += dt * 4; }
+  for (const c of World.cans) if (c.live) c.g.visible = near(c.x, c.z, 85);
   glowMat.opacity = 0.45 + Math.sin(t * 3.4) * 0.3; canMat.emissive.setScalar(0.12 + Math.sin(t * 3.4) * 0.09);
   for (const c of World.slices) { c.m.rotation.y += dt * 2; }
   for (const s of World.stars) if (s.live) { s.delay -= dt; s.m.rotation.y += dt * 2.2; s.m.position.y = s.y + Math.sin(t * 2.5) * 0.2; if (Math.random() < dt * 8 && !stars[s.i]) puff(s.m.position.x + rand(-1, 1), s.m.position.y + rand(-1, 1), s.m.position.z + rand(-1, 1), 0xfff4a0, 1, 0.5); }
@@ -1254,7 +1274,8 @@ function frame(now) {
   tick(dt);
 }
 function tick(dt) {
-  pollInput();
+  Coop.watch(); pollInput();
+  if (Coop.on) { const two = Coop.ps[1].I.pressed; for (const k of Game.state === 'pause' ? ['pause', 'jump', 'attack', 'crouch'] : ['pause']) if (two[k]) Input.pressed[k] = true; if (Game.state === 'pause') Coop.ps[1].I.pressed = {}; }
   if (Input.pressed.fps) $('fps').style.display = $('fps').style.display === 'block' ? 'none' : 'block';
   if (Input.pressed.mute) { Sound.muted = !Sound.muted; HUD.toast(Sound.muted ? 'Sound off' : 'Sound on', 1); }
   if (Game.state === 'title') Title.input();
@@ -1268,27 +1289,31 @@ function tick(dt) {
     while (acc >= STEP) {
       if (Game.state !== 'title') Game.step(STEP);
       else { Game.time += STEP; for (const m of World.movers) m.update(Game.time); }
-      Input.pressed = {}; acc -= STEP;
+      Input.pressed = {}; if (Coop.on) Coop.ps[1].I.pressed = {}; acc -= STEP;
     }
-    spin(dt); animateReggie(dt);
-    if (Game.state === 'title') Title.camera(); else updateCamera(dt);
+    spin(dt);
+    if (Game.state === 'title') { animateReggie(dt); if (Coop.on) { const q = Coop.ps[1]; q.model.root.visible = q.blob.visible = false; } Title.camera(); }
+    else Coop.all(() => { animateReggie(dt); updateCamera(dt); });
     HUD.update(dt);
-  } else Input.pressed = {};
+  } else { Input.pressed = {}; if (Coop.on) Coop.ps[1].I.pressed = {}; }
 
   sun.position.set(Player.pos.x + (World.day ? 18 : 30), Player.pos.y + 42, Player.pos.z + (World.day ? 30 : 22)); sun.target.position.copy(Player.pos);
   Sound.music(Game.state);
-  sky.position.copy(camera.position); sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
-  renderer.render(scene, camera);
+  if (Coop.on && Game.state !== 'title') Coop.render();
+  else { sky.position.copy(camera.position); sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera(); renderer.render(scene, camera); }
   if (Game.state === 'title') Title.render(dt);
 }
 
 HUD.init();
-Title.build(); Title.select(0);
+Title.build(); Title.select(0); Coop.init();
 document.addEventListener('fullscreenchange', () => { $('full').style.display = document.fullscreenElement ? 'none' : ''; resize(); });
 if (!document.documentElement.requestFullscreen) $('full').style.display = 'none';
 
 Game.load('hub');
-$('play').addEventListener('click', e => { e.currentTarget.blur(); Title.files(true); });
+$('play').addEventListener('click', e => { e.currentTarget.blur(); Coop.set(false); Title.files(true); });
+$('coopbtn').addEventListener('click', e => { e.currentTarget.blur(); Coop.lobby(true); });
+$('coopgo').addEventListener('click', e => { e.currentTarget.blur(); Coop.go(); });
+$('coopback').addEventListener('click', e => { e.currentTarget.blur(); Coop.lobby(false); });
 for (let i = 0; i < 3; i++) {
   $('file' + i).addEventListener('click', e => { e.currentTarget.blur(); Title.pick(i); });
   $('erase' + i).addEventListener('click', e => { e.currentTarget.blur(); Title.row = i; Title.col = 1; Title.erase(i); });
