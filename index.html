@@ -6690,11 +6690,15 @@ class Bruiser extends Enemy {
       this.face(Player.pos.x, Player.pos.z, dt, 9); lean = -0.3; armX = -2.6; sw = 1.1;
       if (this.t > 0.95) { this.set('attack'); Sound.longJump(); }
     } else if (this.state === 'attack') {
-      lean = 0.55; armX = -1.5; sw = 1.2; this.walk(12.5, dt);
+      lean = 0.55; armX = -1.5; sw = 1.2;
+      for (const c of World.cans) if (c.live && Math.abs(c.y - this.pos.y) < 1 && Math.hypot(c.x - this.pos.x, c.z - this.pos.z) < 1.8) breakCan(c);   // smashes through
+      this.walk(12.5, dt);
       if (this.clampArena()) { this.set('stunned'); Sound.crash(); Cam.shake = 0.35; puff(this.pos.x, this.pos.y + 0.5, this.pos.z, 0xc8b080, 12, 5); }
-      else if (this.t > 1.5) this.set('cooldown');
+      else if (this.t > 3) this.set('cooldown');   // long enough to always reach the rim
     } else if (this.state === 'stunned') {
-      lean = -0.55; armX = 0.6; if (this.t > 2) this.set('cooldown');
+      lean = -0.55; armX = 0.6; if (this.t > 3) this.set('cooldown');
+    } else if (this.state === 'reeling') {            // just took a hit: harmless while he recovers
+      lean = -0.35 + Math.sin(this.t * 14) * 0.12; armX = 0.4; if (this.t > 2) this.set(on ? 'telegraph' : 'patrol');
     } else if (this.t > 1) this.set(on ? 'telegraph' : 'patrol');
     this.anim += dt * 9;
     p.legs[0].rotation.x = Math.sin(this.anim) * sw * 0.6; p.legs[1].rotation.x = -Math.sin(this.anim) * sw * 0.6;
@@ -6712,25 +6716,31 @@ class Bruiser extends Enemy {
     const d = this.distToPlayer(), dy = P.pos.y - this.pos.y;
     if (P.whipT > 0.08 && d < 2.8 && Math.abs(dy) < 2) { this.hit('whip'); return; }
     if (d > this.r + CFG.radius || dy > this.h + 0.1 || dy < -CFG.height) return;
+    // while he is dizzy, stomps and dives count too
+    if (this.state === 'stunned' && this.invuln <= 0 && (P.state === 'dive' || P.state === 'slide' || P.state === 'rollout' || (P.vel.y < -1 && dy > this.h * 0.45))) {
+      const dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z, k = Math.hypot(dx, dz) || 1; this.hit('stomp');
+      P.vel.set(dx / k * 6, 11, dz / k * 6); P.set('air'); P.jumpType = 'bounce'; P.airT = 0; return;
+    }
     if (P.state === 'pound') { this.hit('pound'); P.vel.set(0, 12, 0); P.set('air'); P.jumpType = 'bounce'; return; }
     if (P.vel.y < -1 && dy > this.h * 0.6) { P.vel.y = 13; P.set('air'); P.jumpType = 'bounce'; P.airT = 0; Sound.stomp(); return; }
     this.bump();
   }
   bump() {
-    if (this.state === 'stunned') return pushAway(Player.pos, this.pos, this.r + CFG.radius);
-    if (hurtPlayer(this.state === 'attack' ? 3 : 1, this.pos.x, this.pos.z) && this.state === 'attack') this.set('cooldown');
+    if (this.state === 'stunned' || this.state === 'reeling') return pushAway(Player.pos, this.pos, this.r + CFG.radius);
+    if (hurtPlayer(this.state === 'attack' ? 2 : 1, this.pos.x, this.pos.z) && this.state === 'attack') this.set('cooldown');
     else pushAway(Player.pos, this.pos, this.r + CFG.radius);
   }
   hit() {
     if (this.invuln > 0) return;
     if (this.state !== 'stunned') {                 // only open while stunned
+      if (this.state !== 'reeling') HUD.toast('Make him charge into the rim first!', 1.8);
       this.invuln = 0.4; Sound.land();
       if (Player.whipT > 0) { const dx = Player.pos.x - this.pos.x, dz = Player.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1; Player.vel.set(dx / d * 8, 6, dz / d * 8); Player.set('air'); Player.jumpType = 'bounce'; Player.whipT = 0; }
       return;
     }
-    this.hp--; this.invuln = 1; Sound.crash(); puff(this.pos.x, this.pos.y + 1.5, this.pos.z, 0xffe060, 14, 6);
+    this.hp--; this.invuln = 2; Sound.crash(); puff(this.pos.x, this.pos.y + 1.5, this.pos.z, 0xffe060, 14, 6);
     if (this.hp <= 0) { this.kill(); World.enemyStar(3, 0, 16, 0, 'The Bruiser is down!'); }
-    else { this.set('cooldown'); HUD.toast('BRUISER: ' + this.hp + ' HIT' + (this.hp > 1 ? 'S' : '') + ' LEFT'); }
+    else { this.set('reeling'); HUD.toast('BRUISER: ' + this.hp + ' HIT' + (this.hp > 1 ? 'S' : '') + ' LEFT'); }
   }
 }
 
