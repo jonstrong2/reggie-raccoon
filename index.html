@@ -8355,6 +8355,8 @@ function stepSnow(dt, playing) {
   W.den.visible = !((W.inDen || P.pos.y < -0.7) && Math.hypot(P.pos.x - GL.den[0], P.pos.z - GL.den[1]) < 8);
   if (!playing) return;
   for (const g of W.gems) if (g.live && g.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 1.9) { g.live = false; g.m.visible = false; W.gemCount++; Sound.slice(); puff(P.pos.x, P.pos.y + 1, P.pos.z, 0xffa0e0, 14, 6); HUD.toast('GEM ' + W.gemCount + ' OF 5', 2); if (W.gemCount === 5) W.enemyStar(11, g.m.position.x, g.m.position.y + 0.4, g.m.position.z, 'All 5 gems!'); }
+  // hang about at the foot of a crack and you get told how it works
+  for (const c of W.cracks) if (c.t < 9 && Math.abs(P.pos.x - c.x) < 2 && Math.abs(P.pos.z - c.z) < 2.6 && Math.abs(P.pos.y - c.y) < 4) { c.t += dt; if (c.t > 0.7) { for (const o of W.cracks) o.t = 9; HUD.toast('Claw marks... Jump at a wall, then jump again off it', 4); } }
   // the gentleman snowman
   const F = W.gent, near = Math.hypot(P.pos.x - F.x, P.pos.z - F.z) < 7 && P.pos.y < 8, have = W.bits.filter(b => b.got).length;
   for (const b of W.bits) if (!b.got && b.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2) { b.got = true; b.m.visible = false; Sound.slice(); puff(P.pos.x, P.pos.y + 1.2, P.pos.z, 0xffe060, 12, 5); HUD.toast(have === 2 ? 'Got his ' + b.name + '! That is everything. Take it back to him.' : 'Got his ' + b.name + '! (' + (have + 1) + ' of 3)', 3); }
@@ -8388,6 +8390,41 @@ function floe(p, dir, amp, rate, phase) { // slides (or bobs, when dir has a y) 
   World.movers.push({ update: t => { const k = Math.sin(t * rate + phase) * amp, d = k - last; last = k; s.dx = dir[0] * d; s.dz = dir[2] * d; s.x0 += s.dx; s.x1 += s.dx; s.z0 += s.dz; s.z1 += s.dz; s.y0 += dir[1] * d; s.y1 += dir[1] * d; m.position.x += s.dx; m.position.y += dir[1] * d; m.position.z += s.dz; } });
 }
 function brittle(x, y, z, w, h, hold, back, tex) { const { m, s } = loose(x, y, z, w, h, tex); World.brittle.push({ m, solid: s, x, y: m.position.y, z, w, st: 'ok', t: 0, hold, back }); }
+// cracks in the cliff between one lap and the next, climbed by kicking from wall to wall. Square to the world,
+// so they sit where the mountain faces straight along z: dir is +1 for the village side, -1 for the back.
+const CRACK = { half: 2, wall: 1.7, deep: 4.3 };
+function rib(cx, q, dir, y, h, face, out, spread) {                     // rock that swells out of the cliff on one side of a crack
+  const { half: W, wall: T } = CRACK, back = face - 6.5, x0 = cx + q * W, zOf = r => GL.z + dir * r, n = 4;
+  const hit = (a, b, r) => { World.solids.push({ x0: Math.min(x0 + q * a, x0 + q * b), x1: Math.max(x0 + q * a, x0 + q * b), z0: Math.min(zOf(back), zOf(r)), z1: Math.max(zOf(back), zOf(r)), y0: y, y1: y + h, noCam: true, can: true }); };
+  const line = [[0, out], [T, out]]; for (let i = 1; i <= n; i++) line.push([T + spread * i / n, lerp(out, face - 5, (i / n) ** 0.8) + (i < n ? Math.sin(i * 2.3 + y) * 0.25 : 0)]);
+  hit(0, T, out); for (let i = 1; i < line.length - 1; i++) hit(line[i][0], line[i + 1][0], (line[i][1] + line[i + 1][1]) / 2);
+  const wall = (a, b, hint, w) => addStatic(quadGeo([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], y + h, b[1]], [a[0], y + h, a[1]]], hint, [[0, 0], [w / 5, 0], [w / 5, h / 5], [0, h / 5]]), vmat(TX.crag)), at = p => [x0 + q * p[0], zOf(p[1])];
+  wall(at([0, back]), at([0, out]), [-q, 0, 0], out - back);
+  for (let i = 0; i < line.length - 1; i++) { const [a, b] = [line[i], line[i + 1]], A = at(a), B = at(b), w = Math.hypot(A[0] - B[0], A[1] - B[1]); wall(A, B, [q * 0.4, 0, dir], w); for (const [yy, up, t] of [[y + h, 1, TX.snow], [y, -1, TX.crag]]) addStatic(quadGeo([[A[0], yy, A[1]], [B[0], yy, B[1]], [B[0], yy, zOf(back)], [A[0], yy, zOf(back)]], [0, up, 0], [[0, 0], [w / 4, 0], [w / 4, 2], [0, 2]]), vmat(t)); }
+}
+// one pitch: a floor at y, a rock face at the back, up to a ledge at y + up. kind 'kick' is a crack to wall jump, 'pole' is an icicle to climb and flip off.
+// open: the side (-1, 1) you long jump in from, where the rib hangs clear of the floor. away: the side you leave by, a short runway level with the ledge
+function pitch(kind, cx, dir, y, up, face, open = 0, away = 0) {
+  const { half: W, deep: D } = CRACK, kick = kind === 'kick', out = kick ? face + D + 0.5 : face, mid = GL.z + dir * (face - 3.25);
+  const st = block(cx, y - 0.5, mid, W * 2, up + 0.5, 6.5, TX.crag, { tile: 5 }); st.noCam = true; block(cx, y + up - 0.3, mid, W * 2, 0.31, 6.6, TX.snow, { tile: 4, ghost: true });
+  for (const q of [-1, 1]) {
+    const from = kick && q === open ? y + 4.6 : y - 1.5, to = y + up + (away || !kick ? 0 : q > 0 ? 1.5 : 0.8); rib(cx, q, dir, from, to - from, face, out, q === away ? 1.5 : 5.5);
+    if (kick) for (let i = 0; i < 3; i++) for (let c = 0; c < 3; c++) if (y + 2.4 + i * 3.4 > from + 0.5) paint(boxGeo(0.06, 0.8, 0.08, 0), 0x5a5a92, cx + q * (W - 0.02), y + 2.6 + i * 3.4 + (q > 0 ? 1.7 : 0), GL.z + dir * (face + 1.6 + c * 0.27));   // old claw marks
+  }
+  if (!kick) { const z = GL.z + dir * (face + 3.3), h = up - 2; World.poles.push({ x: cx, z, r: 0.28, y0: y, y1: y + h, open: true }); deco(new THREE.CylinderGeometry(0.3, 0.42, h, 7), TX.ice, cx, y + h / 2, z); deco(new THREE.ConeGeometry(0.95, 1.1, 7), TX.snow, cx, y + 0.4, z); }
+  for (const h of [0.4, 0.75]) addCap(cx + (h < 0.5 ? -0.9 : 0.9), GL.z + dir * (face + (kick ? 1.8 : 3.3)), y + up * h);
+}
+// how far out from the middle the rock face of pitch k - 1 (and so the ledge above it) stands
+const climbFace = (s, xs, k) => { const r0 = pathR(s) - pathW(s), r1 = s + 1 >= GL.T ? pathR(GL.T) + 6 : pathR(s + 1) + pathW(s + 1), r = lerp(r0, r1, k / xs.length); return Math.sqrt(r * r - xs[k - 1] ** 2) + CRACK.deep - 0.4 + (k === 1 ? 1.9 : 0); };   // the first one stands clear of the snow banked against the cliff
+function climb(s, dir, xs, kinds) {                              // xs: where each pitch stands. A change of x is a long jump
+  const y0 = pathY(s), N = xs.length, up = (pathY(s + 1) - y0) / N;
+  xs.forEach((cx, k) => {
+    const y = y0 + k * up, f = climbFace(s, xs, k + 1), hop = k && xs[k - 1] !== cx ? Math.sign(xs[k - 1] - cx) : 0, on = k < N - 1 && xs[k + 1] !== cx ? Math.sign(xs[k + 1] - cx) : 0;
+    pitch(kinds[k], cx, dir, y, up, f, hop, on);
+    if (hop) { const z = GL.z + dir * (f + 1); block(cx, y - 1.6, z, CRACK.half * 2 + 3.4, 1.6, 8.6, TX.crag, { tile: 5 }); block(cx, y - 0.3, z, CRACK.half * 2 + 3.5, 0.31, 8.7, TX.snow, { tile: 4, ghost: true }); }   // the shelf you land on
+    if (kinds[k] === 'kick') World.cracks.push({ x: cx, z: GL.z + dir * (f + 2), y, t: 0 });
+  });
+}
 function island(x, y, z, r, k) {
   for (const [a, b] of [[0.92, 0.5], [0.5, 0.92], [0.74, 0.74]]) World.solids.push({ x0: x - r * a, x1: x + r * a, z0: z - r * b, z1: z + r * b, y0: y - 1.6, y1: y });
   deco(new THREE.CylinderGeometry(r, r * 1.04, 0.9, 14), TX.snow, x, y - 0.45, z); const g = new THREE.CylinderGeometry(r * 0.98, r * 0.12, r * 1.5, 9, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const n = 1 + Math.sin(i * 12.9) * 0.1; p.setX(i, p.getX(i) * n); p.setZ(i, p.getZ(i) * n); } g.computeVertexNormals(); deco(g, TX.crag, x, y - 0.8 - r * 0.75, z);
@@ -8398,7 +8435,7 @@ function island(x, y, z, r, k) {
 /* ---------- the level ---------- */
 function buildSnow() {
   seed = 4100; World = newWorld(); const W = World, L = GL.lake;
-  Object.assign(W, { level: 3, mood: 'snow', cell: 200, cliffs: true, air: 1.9, spawnYaw: Math.PI, shake: { st: 'calm', t: 24 }, gems: [], gemCount: 0, bits: [], rolls: [], rollGuns: [], icicles: [], mittens: [], brittle: [], crown: [], bumps: [], av: null });
+  Object.assign(W, { level: 3, mood: 'snow', cell: 200, cliffs: true, air: 1.9, spawnYaw: Math.PI, shake: { st: 'calm', t: 24 }, gems: [], gemCount: 0, bits: [], rolls: [], rollGuns: [], icicles: [], mittens: [], brittle: [], cracks: [], crown: [], bumps: [], av: null });
   Player.sled = null; Player.rideCd = 0; W.inDen = false; Player.steep = 0;
   W.terrain = globeHeight; globeGround(); W.spawn.set(0, terrainAt(0, 158), 158); chuteBuild(); chuteMesh();
   W.kill = p => p.y < -45;
@@ -8466,14 +8503,15 @@ function buildSnow() {
   plank(0.3785, 2, 4.2); plank(0.3872, -2, 4.2); arch(0.42, 4); arch(0.445, 4); caps(0.41, 0.46, 5); chuck(0.5, 6.5); chuck(0.555, -5.5); can(0.52, 7.5); can(0.54, 7.5);
   for (const s of [0.605, 0.632, 0.662, 0.684]) addMitten(s, s > 0.65 ? TX.scarf : TX.mitten); caps(0.6, 0.69, 7, 1.4);
   caps(0.73, 0.83, 6, -3); chuck(0.845, -3.5); { const a = onPath(0.8733), b = onPath(0.8875); floe(a, [a.out[0], 0, a.out[1]], 4.2, 1.1, 0); floe(b, [b.out[0], 0, b.out[1]], 4.2, 1.1, 2.6); }
-  can(0.96, -8); can(1, -8); can(1.02, 8); caps(0.95, 1.02, 6, 3); chuck(0.985, 7); candyLampAt(0.99, -8.5);
+  can(1.01, -8); can(1.045, -5); can(1.02, 8); caps(0.95, 1.02, 6, 3); chuck(0.985, 7); candyLampAt(0.99, -8.5);
   gun(1.055, 1.235, 2.5); caps(1.08, 1.21, 7, -3); chuck(1.27, 3.2);
   { const a = onPath(1.3135), b = onPath(1.3315); floe(a, [0, 1, 0], 2.4, 1.3, 0); floe(b, [0, 1, 0], 2.4, 1.3, 2.2); }
-  arch(1.38, 4); arch(1.41, 3); arch(1.44, 4); caps(1.37, 1.45, 6); chuck(1.5, -6); chuck(1.545, 6); can(1.52, -7.5); can(1.54, -7.5);
+  arch(1.38, 4); arch(1.41, 3); arch(1.44, 4); caps(1.37, 1.45, 6); chuck(1.47, 6); chuck(1.545, 6); can(1.535, 7.5); can(1.55, -7.5);
   caps(1.58, 1.68, 6); for (const s of [1.71, 1.745, 1.78, 1.82]) addMitten(s, s > 1.76 ? TX.scarf : TX.mitten); caps(1.7, 1.84, 6, 1.5); arch(1.9, 4);
   can(2.02, -6); can(2.05, -6); chuck(2.03, 5); caps(2, 2.06, 4); caps(2.1, 2.17, 4, 2);
   for (const s of [2.2125, 2.2295, 2.2475]) { const p = onPath(s, s === 2.2295 ? 1.6 : -1); brittle(p.x, p.y, p.z, 3.2, 1.6, 0.6, 3, TX.ice); }
   caps(2.29, 2.44, 6); chuck(2.36, 3); arch(2.42, 3);
+  climb(1, 1, [-18, 0, 0], ['pole', 'kick', 'pole']); climb(1.5, -1, [0, -18, 0], ['kick', 'pole', 'kick']);
   // ice stairs: a shortcut for good climbers, from low on the first lap to the second
   for (let i = 0; i < 10; i++) { const r = 91.5 - i * 2.02, a = 0.158 * 6.2832 + (i % 2 ? 1.9 : -1.9) / r, x = GL.x + Math.sin(a) * r, z = GL.z + Math.cos(a) * r, top = pathY(0.158) + (i + 1) * 3.85; block(x, top - 5, z, 3.6, 4.7, 3.6, TX.ice, { tile: 4 }); block(x, top - 0.3, z, 3.7, 0.3, 3.7, TX.snow, { tile: 4, ghost: true }); W.solids[W.solids.length - 1].y1 = top; if (i % 3 === 1) addCap(x, z, top + 0.8); }
   { const p = onPath(0.15, -5); sign(p.x, p.y + 3.2, p.z, ['ICE STAIRS', 'for show-offs'], 3.6, Math.atan2(p.out[0], p.out[1])); }
