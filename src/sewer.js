@@ -176,11 +176,12 @@ function roundWall(cx, cz, r, y0, y1, doors = [], tex = TX.sewer) {
 }
 const disc = (x, y, z, r, tex, r0 = 0, down = false) => { const g = r0 ? new THREE.RingGeometry(r0, r, 40) : new THREE.CircleGeometry(r, 40); g.rotateX(down ? Math.PI / 2 : -Math.PI / 2); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 6, p.getZ(i) / 6); g.translate(x, y, z); addStatic(grime(g), vmat(tex)); };
 // one flat wall with round doors in it. axis: the direction it faces along
-function flatWall(axis, at, dir, a0, a1, y1, doors, tex, y0 = 0) {
+function flatWall(axis, at, dir, a0, a1, y1, doors, tex, y0 = 0, holes = []) {   // holes: extra openings, as outlines
   const pts = [[a0, y0]], h = Math.sqrt(SW.pipeR ** 2 - SW.pipeY ** 2);
   for (const c of [...doors].sort((p, q) => p - q)) { const s = Math.atan2(-SW.pipeY, -h), e = Math.atan2(-SW.pipeY, h); for (let i = 0; i <= 20; i++) { const a = (s + 6.28319) + (e - (s + 6.28319)) * i / 20; pts.push([c + Math.cos(a) * SW.pipeR, SW.pipeY + Math.sin(a) * SW.pipeR]); } }
   pts.push([a1, y0], [a1, y1], [a0, y1]);
-  const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])))).toNonIndexed(), p = g.attributes.position, uv = g.attributes.uv, n = g.attributes.normal;
+  const shape = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); for (const h of holes) shape.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1]))));
+  const g = new THREE.ShapeGeometry(shape).toNonIndexed(), p = g.attributes.position, uv = g.attributes.uv, n = g.attributes.normal;
   const flip = (axis === 'z' ? 1 : -1) * dir < 0;
   for (let i = 0; i < p.count; i++) { const a = p.getX(i), y = p.getY(i); uv.setXY(i, a / 7, y / 7); axis === 'z' ? p.setXYZ(i, a, y, at) : p.setXYZ(i, at, y, a); axis === 'z' ? n.setXYZ(i, 0, 0, dir) : n.setXYZ(i, dir, 0, 0); }
   if (flip) { inward(g); for (let i = 0; i < n.array.length; i++) n.array[i] *= -1; }
@@ -191,6 +192,22 @@ function boxRoom(x0, x1, z0, z1, top, doors, tex, floorTex = tex, y0 = 0) { // d
   flatWall('z', z0, 1, x0, x1, top, doors.n || [], tex, y0); flatWall('z', z1, -1, x0, x1, top, doors.s || [], tex, y0);
   flatWall('x', x0, 1, z0, z1, top, doors.w || [], tex, y0); flatWall('x', x1, -1, z0, z1, top, doors.e || [], tex, y0);
   for (const [y, t, d] of [[y0, floorTex, 1], [top, tex, -1]]) addStatic(grime(quadGeo([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, d, 0], [[x0 / 7, z0 / 7], [x1 / 7, z0 / 7], [x1 / 7, z1 / 7], [x0 / 7, z1 / 7]])), vmat(t));
+}
+// the hall round the slide, open where the slide comes in from the deck and where it leaves for the squid's room
+function flushRoom() {
+  const D = SW.D, tex = TX.sewer, slab = (x0, x1, z0, z1, y, d, t) => addStatic(grime(quadGeo([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, d, 0], [[x0 / 7, z0 / 7], [x1 / 7, z0 / 7], [x1 / 7, z1 / 7], [x0 / 7, z1 / 7]])), vmat(t));
+  const exit = [], ring = [], r = 7.5, cy = 10.5, a = Math.atan2(36.5, 14), cz = 118, n = 28;
+  for (let i = 0; i < n; i++) { const t = i / n * 6.28319; exit.push([cz - Math.cos(t) * 8.6, cy + Math.sin(t) * r]); }
+  flatWall('x', 44, 1, 32, 158, 60, [], tex, -9, [exit]); flatWall('x', 138, -1, 32, 158, 60, [], tex, -9); flatWall('z', 158, -1, 44, 138, 60, [], tex, -9);
+  flatWall('z', 32, 1, 66, 138, 60, [], tex, -9); flatWall('z', 32, 1, 44, 46, 60, [], tex, -9);
+  flatWall('x', 46, 1, 9, 32, 60, [], tex, -9, [[[9.05, 35.6], [19, 35.6], [19, 45.6], [9.05, 45.6]]]); flatWall('x', 66, -1, 9, 32, 60, [], tex, -9); flatWall('z', 9, 1, 46, 66, 60, [], tex, -9);
+  for (const [x0, x1, z0, z1] of [[44, 138, 32, 158], [46, 66, 9, 32]]) { slab(x0, x1, z0, z1, -9, 1, TX.muck); slab(x0, x1, z0, z1, 60, -1, tex); }
+  // the short pipe between the two rooms, from the flat wall to the round one
+  const pos = [], uv = [], at = (i, k) => { const t = i / n * 6.28319, w = a + Math.asin(Math.cos(t) * r / D.r), y = cy + Math.sin(t) * r; return [lerp(D.x + Math.sin(w) * D.r, 44, k), y, lerp(D.z + Math.cos(w) * D.r, cz - Math.cos(t) * 8.6, k)]; };
+  for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) { const v = [[i, k / 2], [i + 1, k / 2], [i + 1, (k + 1) / 2], [i, (k + 1) / 2]]; for (const j of [0, 1, 2, 0, 2, 3]) { pos.push(...at(...v[j])); uv.push(v[j][0] / 4, v[j][1] * 1.6); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  const m = vmat(tex).clone(); m.side = THREE.DoubleSide; addStatic(grime(g), m);
+  const rim = new THREE.TorusGeometry(r + 0.1, 0.6, 6, 28); rim.scale(8.6 / r, 1, 1); rim.rotateY(Math.PI / 2); deco(rim, TX.rust, 44, cy, cz);
 }
 const beam = (a, b, r, tex) => { const A = new V3(...a), B = new V3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), 7); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.clone().normalize())); const m = A.add(B).multiplyScalar(0.5); deco(g, tex, m.x, m.y, m.z); };
 function drip(x, z, y0, y1) { paint(boxGeo(0.5 + srand(), y1 - y0, 0.12, 0), srand() > 0.5 ? 0x6e4a18 : 0x7f8f24, x, (y0 + y1) / 2, z); }
@@ -569,7 +586,7 @@ function buildSewer() {
     for (const [a] of FLUSH.gaps) { const i = Math.round((a - 0.035) * n); for (const c of [0, cols]) { const o = at(i, c); paint(boxGeo(0.25, 4, 0.25, 0), 0x3a3c36, o[0], o[1] + 1.5, o[2]); } const p = pts[i], q = pts[i + 2]; sign(p.x, y(i / n) + 5.4, p.z, ['JUMP!'], 4.4, Math.atan2(p.x - q.x, p.z - q.z)); }
     for (const f of [0.08, 0.13, 0.18, 0.23, 0.28, 0.34, 0.37, 0.39, 0.435, 0.48, 0.53, 0.57, 0.63, 0.66, 0.69, 0.74, 0.8, 0.85, 0.89, 0.924]) { const i = Math.round(f * n), gap = inRange(FLUSH.gaps, f), o = at(i, 4 + (gap ? 0 : Math.round(Math.sin(f * 40) * 1.6))); addCap(o[0], o[2], o[1] + (gap ? 3 : 0.8)); }
     const e = Math.round(0.985 * n), o = at(e, 4); addStar(8, o[0], o[1] + 1.4, o[2]); halo(o[0], o[1] + 1.4, o[2], 9, 0xffe060, 0.5);
-    boxRoom(44, 138, 32, 158, 60, {}, TX.sewer, TX.muck, -9); }
+    flushRoom(); }
 
   /* ---- caps and cans ---- */
   capLine(4.7, -31, 4.7, -41, 3, 2.3); capLine(-4.7, -51, -4.7, -61, 3, 2.3); capLine(-31, 4.7, -41, 4.7, 3, 2.3); capLine(-51, -4.7, -59, -4.7, 3, 2.3); capLine(31, -4.7, 41, -4.7, 3, 2.3); capLine(51, 4.7, 59, 4.7, 3, 2.3); capLine(4.7, 32, 4.7, 40, 3, 2.3); capLine(-4.7, 47, -4.7, 57, 3, 2.3);
