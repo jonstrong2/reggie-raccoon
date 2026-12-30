@@ -227,7 +227,7 @@ function floaters() { // turds, corn, paper and one lost duck, all riding the cu
     kinds.forEach(m => { m.instanceMatrix.needsUpdate = true; });
   } });
 }
-const decalGeo = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2);
+const decalGeo = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2); decalGeo.userData.keep = true;
 const decalMats = { print: new THREE.MeshBasicMaterial({ color: 0x9db02a, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), slime: new THREE.MeshBasicMaterial({ color: 0x7d5a18, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }) };
 function decal(kind, x, y, z, size, life, yaw = 0, stretch = 1) {
   const list = World.decals; if (list.length > 44) { World.group.remove(list[0].m); list.shift(); }
@@ -310,7 +310,7 @@ function stepBalls(dt, playing) {
     else if (!b.back && playing && d < 0.95 && dy > -0.3 && dy < 1.8) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
     else if (b.back && next.distanceTo(b.owner.center()) < 1.6) { b.owner.hit('ball'); gone = true; }
     else if (!b.back) { const g = groundAt(next.x, next.y, next.z, 0.1).h, w = waterAt(next.x, next.z); if ((w && next.y < w.y) || next.y < g + 0.1 || rayBlocked(p, next) < 1) { gone = true; if (W.level === 2 && g > -1 && next.y < g + 0.8 && !(w && w.y > g + 0.2)) decal('slime', next.x, g, next.z, 1.1, 5); } }
-    p.copy(next); if (gone) { W.group.remove(b.m); W.balls.splice(i, 1); W.level === 3 ? Sound.land() : Sound.squish(); puff(p.x, p.y, p.z, b.hex, 8, 4); }
+    p.copy(next); if (gone) { drop(b.m); W.balls.splice(i, 1); W.level === 3 ? Sound.land() : Sound.squish(); puff(p.x, p.y, p.z, b.hex, 8, 4); }
   }
 }
 function throwBall(owner, from, to, speed, hex, g = 14) {

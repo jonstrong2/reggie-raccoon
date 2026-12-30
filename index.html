@@ -110,7 +110,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
 <button id="full" title="Full screen" aria-label="Full screen">⛶</button>
 <div id="banner" class="screen"><div class="o" id="big"></div><div class="o" id="sub"></div></div>
 <div id="pause" class="screen">
-  <div class="o" style="font-size:6vh;color:#ffd428">PAUSED</div>
+  <div class="o" style="font-size:6vh;color:#ffd428" id="pausehead">PAUSED</div>
   <ul id="starlist"></ul>
   <div><button id="resume">RESUME</button><button id="quit" class="alt">BACK TO THE STREET</button><button id="totitle" class="alt">CHANGE FILE</button></div>
   <small>A / Space resume · X / E back to the street · B / Shift change file · M mute</small>
@@ -6244,7 +6244,7 @@ function bubbles(n) {
     World.effects.push({ m, v: new V3(rand(-0.5, 0.5), rand(1.5, 3), rand(-0.5, 0.5)), life: 0.9, gravity: 0 });
   }
 }
-const bubbleGeo = new THREE.IcosahedronGeometry(0.13, 0), bubbleMat = new THREE.MeshBasicMaterial({ color: 0xdff8ff });
+const bubbleGeo = new THREE.IcosahedronGeometry(0.13, 0), bubbleMat = new THREE.MeshBasicMaterial({ color: 0xdff8ff }); bubbleGeo.userData.keep = bubbleMat.userData.keep = true;
 function enterWater(w) {
   const P = Player, fast = P.vel.y < -3;
   if (P.state !== 'ground' || fast) splash(P.pos.x, w.y, P.pos.z, fast ? 18 : 8);
@@ -6625,9 +6625,16 @@ function humanoid(shirt, legs, hat, scale) {
   return { root, body, head, arms, legs: lg };
 }
 function spawnCapDrop(p) { spillCaps(p.x, p.y + 0.8, p.z, 2); }
+// throwaway meshes must give their memory back to the graphics chip, or a phone runs out and the picture dies
+const puffGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25), puffMats = new Map(); puffGeo.userData.keep = true;
+const puffMat = c => { let m = puffMats.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); m.userData.keep = true; puffMats.set(c, m); } return m; };
+function drop(m) {
+  World.group.remove(m); if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose();
+  if (m.material && !m.material.userData.keep) m.material.dispose();
+}
 function puff(x, y, z, color = 0xfff2d0, n = 8, speed = 4) {
   for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), new THREE.MeshBasicMaterial({ color }));
+    const m = new THREE.Mesh(puffGeo, puffMat(color));
     m.position.set(x, y, z); World.group.add(m);
     World.effects.push({ m, v: new V3(rand(-1, 1) * speed, rand(0.2, 1) * speed, rand(-1, 1) * speed), life: 0.5, gravity: 10 });
   }
@@ -7104,7 +7111,14 @@ const Game = {
   state: 'title', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null,
   load(where) {
     const fade = $('fade'); fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = 'opacity .55s'; fade.style.opacity = 0;
-    if (World) { scene.remove(World.group); World.group.traverse(o => { if (o.geometry && o.geometry !== capGeo && o.geometry !== canBodyGeo && o.geometry !== blob.geometry) o.geometry.dispose(); }); }
+    if (World) {
+      const keep = new Set(Object.values(TX)); scene.remove(World.group);
+      World.group.traverse(o => {
+        if (o.geometry && !o.geometry.userData.keep && o.geometry !== capGeo && o.geometry !== canBodyGeo && o.geometry !== blob.geometry) o.geometry.dispose();
+        if (o.isInstancedMesh) o.dispose();
+        for (const m of o.material ? [].concat(o.material) : []) if (m.map && !keep.has(m.map)) m.map.dispose();      // signs and other one-off pictures
+      });
+    }
     where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : buildLevel();
     this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the star!', 3); };
@@ -7204,13 +7218,13 @@ const Game = {
       b.m.position.copy(next);
       const dy = next.y - P.pos.y, top = P.crouching || P.state === 'slide' ? 0.8 : 1.6;
       if (!gone && this.state === 'play' && dy > 0 && dy < top && Math.hypot(next.x - P.pos.x, next.z - P.pos.z) < 0.55) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
-      if (gone) { World.group.remove(b.m); World.pellets.splice(i, 1); }
+      if (gone) { drop(b.m); World.pellets.splice(i, 1); }
     }
     for (let i = World.effects.length - 1; i >= 0; i--) {
       const f = World.effects[i]; f.life -= dt;
       if (f.ring) { const s = 1 + (0.4 - f.life) * 7; f.m.scale.set(s, s, 1); f.m.material.opacity = Math.max(0, f.life * 2.5); }
       else { f.v.y -= f.gravity * dt; f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(Math.max(0.05, f.life * 2)); }
-      if (f.life <= 0) { World.group.remove(f.m); World.effects.splice(i, 1); }
+      if (f.life <= 0) { drop(f.m); World.effects.splice(i, 1); }
     }
   },
   doorCd: 0,
@@ -7327,6 +7341,14 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 $('full').addEventListener('click', e => { e.currentTarget.blur(); goFullScreen(); });
 $('howbtn').addEventListener('click', e => { e.currentTarget.blur(); Title.how(true); });
 $('howback').addEventListener('click', e => { e.currentTarget.blur(); Title.how(false); });
+// the phone took the graphics away: hold the game still, carry on when they come back, start afresh if they do not
+let lostT = 0;
+renderer.domElement.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); if (Game.state === 'title') return;
+  if (Game.state === 'play') { Game.pause(true); lostT = -1; } $('pausehead').textContent = 'ONE SEC...';
+  setTimeout(() => { if (renderer.getContext().isContextLost()) location.reload(); }, 6000);
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => { $('pausehead').textContent = 'PAUSED'; if (lostT < 0 && Game.state === 'pause') Game.pause(false); lostT = 0; });
 window.RR = { Game, Player, Input, Cam, renderer, tick, get World() { return World; }, stars };
 requestAnimationFrame(frame);
 
@@ -7558,7 +7580,7 @@ function floaters() { // turds, corn, paper and one lost duck, all riding the cu
     kinds.forEach(m => { m.instanceMatrix.needsUpdate = true; });
   } });
 }
-const decalGeo = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2);
+const decalGeo = new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2); decalGeo.userData.keep = true;
 const decalMats = { print: new THREE.MeshBasicMaterial({ color: 0x9db02a, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), slime: new THREE.MeshBasicMaterial({ color: 0x7d5a18, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }) };
 function decal(kind, x, y, z, size, life, yaw = 0, stretch = 1) {
   const list = World.decals; if (list.length > 44) { World.group.remove(list[0].m); list.shift(); }
@@ -7641,7 +7663,7 @@ function stepBalls(dt, playing) {
     else if (!b.back && playing && d < 0.95 && dy > -0.3 && dy < 1.8) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
     else if (b.back && next.distanceTo(b.owner.center()) < 1.6) { b.owner.hit('ball'); gone = true; }
     else if (!b.back) { const g = groundAt(next.x, next.y, next.z, 0.1).h, w = waterAt(next.x, next.z); if ((w && next.y < w.y) || next.y < g + 0.1 || rayBlocked(p, next) < 1) { gone = true; if (W.level === 2 && g > -1 && next.y < g + 0.8 && !(w && w.y > g + 0.2)) decal('slime', next.x, g, next.z, 1.1, 5); } }
-    p.copy(next); if (gone) { W.group.remove(b.m); W.balls.splice(i, 1); W.level === 3 ? Sound.land() : Sound.squish(); puff(p.x, p.y, p.z, b.hex, 8, 4); }
+    p.copy(next); if (gone) { drop(b.m); W.balls.splice(i, 1); W.level === 3 ? Sound.land() : Sound.squish(); puff(p.x, p.y, p.z, b.hex, 8, 4); }
   }
 }
 function throwBall(owner, from, to, speed, hex, g = 14) {
