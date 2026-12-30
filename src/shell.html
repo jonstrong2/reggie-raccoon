@@ -21,12 +21,15 @@ canvas{display:block}
 #tr{position:absolute;right:2vw;top:2vh;text-align:right;font-size:5vh;line-height:1.25}
 #caprow b{color:#d8e0ee}#pierow b{color:#ff9a3c}#starrow b{color:#ffd428}
 #toast{position:absolute;left:0;right:0;bottom:11vh;text-align:center;font-size:4.2vh;color:#ffe060;transition:opacity .25s;opacity:0}
-#hint{position:absolute;left:0;right:0;bottom:1.5vh;text-align:center;font:bold 1.9vh Arial;opacity:.75;text-shadow:0 1px 3px #000}
 #flash{position:fixed;inset:0;background:#e02010;opacity:0;pointer-events:none}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2vh;overflow:auto}
-#title{background:linear-gradient(rgba(20,12,36,.82),rgba(20,12,36,.25) 45%,rgba(20,12,36,.9))}
-h1{font-size:min(11vh,9vw);line-height:.95;color:#ffd428;transform:rotate(-3deg)}
-h1 span{display:block;font-size:.62em;color:#ff4a38}
+#title{justify-content:flex-end;padding-bottom:6vh;background:linear-gradient(rgba(20,12,36,.55),rgba(20,12,36,0) 40%,rgba(20,12,36,0) 65%,rgba(20,12,36,.8))}
+#menu{display:flex;gap:3vh;flex-wrap:wrap;justify-content:center;align-items:center}
+#menu button{min-width:34vh;font-size:4vh;padding:1.4vh 4vh}
+#menu button.sel,#menu button:hover{outline:5px solid #ffd428;transform:translateY(-3px) scale(1.05)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#how{display:none;background:rgba(14,8,28,.92);justify-content:safe center}
+#full{position:fixed;right:1.5vh;bottom:1.5vh;z-index:5;font-size:3.4vh;padding:.3vh 1.6vh;background:rgba(20,16,30,.7);opacity:.8}
 table{margin:2.5vh 0;border-collapse:collapse;font:bold 2.1vh Arial;background:rgba(10,6,20,.7);border:3px solid #ffd428;border-radius:8px}
 td,th{padding:.45vh 1.6vh;text-align:left}th{color:#ffd428}
 button{font:inherit;font-size:3.4vh;color:#fff;background:#d4302a;border:4px solid #141018;border-radius:12px;padding:1vh 4vh;margin:.6vh;cursor:pointer;box-shadow:0 5px 0 #141018}
@@ -53,11 +56,17 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <div class="o" id="pierow"><b>▼</b> <span id="pie">0/8</span></div>
   </div>
   <div class="o" id="toast"></div>
-  <div id="hint"></div>
 </div>
 <div id="flash"></div>
 <div id="title" class="screen">
-  <h1 class="o">REGGIE<span class="o">RACCOON 64</span></h1>
+  <h1 class="sr">Reggie Raccoon 64</h1>
+  <div id="menu">
+    <button id="play">PLAY</button>
+    <button id="howbtn" class="alt">HOW TO PLAY</button>
+  </div>
+</div>
+<div id="how" class="screen">
+  <div class="o" style="font-size:5vh;color:#ffd428">HOW TO PLAY</div>
   <table>
     <tr><th>Move</th><th>Controller</th><th>Keyboard</th></tr>
     <tr><td>Run</td><td>Left stick</td><td>WASD / arrows</td></tr>
@@ -71,9 +80,9 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <tr><td>Ledge grab</td><td colspan="2">push in or jump to climb, pull back or crouch to drop</td></tr>
     <tr><td>Rollout</td><td colspan="2">jump as your dive lands</td></tr>
   </table>
-  <div><button id="play">CLICK TO PLAY</button><button id="full" class="alt">FULL SCREEN</button></div>
-  <small>Controller: press A to start. Click or tap once to turn sound on.</small>
+  <button id="howback">BACK</button>
 </div>
+<button id="full" title="Full screen" aria-label="Full screen">⛶</button>
 <div id="banner" class="screen"><div class="o" id="big"></div><div class="o" id="sub"></div></div>
 <div id="pause" class="screen">
   <div class="o" style="font-size:6vh;color:#ffd428">PAUSED</div>

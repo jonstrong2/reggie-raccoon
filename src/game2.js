@@ -653,6 +653,89 @@ class Thief extends Enemy {
   }
 }
 
+/* =========================== TITLE =================================== */
+// Chunky 3D block letters, built from cubes and drawn in their own pass over the world.
+const GLYPHS = {
+  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'], E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+  G: ['01110', '10001', '10000', '10111', '10001', '10001', '01110'], I: ['11111', '00100', '00100', '00100', '00100', '00100', '11111'],
+  A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'], N: ['10001', '11001', '11001', '10101', '10011', '10011', '10001'],
+  6: ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], 4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010']
+};
+const Title = {
+  scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, 1, 200), rows: new THREE.Group(), letters: [], sel: 0, t: 0, prevX: 0,
+  build() {
+    const lamp = new THREE.DirectionalLight(0xffffff, 1.6); lamp.position.set(-4, 8, 10);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 1.5), lamp, this.rows);
+    const word = (text, y, size, colors) => {
+      const width = text.length * 6 - 1;
+      [...text].forEach((ch, i) => {
+        if (ch === ' ') return;
+        const fronts = [], backs = [];
+        GLYPHS[ch].forEach((row, r) => [...row].forEach((v, c) => {
+          if (v !== '1') return;
+          const f = new THREE.BoxGeometry(1.02, 1.02, 1.3); f.translate(c - 2, 3 - r, 0); fronts.push(f);
+          const o = new THREE.BoxGeometry(1.55, 1.55, 1.1); o.translate(c - 2, 3 - r, -0.55); backs.push(o);
+        }));
+        const col = colors[i % colors.length];
+        const side = new THREE.MeshLambertMaterial({ color: new THREE.Color(col).multiplyScalar(0.5) });
+        const face = new THREE.MeshLambertMaterial({ color: col, emissive: new THREE.Color(col).multiplyScalar(0.18) });
+        const letter = new THREE.Group();
+        letter.add(new THREE.Mesh(THREE.mergeGeometries(fronts.map(x => x.toNonIndexed())), face));
+        // BoxGeometry faces run +x, -x, +y, -y, +z, -z; only +z gets the bright colour
+        const fm = letter.children[0], per = 36; fm.geometry.clearGroups();
+        for (let k = 0; k < fronts.length; k++) { fm.geometry.addGroup(k * per, 24, 1); fm.geometry.addGroup(k * per + 24, 6, 0); fm.geometry.addGroup(k * per + 30, 6, 1); }
+        fm.material = [face, side];
+        letter.add(new THREE.Mesh(THREE.mergeGeometries(backs), new THREE.MeshBasicMaterial({ color: 0x171022 })));
+        letter.position.set((i * 6 + 2 - (width - 1) / 2) * size, y, 0); letter.scale.setScalar(size);
+        this.rows.add(letter); this.letters.push({ m: letter, y, size });
+      });
+    };
+    word('REGGIE', 7.2, 1.15, [0xffd428, 0xffa91f]);
+    word('RACCOON 64', -1.2, 0.72, [0xff4a38, 0xff4a38, 0xff4a38, 0xff4a38, 0xff4a38, 0xff4a38, 0xff4a38, 0xff4a38, 0x46c8ff, 0x58d858]);
+  },
+  render(dt) {
+    this.t += dt;
+    const a = innerWidth / innerHeight; this.cam.aspect = a; this.cam.updateProjectionMatrix();
+    // keep the logo (about 45 x 16 units) inside the top of the screen
+    const tan = Math.tan(this.cam.fov * Math.PI / 360), dist = Math.max(17 / (0.46 * 2 * tan), 48 / (2 * tan * a));
+    const half = dist * tan;
+    this.cam.position.set(0, 0, dist);
+    this.rows.position.y = half * 0.5 - 2.8;
+    this.letters.forEach((l, i) => {
+      const drop = Math.max(0, 1 - (this.t * 1.6 - i * 0.07));
+      l.m.position.y = l.y + drop * drop * half * 2 + Math.sin(this.t * 2.2 - i * 0.5) * 0.28;
+      l.m.rotation.y = Math.sin(this.t * 1.1 - i * 0.35) * 0.22;
+      l.m.rotation.x = -0.08;
+    });
+    renderer.autoClear = false; renderer.clearDepth(); renderer.render(this.scene, this.cam); renderer.autoClear = true;
+  },
+  // menu driven by stick, d-pad or arrow keys
+  input() {
+    const open = $('how').style.display === 'flex', x = Math.abs(Input.moveX) > 0.5 ? Math.sign(Input.moveX) : 0;
+    if (open) { if (Input.pressed.start || Input.pressed.jump || Input.pressed.crouch || Input.pressed.pause) this.how(false); }
+    else {
+      if (x && x !== this.prevX) this.select(x > 0 ? 1 : 0);
+      if (Input.pressed.start || Input.pressed.jump) this.sel ? this.how(true) : Game.start();
+    }
+    this.prevX = x;
+  },
+  select(i) { this.sel = i; $('play').classList.toggle('sel', i === 0); $('howbtn').classList.toggle('sel', i === 1); },
+  how(on) { $('how').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex'; },
+  camera() {                                   // Reggie faces the lens under the logo
+    Player.yaw = 0;
+    const sway = Math.sin(Game.time * 0.35) * 0.9;
+    camera.position.set(sway, 2.1, 12.3); camera.lookAt(0, 1.75, 7);
+  }
+};
+
+function goFullScreen() {
+  if (document.fullscreenElement) return;
+  try {
+    const p = document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    if (p) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+  } catch (e) {}
+}
 /* =========================== CAMERA ================================== */
 const Cam = { yaw: Math.PI, pitch: 0.33, dist: 9, cur: 9, look: new V3(), shake: 0, idle: 9 };
 function updateCamera(dt, snap) {
@@ -733,7 +816,6 @@ const HUD = {
     $('pie').textContent = World.sliceCount + '/8';
     $('pierow').style.display = $('caprow').style.display = inLevel ? '' : 'none';
     $('starcount').textContent = 'x ' + two(stars.filter(Boolean).length);
-    $('hint').textContent = Input.pad ? 'A jump · X attack · B crouch · right stick camera · Start pause' : 'Space jump · E/click attack · Shift crouch · Q/R or mouse camera · P pause';
   }
 };
 
@@ -749,7 +831,7 @@ const Game = {
     this.pendingStar = null; HUD.last = '';
   },
   start() {
-    Sound.init(); $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
+    goFullScreen(); Sound.init(); $('how').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
     HUD.toast('Walk through door 1', 3);
   },
   pause(on) {
@@ -851,7 +933,7 @@ function frame(now) {
 function tick(dt) {
   pollInput();
   if (Input.pressed.mute) { Sound.muted = !Sound.muted; HUD.toast(Sound.muted ? 'Sound off' : 'Sound on', 1); }
-  if (Game.state === 'title') { if (Input.pressed.start || Input.pressed.jump) Game.start(); }
+  if (Game.state === 'title') Title.input();
   else if (Input.pressed.pause && (Game.state === 'play' || Game.state === 'pause')) Game.pause(Game.state === 'play');
   else if (Game.state === 'pause' && Input.pressed.jump) Game.pause(false);
   else if (Game.state === 'pause' && Input.pressed.attack && Game.where === 'level') { Game.pause(false); Game.load('hub'); }
@@ -864,8 +946,7 @@ function tick(dt) {
       Input.pressed = {}; acc -= STEP;
     }
     spin(dt); animateReggie(dt);
-    if (Game.state === 'title') { Cam.yaw = Math.PI + Math.sin(Game.time * 0.3) * 0.5; }
-    updateCamera(dt);
+    if (Game.state === 'title') Title.camera(); else updateCamera(dt);
     Sound.music(dt, Game.state === 'play');
     HUD.update(dt);
   } else Input.pressed = {};
@@ -873,15 +954,22 @@ function tick(dt) {
   sun.position.set(Player.pos.x + 30, Player.pos.y + 42, Player.pos.z + 22); sun.target.position.copy(Player.pos);
   sky.position.copy(camera.position);
   renderer.render(scene, camera);
+  if (Game.state === 'title') Title.render(dt);
 }
 
 HUD.init();
+Title.build(); Title.select(0);
+document.addEventListener('fullscreenchange', () => { $('full').style.display = document.fullscreenElement ? 'none' : ''; resize(); });
+if (!document.documentElement.requestFullscreen) $('full').style.display = 'none';
+
 Game.load('hub');
-$('play').addEventListener('click', () => Game.start());
+$('play').addEventListener('click', e => { e.currentTarget.blur(); Game.start(); });
 $('resume').addEventListener('click', () => Game.pause(false));
 $('quit').addEventListener('click', () => { Game.pause(false); Game.load('hub'); });
 addEventListener('pointerdown', () => Sound.init());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && Game.state === 'play' && !Input.pad && Game.hadLock) Game.pause(true); Game.hadLock = !!document.pointerLockElement; });
-$('full').addEventListener('click', () => { try { const p = document.documentElement.requestFullscreen(); p && p.catch(() => {}); } catch (e) {} Game.start(); });
+$('full').addEventListener('click', e => { e.currentTarget.blur(); goFullScreen(); });
+$('howbtn').addEventListener('click', e => { e.currentTarget.blur(); Title.how(true); });
+$('howback').addEventListener('click', e => { e.currentTarget.blur(); Title.how(false); });
 window.RR = { Game, Player, Input, Cam, tick, get World() { return World; }, stars };
 requestAnimationFrame(frame);

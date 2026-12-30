@@ -50,7 +50,7 @@ const Input = {
 };
 const KEYMAP = { Space: 'jump', KeyE: 'attack', ShiftLeft: 'crouch', ShiftRight: 'crouch', KeyC: 'crouch', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute' };
 addEventListener('keydown', e => {
-  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'Space' || e.code === 'Enter' || e.code.startsWith('Arrow')) e.preventDefault();
   if (!Input.keys[e.code] && KEYMAP[e.code]) Input.pressed[KEYMAP[e.code]] = true;
   Input.keys[e.code] = true; Input.pad = false;
 });
