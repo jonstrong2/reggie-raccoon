@@ -220,7 +220,7 @@ function sewerFeet(dt, water) { // hot sludge, slippery trails, green footprints
   const P = Player; P.slip -= dt; P.gunk -= dt;
   const down = P.state === 'ground' || P.state === 'slide';
   if (down && World.hot && inRect(P.pos.x, P.pos.z, World.hot) && P.pos.y < 0.4) {
-    hurtPlayer(2, P.pos.x, P.pos.z); if (Game.state !== 'play' || P.state === 'down') return;
+    hurtPlayer(2, P.pos.x, P.pos.z); if (Game.state !== 'play') return;
     P.vel.set(P.vel.x * 0.5, 17, P.vel.z * 0.5); P.set('air'); P.jumpType = 'bounce'; P.airT = 0; P.ground = null; Sound.squish(); puff(P.pos.x, 0.6, P.pos.z, 0x8a5c22, 14, 6); HUD.toast('HOT SLUDGE!', 1); return;
   }
   if (!down) return;
@@ -268,8 +268,8 @@ function stepSewer(dt, playing) {
   for (const v of W.valves) {
     if (v.spin > 0) { v.spin -= dt; v.wheel.rotation.z += dt * 11; }
     if (v.on || !playing) continue;
-    Coop.each(() => { const P = Player, d = Math.hypot(P.pos.x - v.x, P.pos.z - v.z), dy = P.pos.y - v.y; if (v.on || d > 3.2 || Math.abs(dy) > 2.6) return;
-    if ((P.whipT > 0.08 && d < 3) || (['dive', 'slide', 'pound', 'rollout'].includes(P.state) && d < 2)) turnValve(v); else HUD.toast('Tail whip the wheel!', 0.15); });
+    const d = Math.hypot(P.pos.x - v.x, P.pos.z - v.z), dy = P.pos.y - v.y; if (d > 3.2 || Math.abs(dy) > 2.6) continue;
+    if ((P.whipT > 0.08 && d < 3) || (['dive', 'slide', 'pound', 'rollout'].includes(P.state) && d < 2)) turnValve(v); else HUD.toast('Tail whip the wheel!', 0.15);
   }
   if (T.go && T.fill < 1) { T.set(Math.min(1, T.fill + dt / 6)); if (T.fill >= 1) { W.enemyStar(5, -10.5, SW.J.deck + 1.7, 0, 'Swim up the tube!'); } }
   for (let i = W.decals.length - 1; i >= 0; i--) { const d = W.decals[i]; d.life -= dt; if (d.life < 0.6) { const k = Math.max(0.01, d.life / 0.6) * d.size; d.m.scale.set(k, 1, k * d.stretch); } if (d.life <= 0) { W.group.remove(d.m); W.decals.splice(i, 1); } }
@@ -277,15 +277,11 @@ function stepSewer(dt, playing) {
   for (let i = W.balls.length - 1; i >= 0; i--) {
     const b = W.balls[i], p = b.m.position; b.life -= dt; b.m.rotation.x += dt * 7;
     if (b.back) { const o = b.owner.center(); b.v.copy(o).sub(p).normalize().multiplyScalar(30); } else b.v.y -= b.g * dt;
-    const next = p.clone().addScaledVector(b.v, dt); let gone = b.life <= 0, swatted = false;
-    if (!b.back && playing) Coop.each(() => {
-      const P = Player, d = Math.hypot(next.x - P.pos.x, next.z - P.pos.z), dy = next.y - P.pos.y; if (gone || swatted) return;
-      if (P.whipT > 0.02 && d < 2.6 && dy > -1 && dy < 3) { swatted = b.back = true; b.life = 4; Sound.plink(); puff(next.x, next.y, next.z, 0xffe060, 8, 5); HUD.toast('RETURN TO SENDER!', 1); }
-      else if (d < 0.95 && dy > -0.3 && dy < 1.8) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
-    });
-    if (swatted) {}
+    const next = p.clone().addScaledVector(b.v, dt), d = Math.hypot(next.x - P.pos.x, next.z - P.pos.z), dy = next.y - P.pos.y; let gone = b.life <= 0;
+    if (!b.back && playing && P.whipT > 0.02 && d < 2.6 && dy > -1 && dy < 3) { b.back = true; b.life = 4; Sound.plink(); puff(next.x, next.y, next.z, 0xffe060, 8, 5); HUD.toast('RETURN TO SENDER!', 1); }
+    else if (!b.back && playing && d < 0.95 && dy > -0.3 && dy < 1.8) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
     else if (b.back && next.distanceTo(b.owner.center()) < 1.6) { b.owner.hit('ball'); gone = true; }
-    else if (!b.back && !gone) { const g = groundAt(next.x, next.y, next.z, 0.1).h, w = waterAt(next.x, next.z); if ((w && next.y < w.y) || next.y < g + 0.1 || rayBlocked(p, next) < 1) { gone = true; if (g > -1 && next.y < g + 0.8 && !(w && w.y > g + 0.2)) decal('slime', next.x, g, next.z, 1.1, 5); } }
+    else if (!b.back) { const g = groundAt(next.x, next.y, next.z, 0.1).h, w = waterAt(next.x, next.z); if ((w && next.y < w.y) || next.y < g + 0.1 || rayBlocked(p, next) < 1) { gone = true; if (g > -1 && next.y < g + 0.8 && !(w && w.y > g + 0.2)) decal('slime', next.x, g, next.z, 1.1, 5); } }
     p.copy(next); if (gone) { W.group.remove(b.m); W.balls.splice(i, 1); Sound.squish(); puff(p.x, p.y, p.z, b.hex, 8, 4); }
   }
   // squid arms hanging in the deep, only while he is around
@@ -293,7 +289,7 @@ function stepSewer(dt, playing) {
   for (const f of W.feelers) {
     const on = !W.boss.dead && !stars[6]; f.arm.mesh.visible = on; if (!on) continue;
     const t = Game.time + f.x; f.arm.place(k => [f.x + Math.sin(t * 1.3 + k * 3) * 3.2 * k, -1 - k * 15, f.z + Math.cos(t * 1.1 + k * 2.4) * 3.2 * k]);
-    if (playing) Coop.each(() => { const P = Player; if (P.pos.z <= 60 || P.pos.y >= 0) return; for (const q of f.arm.at) if (Math.hypot(q[0] - P.pos.x, q[2] - P.pos.z) < 1.2 && Math.abs(q[1] - P.pos.y - 0.7) < 1.3) { hurtPlayer(1, q[0], q[2]); break; } });
+    if (playing && swimming) for (const q of f.arm.at) if (Math.hypot(q[0] - P.pos.x, q[2] - P.pos.z) < 1.2 && Math.abs(q[1] - P.pos.y - 0.7) < 1.3) { hurtPlayer(1, q[0], q[2]); break; }
   }
 }
 function throwBall(owner, from, to, speed, hex, g = 14) {
@@ -385,7 +381,6 @@ class Squid extends Enemy {
   }
   shadow() {}
   center() { return new V3(this.pos.x, this.pos.y + 3.2, this.pos.z); }
-  wants() { return this.onDeck(); }
   onDeck() { const D = SW.D, P = Player; return Math.abs(P.pos.x - D.x) < D.deck + 0.5 && Math.abs(P.pos.z - D.z) < D.deck + 0.5 && P.pos.y > 0.3; }
   think(dt) {
     const D = SW.D, P = Player, hard = this.hp === 1, on = this.onDeck(); this.invuln -= dt; this.away = on ? 0 : this.away + dt;
@@ -399,12 +394,11 @@ class Squid extends Enemy {
       wantK = 1; if (this.t > 0.13) {
         this.set('stuck'); Sound.pound(); Cam.shake = 0.5; const dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z, side = Math.abs(dx * this.dir.z - dz * this.dir.x);
         for (const q of this.arm.at) if (Math.random() < 0.6) puff(q[0], 2, q[2], 0xc8b080, 2, 5);
-        Coop.each(() => { const Q = Player, ex = Q.pos.x - this.pos.x, ez = Q.pos.z - this.pos.z, c = ex * this.dir.z - ez * this.dir.x;
-          if (this.onDeck() && Math.abs(c) < 1.5 && Q.pos.y < SW.D.deckY + 1.6) hurtPlayer(2, Q.pos.x - this.dir.z * c, Q.pos.z + this.dir.x * c); });
+        if (on && side < 1.5 && P.pos.y < SW.D.deckY + 1.6) hurtPlayer(2, P.pos.x - this.dir.z * (dx * this.dir.z - dz * this.dir.x), P.pos.z + this.dir.x * (dx * this.dir.z - dz * this.dir.x));
       }
     } else if (s === 'stuck') {
       wantK = 1; if (this.t < 0.2) HUD.toast(this.hp === 3 ? 'His arm is stuck. Whip it!' : 'Stuck again!', 1.6);
-      if (Coop.any(() => this.touchArm())) this.flop(); else if (this.t > (hard ? 2.6 : 3.3)) this.set('dive');
+      if (this.touchArm()) this.flop(); else if (this.t > (hard ? 2.6 : 3.3)) this.set('dive');
     } else if (s === 'flop') { wantDist = 11.6; wantUp = 0.2; if (this.t > 4.5) this.set('dive'); }
     else if (s === 'reel') { wantUp = -6; if (this.t > 1.4) this.set('dive'); }
     else if (s === 'dive') { wantUp = -11; if (this.t > 1.2) { this.ang += rand(1.2, 5); this.set('rise'); } }
@@ -419,7 +413,7 @@ class Squid extends Enemy {
     this.mark.visible = this.state === 'aim'; if (this.mark.visible) { this.mark.position.set(p.x + f.x * 15, SW.D.deckY + 0.06, p.z + f.z * 15); this.mark.rotation.y = Math.atan2(f.x, f.z); this.mark.material.opacity = 0.25 + Math.min(1, this.t) * 0.35; }
     // on his last hit he rocks the deck
     const q = World.deck, amp = hard && this.awake ? 0.075 : 0, was = q.tilt || { x: 0, z: 0 }; q.tilt = { x: was.x + (Math.sin(T * 1.1) * amp - was.x) * Math.min(1, 3 * dt), z: was.z + (Math.cos(T * 0.83) * amp - was.z) * Math.min(1, 3 * dt) };
-    q.mesh.rotation.z = q.tilt.x; q.mesh.rotation.x = -q.tilt.z; Coop.each(() => { if (Player.ground === q && Player.state === 'ground') { Player.pos.x -= q.tilt.x * 34 * dt; Player.pos.z -= q.tilt.z * 34 * dt; } });
+    q.mesh.rotation.z = q.tilt.x; q.mesh.rotation.x = -q.tilt.z; if (P.ground === q && P.state === 'ground') { P.pos.x -= q.tilt.x * 34 * dt; P.pos.z -= q.tilt.z * 34 * dt; }
   }
   look() { return new V3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   touchArm() {
@@ -534,7 +528,7 @@ function buildSewer() {
   /* ---- Sludge Works: belts over hot sludge ---- */
   boxRoom(66, 122, -28, 28, 30, { w: [0] }, TX.tin, TX.muck); soupFlat(new THREE.PlaneGeometry(11, 56), 71.5, 0); block(77.6, 0, 0, 1.4, 1.5, 56, TX.hazard, { tile: 3 });
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(44, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: TX.muck })); const uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6, uv.getY(i) * 7); m.position.set(100, 0.45, 0); World.group.add(m); W.hot = [78.3, 122, -28, 28];
-    W.movers.push({ update: () => { if (Math.random() < 0.12 && Coop.any(() => Player.pos.x > 60)) puff(rand(80, 120), 0.6, rand(-26, 26), 0xc08a3c, 2, 3); } }); }
+    W.movers.push({ update: () => { if (Math.random() < 0.12 && Player.pos.x > 60) puff(rand(80, 120), 0.6, rand(-26, 26), 0xc08a3c, 2, 3); } }); }
   const belt = (x, z, w, d, y, bx, bz) => {
     const s = block(x, y - 0.8, z, w, 0.8, d, null); s.belt = { x: bx, z: bz }; paint(boxGeo(w, 0.78, d, 0, 0.6), 0x6a6e74, x, y - 0.45, z); const m = new THREE.Mesh(new THREE.PlaneGeometry(bx ? d : w, bx ? w : d).rotateX(-Math.PI / 2).rotateY(bx ? (bx > 0 ? -Math.PI / 2 : Math.PI / 2) : bz > 0 ? Math.PI : 0), mat(TX.belt)), uv = m.geometry.attributes.uv, L = bx ? w : d, C = bx ? d : w; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.round(C / 3), uv.getY(i) * Math.round(L / 3)); m.position.set(x, y + 0.01, z); World.group.add(m);
     for (const k of [-0.42, 0.42]) paint(boxGeo(0.7, y - 0.6, 0.7, 0), 0x55595e, x + (bx ? w * k : 0), (y - 0.6) / 2, z + (bx ? 0 : d * k)); return s;
@@ -557,11 +551,11 @@ function buildSewer() {
   for (const [x, z, y] of [[17, 88, -14], [-17, 105, -22], [13, 112, -30], [-12, 89, -37]]) { block(x, y - 1, z, 15, 1, 10, TX.rust, { tile: 4 }); const g = new THREE.CylinderGeometry(1.5, 1.5, 15, 10); g.rotateZ(Math.PI / 2); deco(g, TX.tin, x, y - 1.6, z); }
   for (const [x, y, z] of [[-20, -22, 105], [-13, -37, 88]]) {
     W.vents.push({ x, y, z }); paint(new THREE.CylinderGeometry(0.6, 0.9, 0.6, 9), 0x4a4e44, x, y + 0.3, z); halo(x, y + 1, z, 5, 0xbdf6ff, 0.5);
-    W.movers.push({ update: () => { if (Coop.any(() => Player.pos.z > 60 && Player.pos.y < 2) && Math.random() < 0.3) { const m = new THREE.Mesh(bubbleGeo, bubbleMat); m.position.set(x + rand(-0.6, 0.6), y + 0.8, z + rand(-0.6, 0.6)); W.group.add(m); W.effects.push({ m, v: new V3(rand(-0.4, 0.4), 4, rand(-0.4, 0.4)), life: 1.5, gravity: 0 }); } } });
+    W.movers.push({ update: () => { if (Player.pos.z > 60 && Player.pos.y < 2 && Math.random() < 0.3) { const m = new THREE.Mesh(bubbleGeo, bubbleMat); m.position.set(x + rand(-0.6, 0.6), y + 0.8, z + rand(-0.6, 0.6)); W.group.add(m); W.effects.push({ m, v: new V3(rand(-0.4, 0.4), 4, rand(-0.4, 0.4)), life: 1.5, gravity: 0 }); } } });
   }
   // the drain: rumbles, then blows
   { const g = new THREE.CylinderGeometry(4, 4.6, 1, 16); deco(g, TX.tin, D.x, D.floor + 0.5, D.z); for (let i = -3; i <= 3; i++) paint(boxGeo(0.3, 0.2, 7, 0), 0x14180c, D.x + i, D.floor + 1.05, D.z); W.solids.push({ x0: D.x - 4, x1: D.x + 4, z0: D.z - 4, z1: D.z + 4, y0: D.floor, y1: D.floor + 1 });
-    let was = 0; W.movers.push({ update: t => { if (Game.state === 'title' || !Coop.any(() => Player.pos.z >= 60 && Player.pos.y <= -4)) return; const s = surge(t), k = t % 6; if (k > 2.6 && was <= 2.6) Sound.rumble(); was = k; const n = s > 0 ? 3 : Math.random() < 0.15 ? 1 : 0; for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * 26, m = new THREE.Mesh(bubbleGeo, bubbleMat); m.position.set(D.x + Math.sin(a) * r, Math.max(D.floor + 1, Player.pos.y - rand(4, 16)), D.z + Math.cos(a) * r); W.group.add(m); W.effects.push({ m, v: new V3(0, s > 0 ? 22 : 4, 0), life: 1, gravity: 0 }); } } }); }
+    let was = 0; W.movers.push({ update: t => { if (Player.pos.z < 60 || Player.pos.y > -4 || Game.state === 'title') return; const s = surge(t), k = t % 6; if (k > 2.6 && was <= 2.6) Sound.rumble(); was = k; const n = s > 0 ? 3 : Math.random() < 0.15 ? 1 : 0; for (let i = 0; i < n; i++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * 26, m = new THREE.Mesh(bubbleGeo, bubbleMat); m.position.set(D.x + Math.sin(a) * r, Math.max(D.floor + 1, Player.pos.y - rand(4, 16)), D.z + Math.cos(a) * r); W.group.add(m); W.effects.push({ m, v: new V3(0, s > 0 ? 22 : 4, 0), life: 1, gravity: 0 }); } } }); }
   addStar(7, D.x, D.floor + 3, D.z); halo(D.x, D.floor + 3, D.z, 12, 0xffe060, 0.55);
   for (const [x, z] of [[-13, 118], [15, 76], [22, 104]]) W.feelers.push({ x: D.x + x, z, arm: new Arm(20, 0.95, 0.3) });
   sign(0, 17, 26.6, ['THE DEEP', 'BEWARE OF SQUID'], 6, Math.PI);
