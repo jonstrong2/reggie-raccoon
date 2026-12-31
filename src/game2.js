@@ -1059,6 +1059,7 @@ function easyCamera(dt, sp) {
 }
 function updateCamera(dt, snap) {
   const P = Player;
+  if (Game.state === 'finale') return finaleCamera(dt);
   if (Game.state === 'star') {
     const k = 1 - Math.exp(-3 * dt), a = P.yaw;
     const goal = new V3(P.pos.x + Math.sin(a) * 4, P.pos.y + 1.7, P.pos.z + Math.cos(a) * 4);
@@ -1134,7 +1135,7 @@ const Game = {
   load(where) {
     const fade = $('fade'), slow = where === 'bay'; fade.style.background = slow ? '#fff' : ''; fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = slow ? 'opacity 1.6s' : 'opacity .55s'; fade.style.opacity = 0;
     if (World) {
-      const keep = new Set(Object.values(TX)); scene.remove(World.group);
+      const keep = new Set([...Object.values(TX), haloTex, fireTex]); scene.remove(World.group);
       World.group.traverse(o => {
         if (o.geometry && !o.geometry.userData.keep && o.geometry !== capGeo && o.geometry !== canBodyGeo && o.geometry !== blob.geometry) o.geometry.dispose();
         if (o.isInstancedMesh) o.dispose();
@@ -1173,9 +1174,9 @@ const Game = {
     s.live = false; const P = Player;
     this.state = 'star'; this.t = 0; stars[s.i] = true; saveStars(); Sound.fanfare(); HUD.last = '';
     P.vel.set(0, 0, 0); P.set('star'); P.whipT = 0; P.jumpType = ''; P.invuln = 0;
-    const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity && !(World.level === 6 && P.pos.y < -1.2)) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
+    const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity && !World.frozen && !(World.level === 6 && P.pos.y < -1.2)) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
     P.yaw = Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z);
-    this.pendingStar = s;
+    this.pendingStar = s; { const b = s.m.getObjectByName('beam'); if (b) b.visible = false; }
     $('big').textContent = 'YOU GOT A LID!'; $('sub').textContent = STAR_NAMES[s.i]; $('banner').style.display = 'flex'; $('banner').classList.add('low');
   },
   endBanner() { $('banner').style.display = 'none'; $('banner').classList.remove('low'); },
@@ -1183,7 +1184,8 @@ const Game = {
   step(dt) {
     this.time += dt;
     const P = Player;
-    for (const m of World.movers) m.update(this.time);
+    if (this.state === 'finale') { stepFinale(dt); return this.effects(dt); }
+    if (!World.frozen) for (const m of World.movers) m.update(this.time);
     if (this.state === 'play') {
       const old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
       if (old) {
@@ -1236,7 +1238,7 @@ const Game = {
     if (World.level === 2) { stepSewer(dt, this.state === 'play'); stepRace(dt, this.state === 'play'); }
     if (World.level === 3) stepSnow(dt, this.state === 'play');
     if (World.level === 4) stepDump(dt, this.state === 'play');
-    if (World.level === 5) stepDiner(dt, this.state === 'play');
+    if (World.level === 5 && !World.frozen) stepDiner(dt, this.state === 'play');
     if (World.level === 6) stepBay(dt, this.state === 'play');
     if (World.sinking) stepSinking(dt);
     // pellets
@@ -1249,9 +1251,13 @@ const Game = {
       if (!gone && this.state === 'play' && dy > 0 && dy < top && Math.hypot(next.x - P.pos.x, next.z - P.pos.z) < 0.55) { hurtPlayer(1, next.x - b.v.x, next.z - b.v.z); gone = true; }
       if (gone) { drop(b.m); World.pellets.splice(i, 1); }
     }
+    this.effects(dt);
+  },
+  effects(dt) {
     for (let i = World.effects.length - 1; i >= 0; i--) {
       const f = World.effects[i]; f.life -= dt;
       if (f.ring) { const s = 1 + (0.4 - f.life) * 7; f.m.scale.set(s, s, 1); f.m.material.opacity = Math.max(0, f.life * 2.5); }
+      else if (f.glow) { const k = f.life / f.full; f.m.material.opacity = Math.max(0, k); f.m.scale.setScalar(f.glow * (1.25 - k * 0.6)); f.m.position.addScaledVector(f.v, dt); }
       else { f.v.y -= f.gravity * dt; f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(Math.max(0.05, f.life * 2)); }
       if (f.life <= 0) { drop(f.m); World.effects.splice(i, 1); }
     }

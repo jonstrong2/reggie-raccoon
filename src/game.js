@@ -252,7 +252,7 @@ const Sound = {
     }
     if (!this.songGain) return;
     if (now > this.nextLap - 0.5) this.lap(Math.max(now + 0.02, this.nextLap));
-    const vol = this.muted ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14 }[state];
+    const vol = this.muted ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14, finale: 0.22 }[state];
     if (vol !== this.vol || this.volFor !== this.songGain) { this.vol = vol; this.volFor = this.songGain; this.songGain.gain.setTargetAtTime(vol, now, this.ease); if (now > this.easeEnd) this.ease = 0.15; }
     const cut = Mood.under ? (this.song === 'boss' ? 9000 : World.mood === 'bay' ? 2600 : 520) : 20000; if (cut !== this.cut) { this.cut = cut; this.bus.frequency.setTargetAtTime(cut, now, 0.08); }   // muffled under water
   }

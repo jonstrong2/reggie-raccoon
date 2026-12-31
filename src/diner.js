@@ -108,7 +108,7 @@ function traffic(dt) {
   F.v += ((F.rush ? 1.55 : 1) - F.v) * Math.min(1, 1.5 * dt); F.p += RATE * F.v * dt;
   for (const t of W.trucks) { setSemi(t, pace(F.p + t.off)); if (t.hot) { t.hotT += dt; const q = t.hotT % 3.4, on = q > 2.1; t.burn = on; t.hot.visible = q > 1.6; t.hot.scale.set(1, on ? 1 + Math.sin(q * 40) * 0.12 : 0.25, 1); } }
   W.rig.move(dt); { const d = clamp(W.signsDown + (W.rig.busy() ? dt : -dt) * 0.5, 0, 1); if (d !== W.signsDown) { W.signsDown = d; for (const b of W.bars) { b.T.position.y = -36 * d * d; b.T.visible = d < 1; } } }   // one thing at a time: no signs while he is after you
-  for (const f of W.follow) { const t = f.t; f.m.position.x = t.x + Math.sin(t.yaw) * f.l; f.m.position.z = t.z + Math.cos(t.yaw) * f.l; if (f.star) f.star.y = t.y + f.h; else f.m.position.y = t.y + f.h + Math.sin(Game.time * 2.4) * 0.15; }
+  for (const f of W.follow) { const t = f.t; f.m.position.x = t.x + Math.sin(t.yaw) * f.l; f.m.position.z = t.z + Math.cos(t.yaw) * f.l; if (f.star) { f.star.y = t.y + f.h; lidHop(f, dt); } else f.m.position.y = t.y + f.h + Math.sin(Game.time * 2.4) * 0.15; }
 }
 const honk = d => { Sound.tone(233, 233, 0.38, 'sawtooth', 0.16, d); Sound.tone(294, 294, 0.38, 'sawtooth', 0.14, d); Sound.tone(117, 117, 0.38, 'square', 0.1, d); };
 // carried round the bend, on the roof and in the air above it
@@ -119,7 +119,18 @@ function rideSpin(P, grounded) {
 // a star that has to come along: he is on a truck
 function starAtHand(i, msg) {
   const P = Player, t = P.drift || (P.ground && P.ground.spin); if (!t) return World.enemyStar(i, P.pos.x, P.pos.y + 3.2, P.pos.z, msg);
-  const at = t === World.rig ? World.rig.t || t : t; World.enemyStar(i, at.x, at.y + 12, at.z, msg); const s = World.stars[World.stars.length - 1]; World.follow.push({ t: at, m: s.m, star: s, l: clamp(inTruck(at, P.pos)[1], -13, 3), h: 11.8 });
+  const at = t === World.rig ? World.rig.t || nearTruck(t.a) : t; World.enemyStar(i, at.x, at.y + 12, at.z, msg); const s = World.stars[World.stars.length - 1]; World.follow.push({ t: at, m: s.m, star: s, l: clamp(inTruck(at, P.pos)[1], -13, 3), h: 11.8 }); goldBeam(s.m);
+}
+const nearTruck = a => World.trucks.reduce((b, t) => Math.abs(angDiff(t.a, a)) < Math.abs(angDiff(b.a, a)) ? t : b);
+function goldBeam(m) { // a tall shaft of gold, so he can be seen from anywhere on the road
+  const g = new THREE.CylinderGeometry(0.5, 1.1, 70, 10, 1, true), y = g.attributes.position, c = new Float32Array(y.count * 3); for (let i = 0; i < y.count; i++) { const k = y.getY(i) > 0 ? 0 : 1; c.set([k, k * 0.72, k * 0.2], i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.translate(0, 35, 0); const b = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); b.name = 'beam'; m.add(b);
+}
+// a lid that rides a truck comes along when he climbs onto another one
+function lidHop(f, dt) {
+  const P = Player, q = P.ground && P.ground.spin, t = f.t; if (!f.star.live) return;
+  if (Game.state === 'play' && q && q !== t && World.trucks.includes(q)) { const l = inTruck(q, P.pos)[1]; f.t = q; f.l = l > -5 ? Math.max(-13, l - 8) : Math.min(3, l + 8); f.k = 0; f.from = f.m.position.clone(); Sound.appear(); HUD.toast('The lid hopped over to you!', 2); }
+  if (f.k >= 0) { f.k += dt / 1.1; if (f.k >= 1) { f.k = undefined; return; } const k = smooth(f.k), m = f.m.position; m.x = lerp(f.from.x, m.x, k); m.z = lerp(f.from.z, m.z, k); f.star.y = lerp(f.from.y, f.star.y, k) + Math.sin(k * Math.PI) * 9; puff(m.x, f.star.y, m.z, 0xffd860, 1, 1.5); }
 }
 
 /* ---------- the peppers ---------- */
@@ -229,7 +240,7 @@ class DevilRig {
   solid(on) { const S = World.solids; for (const b of this.boxes) { const i = S.indexOf(b); if (on && i < 0) S.push(b); else if (!on && i >= 0) S.splice(i, 1); } }
   prey() { const P = Player, t = P.drift || (P.ground && P.ground.spin) || null; return t && t !== this ? t : t === this ? this.t : null; }
   move(dt) {
-    if (this.dead) { if (this.sinkT > 0) { this.sinkT -= dt; this.g.position.y -= 5 * dt; this.g.rotation.z += 0.4 * dt; if (this.sinkT <= 0) this.g.visible = false; } return; }
+    if (this.dead) return;
     this.t0 += dt; this.invuln -= dt; const s = this.state, R = DN.R + this.u, base = RATE * World.flow.v * (1 - 0.3 * Math.cos(4 * World.flow.p)), P = this.prey(), back = 64 / R, touch = 35.2 / R; this.da = 0;
     if (s === 'parked') { this.btn.scale.setScalar(1 + Math.sin(Game.time * 5) * 0.05); return; }
     if (s === 'join') { const k = smooth(this.t0 / 2.4); this.a += base * dt; const q = ringSpot(this.a, this.u), y = lerp(0, q.y, k); this.x = lerp(this.from.x, q.x, k); this.z = lerp(this.from.z, q.z, k); this.yaw = this.from.yaw + angDiff(this.a + 1.5708, this.from.yaw) * k; this.y = y + Math.sin(k * Math.PI) * 14; this.g.position.set(this.x, this.y, this.z); this.g.rotation.y = this.yaw; if (k >= 1) { this.solid(true); this.set('cruise'); } this.pos.set(this.x, this.y + 6, this.z); return; }
@@ -252,15 +263,49 @@ class DevilRig {
     if (P.vel.y < 0.1 && Math.abs(x) < 2.3 && Math.abs(l - 12.4) < 2.7 && y > 6.4 && y < 9.4 && P.state !== 'hurt') { const hit = this.invuln <= 0; if (hit) this.hit(); if (this.dead) return; const s = Math.sin(this.yaw), c = Math.cos(this.yaw); P.vel.set(s * 9, 14.5, c * 9); P.set('air'); P.jumpType = 'bounce'; P.airT = 0; P.ground = null; P.whipT = 0; P.drift = this.t || this; if (hit) P.invuln = 1.2; }
   }
   hit() {
-    this.hp--; this.invuln = 2.2; Sound.stomp(); Sound.crash(); Cam.shake = 0.5; puff(this.pos.x, this.y + 8, this.pos.z, 0xff5030, 20, 8);
+    this.hp--; this.invuln = 2.2; this.t = this.t || nearTruck(this.a);      // hit from his own roof before he had picked anybody: now he has
+    Sound.stomp(); Sound.crash(); Cam.shake = 0.5; puff(this.pos.x, this.y + 8, this.pos.z, 0xff5030, 20, 8);
     if (this.hp > 0) { this.set(this.state === 'stuck' ? 'reel' : 'back'); HUD.toast("DEVIL'S RIG: " + this.hp + ' HIT' + (this.hp > 1 ? 'S' : '') + ' LEFT', 2); return; }
-    this.dead = true; this.awake = false; this.sinkT = 3; this.solid(false); this.btn.visible = this.glow.visible = false; for (let i = 0; i < 5; i++) puff(this.pos.x + rand(-3, 3), this.y + 3 + i, this.pos.z + rand(-3, 3), i % 2 ? 0xffa020 : 0x50505a, 14, 11); const P = Player, t = this.t; P.drift = t; P.ground = null; P.invuln = 2; P.vel.set(Math.sin(this.yaw) * 9, 15, Math.cos(this.yaw) * 9); P.set('air'); P.jumpType = 'bounce'; P.airT = 0; starAtHand(24, 'ROAD KILL!');
+rigFinale(this);
   }
 }
 // anybody standing in the road
 function runOver(t, dt) {
   const P = Player, [x, l, y] = inTruck(t, P.pos), n = t === World.rig ? 17.6 : 16.4; if (Math.abs(x) > 3.6 || l < n - 2 || l > n + 1.2 || y > 5.4 || y < -1.6 || ['hang', 'climb'].includes(P.state)) return;
   const s = Math.sign(x) || 1, c = Math.cos(t.yaw), q = Math.sin(t.yaw); if (hurtPlayer(2, t.x, t.z)) { honk(0); P.vel.set(c * s * 13 + q * 9, 13, -q * s * 13 + c * 9); } else { P.pos.x += c * s * 12 * dt; P.pos.z -= q * s * 12 * dt; }
+}
+
+/* ---------- the end of the Devil's rig ----------
+   The whole world holds its breath. He goes up, he goes down, and the lid comes to you, wherever you were. */
+function rigFinale(r) {
+  const P = Player, W = World, s = Math.sin(r.yaw), c = Math.cos(r.yaw); r.dead = true; r.awake = false; r.solid(false); r.btn.visible = r.glow.visible = false; W.frozen = true; W.fight = 0; Game.state = 'finale';
+  P.vel.set(0, 3, 0); P.set('air'); P.jumpType = 'bounce'; P.ground = P.drift = null; P.whipT = P.invuln = 0; P.pitch = 0;
+  const mid = new V3(r.x + s * 3, r.y + 7, r.z + c * 3), top = new V3(P.pos.x, r.y + 15, P.pos.z);
+  // the best seat in the house: from the side if possible, with no other truck or rock in the way
+  const rocks = W.solids.filter(k => k.rot && !k.spin && k.y0 === -7), clear = (a, b) => { for (let i = 0; i <= 20; i++) { const p = a.clone().lerp(b, i / 20); for (const t of W.trucks) { const [x, l, y] = inTruck(t, p); if (Math.abs(x) < 5.5 && Math.abs(l) < 20 && y < 13.5) return 0; } for (const k of rocks) if (p.y < k.y1 + 1 && Math.hypot(p.x - k.cx, p.z - k.cz) < k.hw * 1.5) return 0; } return Math.max(0, rayBlocked(a, b)); }, tail = new V3(r.x - s * 13, r.y + 2.5, r.z - c * 13), nose = new V3(r.x + s * 14, r.y + 2.5, r.z + c * 14);
+  let eye = null, best = -1; for (const up of [10, 18, 26]) for (let i = 0; i < 16; i++) { const a = r.yaw + i * 0.3927, q = new V3(mid.x + Math.sin(a) * 27, mid.y + up, mid.z + Math.cos(a) * 27), v = (clear(mid.clone().setY(r.y + 2.5), q) + clear(tail, q) + clear(nose, q)) * 0.6 + clear(top, q) + Math.abs(Math.sin(i * 0.3927)) * 0.5 + (Math.cos(i * 0.3927) > 0 ? 0.15 : 0) - up * 0.012; if (v > best) { best = v; eye = q; } }
+  W.finale = { r, t: 0, n: 0, y0: P.pos.y, y1: Math.max(P.pos.y, r.y + 15), wreck: new V3(r.x + s * 2, r.y + 3, r.z + c * 2), eye, s, c, x: r.x, z: r.z, y: r.y, yaw: r.yaw, star: null };
+  HUD.toast('ROAD KILL!', 2.4); Sound.roar();
+}
+const fireTex = canvasTex(64, 64, g => { for (let i = 0; i < 16; i++) { const a = i * 2.4, d = i ? 15 : 0, x = 32 + Math.sin(a) * d, y = 32 + Math.cos(a) * d, r = g.createRadialGradient(x, y, 1, x, y, 15); r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(0.6, 'rgba(255,255,255,.75)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } }, false);
+function blast(x, y, z, size, smoke = true) { // a ball of fire with a white hot middle
+  for (const [c, k, life, thick] of [[0x3a3034, 0.75, 1, 1], [0xff5a10, 1, 0.75, 1], [0xffb830, 0.72, 0.62, 1], [0xfff6d0, 0.42, 0.45, 1]]) { if (k === 0.75 && !smoke) continue; const m = shine(x, y, z, size * k, c, 1, World.group), T = m.material; T.fog = false; m.renderOrder = k === 0.75 ? 3 : 7 - k * 3; if (thick) { T.blending = THREE.NormalBlending; T.map = fireTex; } World.effects.push({ m, v: new V3(rand(-1, 1), k === 0.75 ? 9 : 2, rand(-1, 1)), life, full: life, gravity: 0, glow: size * k }); }
+}
+function stepFinale(dt) {
+  const F = World.finale, P = Player, r = F.r; F.t += dt; P.stateT += dt; P.airT += dt; const t = F.t, g = r.g;
+  P.pos.y = lerp(F.y0, F.y1, smooth(clamp(t / 1.4, 0, 1))) + Math.sin(t * 2.6) * 0.12; P.yaw = turnToward(P.yaw, Math.atan2(F.wreck.x - P.pos.x, F.wreck.z - P.pos.z), 5 * dt);
+  const sink = Math.max(0, t - 0.9), shake = t < 0.9 ? 0.25 : 0.12; if (g.visible) { g.position.set(F.x + rand(-shake, shake), F.y - sink * sink * 4.4, F.z + rand(-shake, shake)); g.rotation.set(-sink * 0.2, F.yaw, sink * 0.24, 'YXZ'); if (sink > 2.2) g.visible = false; }
+  F.n -= dt; if (F.n <= 0 && t < 2.6) { // bang, bang, bang
+    F.n = 0.12; const l = rand(-15, 14), q = Math.atan2(F.eye.x - F.x, F.eye.z - F.z), x = F.x + F.s * l + Math.sin(q) * 4.5, z = F.z + F.c * l + Math.cos(q) * 4.5, y = Math.max(1.5, F.y - sink * sink * 3.4 + rand(5, 12)); puff(x, y, z, 0xffa020, 9, 14); puff(x, y, z, 0xffe060, 5, 9); puff(x, y, z, 0x50505a, 6, 8);
+    blast(x, y, z, rand(11, 17)); Sound.crash(); if (Math.random() < 0.5) Sound.pound(); Cam.shake = 0.45;
+  }
+  if (!F.star && t > 2.35) { addStar(24, F.wreck.x, F.wreck.y, F.wreck.z); F.star = World.stars[World.stars.length - 1]; F.star.live = false; shine(0, 0, 0, 8, 0xffc840, 0.8, F.star.m); F.star.m.traverse(o => { o.renderOrder = 9; }); Sound.appear(); Sound.rumble(); Cam.shake = 0.6; blast(F.wreck.x, F.wreck.y + 3, F.wreck.z, 26, false); puff(F.wreck.x, F.wreck.y, F.wreck.z, 0xffe080, 24, 13); P.set('cheer'); }
+  if (F.star) { const k = clamp((t - 2.35) / 2.1, 0, 1), e = smooth(k), m = F.star.m, a = k * 11, w = Math.sin(k * Math.PI) * 4.5; m.position.set(lerp(F.wreck.x, P.pos.x, e) + Math.sin(a) * w, lerp(F.wreck.y, P.pos.y + 2.5, e) + Math.sin(k * Math.PI) * 6, lerp(F.wreck.z, P.pos.z, e) + Math.cos(a) * w); m.scale.setScalar(lerp(1.7, 0.55, e)); m.rotation.y += 9 * dt; puff(m.position.x, m.position.y, m.position.z, Math.random() < 0.5 ? 0xffd860 : 0xfff4c0, 1, 1.4); if (k >= 1) { puff(P.pos.x, P.pos.y + 2.5, P.pos.z, 0xffe080, 20, 8); Game.getStar(F.star); } }
+}
+function finaleCamera(dt) { // out to the side for the wreck, then in close as the lid comes home
+  const F = World.finale, P = Player, near = F.t > 2.75, k = 1 - Math.exp(-(near ? 3.2 : 4.5) * dt), dx = P.pos.x - F.wreck.x, dz = P.pos.z - F.wreck.z, d = Math.hypot(dx, dz) || 1, m = F.star && F.star.m.position;
+  const goal = near ? new V3(P.pos.x + dx / d * 6 + dz / d * 3.5, P.pos.y + 2.4, P.pos.z + dz / d * 6 - dx / d * 3.5) : F.eye, look = near ? new V3(P.pos.x, P.pos.y + 1.5, P.pos.z).lerp(m, 0.35) : new V3((F.x + P.pos.x) / 2, F.y + 7, (F.z + P.pos.z) / 2);
+  camera.position.lerp(goal, k); Cam.look.lerp(look, k * 1.3); if (Cam.shake > 0) { Cam.shake -= dt; camera.position.x += rand(-1, 1) * Cam.shake * 0.4; camera.position.y += rand(-1, 1) * Cam.shake * 0.4; } camera.lookAt(Cam.look);
 }
 
 /* ---------- one lap ---------- */
@@ -278,7 +323,7 @@ function stepDiner(dt, playing) {
   if (!playing) return;
   lavaBurn(); if (Game.state !== 'play') return;
   for (const t of W.trucks) { if (Math.abs(t.x - P.pos.x) > 24 || Math.abs(t.z - P.pos.z) > 24) continue; runOver(t, dt); if (t.burn) { const [x, l, y] = inTruck(t, P.pos); if (Math.abs(x) < 1.8 && Math.abs(l + 14) < 1.3 && y > 8 && y < 12.2) hurtPlayer(1, t.x, t.z); } }
-  if (W.rig.busy() && W.rig.state !== 'join') { W.rig.touch(dt); if (!W.rig.dead) runOver(W.rig, dt); } barHits(); longHaul();
+  if (W.rig.busy() && W.rig.state !== 'join') { W.rig.touch(dt); if (Game.state !== 'play') return; if (!W.rig.dead) runOver(W.rig, dt); } barHits(); longHaul();
   const H = W.horn; if (W.rig.state === 'parked' && P.ground === H.s) { H.m.scale.y = 0.5; W.rig.wake(); }
 }
 
