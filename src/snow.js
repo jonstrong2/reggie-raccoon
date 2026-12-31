@@ -242,8 +242,8 @@ function updateSled(dt, inX, inZ) {
 /* ---------- enemies ---------- */
 const snowPuff = (x, y, z, n = 14, v = 6) => puff(x, y, z, 0xffffff, n, v);
 class Chucker extends Enemy {                                     // hucks snowballs. Dodge, or tail-flick them back
-  constructor(x, y, z) {
-    super(x, y, z); this.r = 0.85; this.h = 2.9; this.t = rand(0, 1); const root = this.model = new THREE.Group(), b = this.body = pivot(0, 0, 0, root); World.group.add(root);
+  constructor(x, y, z, range = 40) {
+    super(x, y, z); this.range = range; this.r = 0.85; this.h = 2.9; this.t = rand(0, 1); const root = this.model = new THREE.Group(), b = this.body = pivot(0, 0, 0, root); World.group.add(root);
     part(SPH(1, 10, 7), TX.snow, 0, 0.8, 0, b); part(SPH(0.75, 10, 7), TX.snow, 0, 1.95, 0, b); const head = this.head = pivot(0, 2.85, 0, b); part(SPH(0.52, 9, 6), TX.snow, 0, 0, 0, head);
     angryFace(head, 0.12, 0.48, 0.75); part(CONE(0.1, 0.7, 6), TX.carrot, 0, -0.05, 0.78, head).rotation.x = Math.PI / 2; const bk = part(CYL(0.34, 0.46, 0.55, 9), TX.tin, 0, 0.6, -0.05, head); bk.rotation.z = 0.15;
     for (const y of [1.7, 2.1]) part(SPH(0.09, 5, 4), TX.coal, 0, y, 0.73, b); const sc = new THREE.TorusGeometry(0.5, 0.15, 5, 12); sc.rotateX(Math.PI / 2); part(sc, TX.mitten, 0, 2.45, 0, b);
@@ -252,11 +252,11 @@ class Chucker extends Enemy {                                     // hucks snowb
   }
   center() { return new V3(this.pos.x, this.pos.y + 1.7, this.pos.z); }
   think(dt) {
-    const P = Player, d = this.distToPlayer(), eye = this.center().add(new V3(0, 1, 0)), see = d < 40 && d > 2 && Math.abs(P.pos.y - this.pos.y) < 13 && P.state !== 'swim' && rayBlocked(eye, new V3(P.pos.x, P.pos.y + 1.2, P.pos.z)) >= 1; let wind = 0;
+    const P = Player, d = this.distToPlayer(), eye = this.center().add(new V3(0, 1, 0)), see = d < this.range && d > 2 && Math.abs(P.pos.y - this.pos.y) < 13 && P.state !== 'swim' && rayBlocked(eye, new V3(P.pos.x, P.pos.y + 1.2, P.pos.z)) >= 1; let wind = 0;
     if (this.state === 'patrol') { this.face(this.pos.x + Math.sin(Game.time * 0.6 + this.home.x), this.pos.z + 1, dt, 2); if (see && this.t > 0.7) { this.set('telegraph'); this.shots = (this.shots || 0) + 1; } }
     else if (this.state === 'telegraph') {
       this.face(P.pos.x, P.pos.z, dt, 7); wind = Math.min(1, this.t * 2.2);
-      if (this.t > 0.7) { const f = this.center().add(new V3(Math.sin(this.yaw) * 1, 1.1, Math.cos(this.yaw) * 1)), k = 0.3 + (this.shots % 2) * 0.25; throwBall(this, f, new V3(P.pos.x + P.vel.x * k, P.pos.y + 1, P.pos.z + P.vel.z * k), 20, 0xf4f8ff, 14); this.set('cooldown'); }
+      if (this.t > 0.7) { const f = this.center().add(new V3(Math.sin(this.yaw) * 1, 1.1, Math.cos(this.yaw) * 1)), k = 0.3 + (this.shots % 2) * 0.25; throwBall(this, f, new V3(P.pos.x + P.vel.x * k, P.pos.y + 1, P.pos.z + P.vel.z * k), 20, 0x4aa8ff, 14); this.set('cooldown'); }
     } else if (this.t > 1.3) this.set('patrol');
     const fling = this.state === 'cooldown' ? Math.max(0, 1 - this.t * 3) : 0; this.arms[1].rotation.x = -wind * 1.5 + fling * 1.9; this.ball.visible = this.state !== 'cooldown' || this.t > 0.8;
     this.body.position.y = this.state === 'telegraph' ? Math.abs(Math.sin(this.t * 14)) * 0.12 : 0; this.head.rotation.z = Math.sin(Game.time * 2 + this.home.z) * 0.08;
@@ -454,6 +454,7 @@ function stepSnow(dt, playing) {
     if (A.l > 0 && Math.random() < 0.5) { const q = chuteSpot(A.l, rand(-3, 3)); snowPuff(q.x, q.y + 1.5, q.z, 2, 7); } A.roar = (A.roar || 0) - dt; if (A.roar <= 0) { A.roar = 0.5; Sound.noise(0.7, 130, clamp(0.9 - (P.sled ? P.sled.l - A.l : 60) / 60, 0.1, 0.9)); }
     if (playing && P.sled && P.sled.l - A.l < 1) { const q = chuteSpot(P.sled.l, 0); sledOff('BURIED! Back up you go.'); P.set('hurt'); P.vel.set(-q.dz * 9 + q.dx * 6, 9, q.dx * 9 + q.dz * 6); P.jumpType = ''; sledHurt(2); }
   }
+  for (const b of W.balls) if (Math.random() < dt * 28) puff(b.m.position.x, b.m.position.y, b.m.position.z, 0xbfe4ff, 1, 1.2);   // a trail, so a snowball shows up against snow
   stepBalls(dt, playing); rollers(dt, playing); icicles(dt, playing); mittens(dt, playing);
   for (const c of W.crown) if (!c.live && W.boss.dead === false) { c.back -= dt; if (c.back <= 0 && Math.hypot(P.pos.x - c.x, P.pos.z - c.z) > 4 && Math.hypot(W.boss.pos.x - c.x, W.boss.pos.z - c.z) > 5) growPillar(c); }
   // thin ice and crumbling blocks: stand on one too long and it goes
@@ -603,7 +604,7 @@ function buildSnow() {
   /* ---- up the mountain ---- */
   const face = (s, f = 1) => { const p = onPath(s); return Math.atan2(p.up[0] * f, p.up[1] * f); };
   const caps = (s0, s1, n, u = 0) => { for (let i = 0; i < n; i++) { const p = onPath(lerp(s0, s1, n < 2 ? 0 : i / (n - 1)), u); addCap(p.x, p.z, Math.max(p.y, terrainAt(p.x, p.z)) + 0.8); } };
-  const chuck = (s, u) => { const p = onPath(s, u); W.enemies.push(new Chucker(p.x, terrainAt(p.x, p.z), p.z)); };
+  const chuck = (s, u, range = 30) => { const p = onPath(s, u); W.enemies.push(new Chucker(p.x, terrainAt(p.x, p.z), p.z, range)); };
   const can = (s, u) => { const p = onPath(s, u); addCan(p.x, p.z, terrainAt(p.x, p.z)); };
   const gun = (s0, s1, every) => { const p = onPath(s1, -0.5), g = new THREE.Group(); part(SPH(2.6, 12, 8), TX.snow, 0, 1, 0, g); part(CYL(1.5, 1.2, 2.6, 12), TX.tin, 0, 2, 1.7, g).rotation.x = Math.PI / 2; part(CYL(1.2, 1.2, 0.2, 12), TX.coal, 0, 2, 3, g).rotation.x = Math.PI / 2; const f = pivot(0, 3.4, 1, g); angryFace(f, 0, 0.6, 2.2); bake(g); const w = pathW(s1); g.position.set(p.x - p.out[0] * (w - 0.5), p.y, p.z - p.out[1] * (w - 0.5)); g.rotation.y = Math.atan2(-p.up[0], -p.up[1]); W.group.add(g); W.solids.push({ x0: g.position.x - 1.8, x1: g.position.x + 1.8, z0: g.position.z - 1.8, z1: g.position.z + 1.8, y0: p.y - 1, y1: p.y + 3.2, noCam: true, can: true }); W.rollGuns.push({ s0, s1, every, t: 0.6, face: f }); };
   const arch = (s, n) => { // a stone arch across the path with a row of grumps
@@ -621,7 +622,8 @@ function buildSnow() {
   caps(1.58, 1.68, 6); for (const s of [1.71, 1.745, 1.78, 1.82]) addMitten(s, s > 1.76 ? TX.scarf : TX.mitten); caps(1.7, 1.84, 6, 1.5); arch(1.9, 4);
   can(2.02, -6); can(2.05, -6); chuck(2.03, 5); caps(2, 2.06, 4); caps(2.1, 2.17, 4, 2);
   for (const s of [2.216, 2.23, 2.244]) { const p = onPath(s, s === 2.23 ? 1.6 : -1); brittle(p.x, p.y, p.z, 3.2, 1.6, 0.6, 3, TX.ice); }
-  caps(2.29, 2.44, 6); chuck(2.36, 3); arch(2.42, 3);
+  caps(2.29, 2.44, 6); chuck(2.39, 3, 22);   // too short a throw to reach anyone still jumping the blocks
+  arch(2.42, 3);
   climb(1, 1, [-18, 0, 0], ['pole', 'kick', 'pole']); climb(1.5, -1, [0, -18, 0], ['kick', 'pole', 'kick']);
   // ice stairs: a shortcut for good climbers, from low on the first lap to the second
   for (let i = 0; i < 10; i++) { const r = 91.5 - i * 2.02, a = 0.158 * 6.2832 + (i % 2 ? 1.9 : -1.9) / r, x = GL.x + Math.sin(a) * r, z = GL.z + Math.cos(a) * r, top = pathY(0.158) + (i + 1) * 3.85; block(x, top - 5, z, 3.6, 4.7, 3.6, TX.ice, { tile: 4 }); block(x, top - 0.3, z, 3.7, 0.3, 3.7, TX.snow, { tile: 4, ghost: true }); W.solids[W.solids.length - 1].y1 = top; if (i % 3 === 1) addCap(x, z, top + 0.8); }
