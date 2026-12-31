@@ -88,7 +88,7 @@ const Input = {
   keys: {}, pressed: {}, mx: 0, my: 0, pad: false, prevPad: [],
   moveX: 0, moveY: 0, camX: 0, camY: 0, jumpHeld: false, crouchHeld: false
 };
-const KEYMAP = { Space: 'jump', KeyE: 'attack', ShiftLeft: 'crouch', ShiftRight: 'crouch', KeyC: 'crouch', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute', KeyF: 'fps' };
+const KEYMAP = { Space: 'jump', KeyE: 'attack', ShiftLeft: 'crouch', ShiftRight: 'crouch', KeyC: 'crouch', KeyJ: 'attack', KeyK: 'grab', KeyL: 'grind', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute', KeyF: 'fps' };
 addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'Enter' || e.code.startsWith('Arrow')) e.preventDefault();
   if (!Input.keys[e.code] && KEYMAP[e.code]) Input.pressed[KEYMAP[e.code]] = true;
@@ -111,6 +111,7 @@ function pollInput() {
   let x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
   let y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
   let camX = (k.KeyR ? 1 : 0) - (k.KeyQ ? 1 : 0), camY = 0;
+  let spin = camX, grab = !!k.KeyK, camR = 0;
   let jump = !!k.Space, crouch = !!(k.ShiftLeft || k.ShiftRight || k.KeyC);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = [...pads].find(p => p && p.connected);
@@ -122,7 +123,8 @@ function pollInput() {
     if (b.some(Boolean) || lx || ly || rx) Input.pad = true;
     x += lx + (b[15] ? 1 : 0) - (b[14] ? 1 : 0);
     y += -ly + (b[12] ? 1 : 0) - (b[13] ? 1 : 0);
-    camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry;
+    camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; spin += (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camR = rx; grab = grab || b[1];
+    if (edge(1)) Input.pressed.grab = true; if (edge(3)) Input.pressed.grind = true; if (edge(6) || edge(7)) Input.pressed.drop = true;
     jump = jump || b[0]; crouch = crouch || b[1] || b[6] || b[7];
     if (edge(0)) Input.pressed.jump = true;
     if (edge(2) || edge(3)) Input.pressed.attack = true;
@@ -133,7 +135,7 @@ function pollInput() {
     Input.prevPad = b;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
-  Input.moveX = x; Input.moveY = y; Input.camX = camX; Input.camY = camY;
+  Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab;
   Input.jumpHeld = jump; Input.crouchHeld = crouch;
 }
 

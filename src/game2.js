@@ -122,7 +122,7 @@ function animateReggie(dt) {
   if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
 
   R.root.position.copy(P.pos);
-  R.root.rotation.y = P.yaw;
+  R.root.rotation.set(0, P.yaw, 0);
   R.body.position.y = hipY;
   const snap = P.whipT > 0 || P.jumpType === 'triple' || P.jumpType === 'side' || P.state === 'pound' || P.state === 'rollout' || P.state === 'handstand' || P.state === 'eject' || P.state === 'ragdoll' || P.state === 'getup';
   const k = snap ? 1 : 1 - Math.exp(-18 * dt);
@@ -143,6 +143,7 @@ function animateReggie(dt) {
   R.tail[0].scale.setScalar(P.whipT > 0 ? 1.35 : 1);
   R.root.visible = !(P.invuln > 0 && P.state !== 'hurt' && Math.floor(t * 18) % 2);
 
+  poseSkate(dt);
   const g = groundAt(P.pos.x, P.pos.y, P.pos.z, 0.2);
   const wet = waterAt(P.pos.x, P.pos.z); blob.visible = g.h > -Infinity && !(wet && wet.y > g.h + 0.2 && World.level === 2);
   if (blob.visible) {
@@ -403,6 +404,7 @@ function groundJump(inX, inZ, mag, sp) {
 function hurtPlayer(dmg, fromX, fromZ) {
   const P = Player;
   if (P.invuln > 0 || Game.state !== 'play') return false;
+  if (P.sk) { if (P.whipT > 0) return false; bail('OUCH!', dmg); return true; }   // on the lid a trick shrugs it off; without one he is off
   P.health = Math.max(0, P.health - dmg); Sound.hurt(); HUD.hurt();
   const dx = P.pos.x - fromX, dz = P.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
   P.vel.set(dx / d * 7, 8, dz / d * 7); P.set('hurt'); P.invuln = 1.6; P.whipT = 0; P.ground = null; P.jumpType = '';
@@ -439,6 +441,7 @@ function updatePlayer(dt, camYaw) {
   P.poleCd -= dt;
   if (P.state === 'swim') { updateSwim(dt); return; }
   if (P.state === 'fin') { rideFin(dt); return; }
+  if (P.state === 'skate') { rideSkate(dt); return; }
   if (P.state === 'flush') { World.level === 3 ? updateSled(dt, inX, inZ) : updateFlush(dt, inX, inZ); return; }
   if (World.ride && World.ride(P)) return;
   if (P.state === 'ground' && World.slide && !P.ground && World.slide(P.pos.x, P.pos.z)) { P.set('flush'); updateFlush(dt, inX, inZ); return; }
@@ -1064,6 +1067,7 @@ function updateCamera(dt, snap) {
     Cam.pitch += ((P.under ? 0.16 - P.pitch * 0.55 : 0.3) - Cam.pitch) * Math.min(1, 2 * dt);
   }
   if (P.state === 'flush' || (P.jumpType === 'flush' && World.level === 2)) { Cam.yaw += angDiff(Math.atan2(P.vel.x, P.vel.z), Cam.yaw) * Math.min(1, 3.4 * dt); Cam.pitch += (0.36 - Cam.pitch) * Math.min(1, 2 * dt); }
+  if (P.sk) skateCamera(dt);
   if (World.boss && World.boss.awake && Cam.idle > 0.8) { const b = World.boss.pos; Cam.yaw += angDiff(Math.atan2(b.x - P.pos.x, b.z - P.pos.z), Cam.yaw) * Math.min(1, 1.8 * dt); }
   const tgt = new V3(P.pos.x, P.pos.y + 1.4, P.pos.z);
   if (snap) Cam.look.copy(tgt);
@@ -1096,15 +1100,15 @@ const HUD = {
   update(dt) {
     Mood8.update(dt); this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
     $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 2);
-    const H = Player.health, inLevel = Game.where !== 'hub', sewer = World.level === 2, snow = World.level === 3;
+    const H = Player.health, inLevel = Game.where !== 'hub', riding = !!Player.sk, sewer = World.level === 2, snow = World.level === 3;
     $('dialwrap').style.filter = Player.under && H <= 2 && Game.time % 0.5 < 0.25 ? 'brightness(1.9)' : '';
-    const key = [H, Game.lives, World.capCount, World.sliceCount, World.level, World.valves.filter(v => v.on).length, snow && World.gemCount, stars.join(), inLevel, Input.pad].join('|');
+    const key = [H, Game.lives, World.capCount, World.sliceCount, World.level, World.valves.filter(v => v.on).length, snow && World.gemCount, stars.join(), inLevel, riding, Input.pad].join('|');
     if (key === this.last) return; this.last = key;
     $('lives').textContent = 'x ' + Game.lives;
     const two = n => String(n).padStart(2, '0');
     $('caps').textContent = 'x ' + two(World.capCount);
     $('pie').textContent = snow ? World.gemCount + '/5' : sewer ? World.valves.filter(v => v.on).length + '/3' : World.sliceCount + '/8'; $('pie').previousElementSibling.textContent = snow ? '◆' : sewer ? '⊕' : World.level === 6 ? '●' : '▼'; $('pie').previousElementSibling.style.color = snow ? '#ff7ad0' : World.level === 5 ? '#ff5a18' : World.level === 6 ? '#b48cff' : '';
-    $('pierow').style.display = $('caprow').style.display = inLevel ? '' : 'none';
+    $('pierow').style.display = inLevel ? '' : 'none'; $('caprow').style.display = inLevel || riding ? '' : 'none';
     $('starcount').textContent = 'x ' + two(stars.filter(Boolean).length);
   }
 };
@@ -1122,7 +1126,7 @@ const Game = {
       });
     }
     where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : buildLevel();
-    this.where = where; scene.add(World.group); setMood(World.day);
+    if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
@@ -1214,6 +1218,7 @@ const Game = {
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
       if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(stars.every(Boolean) ? 'ALL ' + STAR_NAMES.length + ' LIDS! Legend.' : starsIn(lv) === 5 ? 'All 5 lids in this level!' : 'Lid saved!', 4); }
     }
+    stepSkate(dt, this.state === 'play');
     if (World.level === 2) stepSewer(dt, this.state === 'play');
     if (World.level === 3) stepSnow(dt, this.state === 'play');
     if (World.level === 4) stepDump(dt, this.state === 'play');
@@ -1270,7 +1275,8 @@ const Game = {
   collect() {
     const P = Player, near = (p, r) => Math.abs(p.x - P.pos.x) < r && Math.abs(p.z - P.pos.z) < r && p.y - P.pos.y > -0.6 && p.y - P.pos.y < 2.1;
     for (const c of World.caps) if (c.live && !(c.wait > 0) && near(c.m.position, 0.9)) {
-      c.live = false; c.m.visible = false; World.capCount++; Sound.cap(); P.health = Math.min(CFG.maxHealth, P.health + 1);
+      c.live = false; c.m.visible = false; Sound.cap(); if (!c.free) World.capCount++; P.health = Math.min(CFG.maxHealth, P.health + 1);
+      if (c.free || !World.level) continue;                 // the hundred only counts inside a level, and not for endless tricks
       if (World.capCount === 100 && World.level >= 3) { this.lives++; Sound.appear(); HUD.toast('100 caps! Extra life!', 3); }
       else if (World.capCount === 100) World.enemyStar(World.level === 2 ? 9 : 1, P.pos.x, P.pos.y + 3.2, P.pos.z, '100 caps!');
     }
