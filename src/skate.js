@@ -26,18 +26,18 @@ function lidModel() {
 let boardGlow = null, boardTail = null;
 
 /* ---------- items in cans ---------- */
-function itemCan(x, z, y) {
-  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, drop: null, refill: false, refills: 0 }; (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
+function itemCan(x, z, y, kind = 'lid') {
+  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, kind, drop: null, refill: false, refills: 0 }; (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
 }
-function dropBoard(it, x, y, z) { it.drop = lidModel(); it.drop.position.set(x, y + 0.9, z); it.drop.userData.y = y + 0.9; it.drop.userData.wait = 0.5; World.group.add(it.drop); }
+function dropBoard(it, x, y, z) { it.drop = lootModel(it.kind); it.drop.position.set(x, y + 0.9, z); it.drop.userData.y = y + 0.9; it.drop.userData.wait = 0.5; World.group.add(it.drop); }
 function stepItems(dt, playing) {
   const W = World, P = Player; if (!W.items) return;
   for (const it of W.items) {
     if (!it.can.live && !it.used) { it.used = true; if (it.refills++) for (const c of W.caps.slice(-5)) c.free = true; Sound.appear();   // caps from a refill heal, but the hundred has to be earned
       dropBoard(it, it.can.x, it.can.y, it.can.z); }
     if (it.drop) { const d = it.drop, u = d.userData; u.wait -= dt; d.rotation.y += dt * 3; d.rotation.z = 0.45; d.position.y = u.y + Math.sin(Game.time * 3) * 0.12;
-      if (playing && u.wait < 0 && !P.sk && ['ground', 'air', 'slide', 'dive', 'rollout', 'swim'].includes(P.state) && Math.hypot(P.pos.x - d.position.x, P.pos.z - d.position.z) < 1.5 && Math.abs(P.pos.y + 0.8 - d.position.y) < (P.state === 'swim' ? 2.6 : 1.8)) { W.group.remove(d); it.drop = null; W.board = it; mount(); } }
-    else if (it.refill && it.used && W.board !== it) { if (Math.hypot(P.pos.x - it.can.x, P.pos.z - it.can.z) > 2.5) { it.used = false; it.can.live = true; W.group.add(it.can.g); W.solids.push(it.can.solid); puff(it.can.x, it.can.y + 1, it.can.z, 0xffe080, 12, 5); } }
+      if (playing && u.wait < 0 && !P.sk && ['ground', 'air', 'slide', 'dive', 'rollout', 'swim'].includes(P.state) && Math.hypot(P.pos.x - d.position.x, P.pos.z - d.position.z) < 1.5 && Math.abs(P.pos.y + 0.8 - d.position.y) < (P.state === 'swim' ? 2.6 : 1.8)) { W.group.remove(d); it.drop = null; if (it.kind === 'lid') { P.item = null; W.board = it; mount(); } else takeItem(it); } }
+    else if (it.refill && it.used && W.board !== it && P.item !== it) { if (Math.hypot(P.pos.x - it.can.x, P.pos.z - it.can.z) > 2.5) { it.used = false; it.can.live = true; W.group.add(it.can.g); W.solids.push(it.can.solid); puff(it.can.x, it.can.y + 1, it.can.z, 0xffe080, 12, 5); } }
   }
 }
 
@@ -300,8 +300,8 @@ class Dummy extends Enemy {
 }
 function stepSkate(dt, playing) {
   const P = Player; if (P.sk && P.state !== 'skate') { if (P.state === 'air' && P.jumpType === 'bounce') { P.state = 'skate'; P.jumpType = ''; const y = P.vel.y; takeOff(); P.vel.y = Math.min(y, 11); } else { World.board = null; unmount(); } }
-  stepItems(dt, playing); if (World.items) lureCaps(dt);
+  stepItems(dt, playing); stepBolts(dt); showItem(); if (World.items) lureCaps(dt);
 }
 function skateSpot() { // the test spot on the street: two ramps facing each other, a rail, a can and some dummies
-  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).refill = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
+  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).refill = true; itemCan(-9, 70, undefined, 'jet').refill = true; itemCan(9, 82, undefined, 'wand').refill = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
 }

@@ -57,6 +57,9 @@ li.got{color:#ffd428;background:#3a2c14}
 #starlist.all li{font-size:1.8vh;padding:.5vh .9vh;margin:0}#starlist.all li span{font-size:1.7vh;line-height:1.15}
 #starlist.all li.head{text-align:center;background:none;color:#fff}
 #starlist li.secret{grid-column:1/-1;grid-row:8;display:flex;justify-content:space-between;color:#e8d8ff;background:#3a2460}
+#item{display:none;position:absolute;left:2vh;top:11vh;align-items:center;gap:1vh;font-size:2.8vh;color:#fff;text-shadow:0 .3vh 0 #141018,0 0 .5vh #141018}
+#item.jet,#item.wand{display:flex}#item.jet b::before{content:'JET'}#item.wand b::before{content:'✦ WAND';color:#8fdcff}
+#item i{display:none;width:18vh;height:2.2vh;border:.35vh solid #141018;border-radius:1.2vh;background:#2a2238;overflow:hidden}#item.jet i{display:block}#item u{display:block;height:100%}
 small{font:bold 1.8vh Arial;opacity:.8}
 </style>
 </head>
@@ -65,6 +68,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
 <div id="hud" style="display:none">
   <div id="tl"><canvas id="face" width="64" height="64"></canvas><span class="o" id="lives">x 3</span></div>
   <div id="dialwrap"><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div><canvas id="mood" width="128" height="128"></canvas><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div></div>
+  <div id="item"><b></b><i><u id="fuel"></u></i></div>
   <div id="tr">
     <div class="o" id="caprow"><b>◉</b> <span id="caps">x 00</span></div>
     <div class="o" id="starrow"><b class="lid"></b> <span id="starcount">x 00</span></div>
@@ -6167,6 +6171,7 @@ function animateReggie(dt) {
     if (P.jumpType === 'long') { bx = 1.05; armA = armB = -2.7; legA = 0.5; legB = 0.9; }
     else if (P.jumpType === 'triple') { bx = clamp(P.airT / 0.7, 0, 1) * Math.PI * 2; armA = armB = -1.4; legA = legB = -1.1; }
     else if (P.jumpType === 'side') { bx = -clamp(P.airT / 0.65, 0, 1) * Math.PI * 2; by = clamp(P.airT / 0.65, 0, 1) * Math.PI * 2; armOut = 1.5; legA = legB = -0.7; }
+    else if (P.jumpType === 'jet') { bx = 0.22; legA = 0.35 + Math.sin(t * 22) * 0.06; legB = 0.15; armA = armB = 0.5; armOut = 0.75; }
     else { legA = -0.9; legB = 0.3; armB = up ? -2.8 : -0.4; armOut = up ? 0.4 : 1.3; bx = 0.1; }
     if (P.state === 'wall') { bx = -0.15; armA = armB = -2.4; legA = -1; legB = -0.4; armOut = 0.6; }
   } else if (P.state === 'pound') {
@@ -6195,7 +6200,8 @@ function animateReggie(dt) {
   else if (P.state === 'flush') { hipY = 0.42; bx = -0.35 + Math.sin(t * 9) * 0.05; legA = -1.5 + Math.sin(t * 11) * 0.12; legB = -1.5 - Math.sin(t * 11) * 0.12; armA = armB = -2.5 + Math.sin(t * 8) * 0.3; armOut = 0.9; bz = -Input.moveX * 0.35; }
   else if (P.state === 'star') { armB = -3.0; armA = 0.3; armOut = 0.45; legA = 0.1; legB = -0.1; bz = 0.06; }
   if (World.binned) { armA = armB = -1.6; armOut = 0.15; }
-  if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
+  if (P.whipT > 0 && P.item && P.item.kind === 'wand') { armB = -1.75; }
+  else if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
 
   R.root.position.copy(P.pos);
   R.root.rotation.set(0, P.yaw, 0);
@@ -6241,7 +6247,7 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0 });
   }
 };
 /* ---------- pole climbing ---------- */
@@ -6343,7 +6349,7 @@ function updateSwim(dt) {
     P.strokeT = 0; Sound.stroke(); if (!up) bubbles(3);
   } else if (I.jumpHeld && P.strokeT > 0.5) P.swimV += (SWIM.kick - P.swimV) * Math.min(1, 4 * dt);
   else P.swimV = Math.max(0, P.swimV - (4 + P.swimV * 0.35) * dt);
-  if (I.pressed.attack && P.whipCd <= 0) { P.whipT = 0.42; P.whipCd = 0.55; Sound.whip(); }
+  if (I.pressed.attack && P.whipCd <= 0) whip();
   P.sink *= Math.exp(-3 * dt);
   const cp = Math.cos(P.pitch) * P.swimV; setSpeed(P, P.yaw, cp);
   P.vel.y = Math.sin(P.pitch) * P.swimV + P.sink + (P.swimV < 1.5 ? 0.7 : 0);
@@ -6483,7 +6489,7 @@ function hurtPlayer(dmg, fromX, fromZ) {
   const P = Player;
   if (P.invuln > 0 || Game.state !== 'play') return false;
   if (P.sk) { if (P.whipT > 0) return false; bail('OUCH!', dmg); return true; }   // on the lid a trick shrugs it off; without one he is off
-  P.health = Math.max(0, P.health - dmg); Sound.hurt(); HUD.hurt();
+  P.health = Math.max(0, P.health - dmg); Sound.hurt(); HUD.hurt(); if (P.item) loseItem();
   const dx = P.pos.x - fromX, dz = P.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
   P.vel.set(dx / d * 7, 8, dz / d * 7); P.set('hurt'); P.invuln = 1.6; P.whipT = 0; P.ground = null; P.jumpType = '';
   if (P.health <= 0) Game.die();
@@ -6581,7 +6587,7 @@ function updatePlayer(dt, camYaw) {
     }
     // a little help staying on a power line
     if (P.ground && P.ground.wire) { P.pos.x += (P.ground.px - P.pos.x) * 4 * dt; P.pos.z += (P.ground.pz - P.pos.z) * 4 * dt; }
-    if (I.pressed.attack && P.whipCd <= 0) { P.whipT = 0.42; P.whipCd = 0.55; Sound.whip(); }
+    if (I.pressed.attack && P.whipCd <= 0) whip();
     if (P.buffer > 0) groundJump(inX, inZ, mag, Math.hypot(P.vel.x, P.vel.z));
     else P.vel.y = 0;
   } else if (P.state === 'air') {
@@ -6599,7 +6605,7 @@ function updatePlayer(dt, camYaw) {
     let g = P.vel.y > 0 ? CFG.gravity : CFG.fallGravity;
     if (P.jumpType === 'long' || P.jumpType === 'flush') g = CFG.longJump.gravity;
     else if (P.vel.y > 4 && !I.jumpHeld && (P.jumpType === 'single' || P.jumpType === 'double')) g *= 2.1;
-    P.vel.y = Math.max(-CFG.maxFall, P.vel.y - g * World.grav * dt);
+    P.vel.y = Math.max(-CFG.maxFall, P.vel.y - g * World.grav * dt); jetPush(dt, g);
     if (I.pressed.crouch && P.airT > 0.08) { P.set('pound'); P.vel.set(0, 0, 0); P.jumpType = ''; P.whipT = 0; Sound.whip(); }
     else if (I.pressed.attack && P.jumpType !== 'dive') {
       if (mag > 0.1) P.yaw = inYaw;
@@ -6660,7 +6666,7 @@ function updatePlayer(dt, camYaw) {
   if (wall) {
     const into = P.vel.x * wall.x + P.vel.z * wall.z;
     if (into < 0) {
-      if (P.state === 'air' && into < -3.5 && P.airT > 0.08) {
+      if (P.state === 'air' && !(P.jetT > 0) && into < -3.5 && P.airT > 0.08) {
         const ahead = P.pos.y + 0.6;
         const same = P.lastWall && P.lastWall.x * wall.x + P.lastWall.z * wall.z > 0.9;
         if (!same && !(P.ledgeCd <= 0 && (findLedge(P) || risingToLedge(P))) && groundAt(P.pos.x, ahead - CFG.step, P.pos.z).h < P.pos.y - 0.5) {
@@ -9746,6 +9752,7 @@ function bayRocks() {
   rock(-8, 1.3, -119, 11, 10, -36); rock(36, 9, -112, 6, 6, -36); rock(-30, 6, -108, 5, 5, -36); rock(44, 3.4, 40, 6, 6); rock(-42, 2, 52, 5, 5);
   for (const [x, z, r] of [[52, 72, 2.4], [-36, 76, 2.6], [-60, 58, 2.2], [-76, 34, 1.9], [-78, 10, 1.6], [-77, -6, 2], [-92, -30, 3], [-96, 14, 3.2], [-100, -8, 2.6], [-88, -44, 3], [-90, -76, 3.4], [-78, -112, 3], [100, 48, 3], [115, 30, 3.4], [113, -30, 3.6], [110, -48, 3], [104, -94, 3.4], [66, 74, 2.4], [-30, 96, 3], [36, 100, 3.4], [-70, 86, 3]]) boulder(x, z, r);
   for (const [x, z, h] of [[-104, -60, 11], [-100, -88, 13], [-96, 66, 12], [-72, 98, 10], [20, 106, 11], [60, 96, 13], [88, 74, 11], [116, 8, 9], [98, -112, 8]]) tree(x, z, h);
+  itemCan(-70, -106, H(-70, -106));      // a lid board, way out on the headland across the mouth from the lighthouse
   for (const [x, z] of [[-24, 88], [30, 84], [-104, 26], [96, 52], [-94, -56], [96, -36]]) addCan(x, z, H(x, z));
   // kelp, coral and starfish on the bottom
   for (let i = 0, n = 0; i < 900 && n < 190; i++) { const a = srand() * 6.283, r = 14 + srand() * 58, x = Math.sin(a) * r, z = Math.cos(a) * r - (Math.cos(a) < 0 ? BAY.len : srand() * 30), y = H(x, z); if (y > -5 || y < -33 || Math.hypot(x - BAY.ship[0], (z - BAY.ship[1]) / 2) < 15) continue; n++;
@@ -9865,7 +9872,8 @@ function stepDolphin(dt, playing) { // when nobody is on him
   const W = World, D = W.dolphin, P = Player, on = !!W.lamp.lit; D.m.visible = on; if (!on) return;
   if (D.rider && P.state !== 'fin') { D.rider = false; D.cool = 1.5; }
   D.t = (D.t || 0) + dt; D.cool -= dt;
-  if (!D.rider) {
+  if (playing && dolphinShow(D, dt)) { }
+  else if (!D.rider) {
     const dx = P.pos.x - D.pos.x, dz = P.pos.z - D.pos.z, d = Math.hypot(dx, dz), up = P.pos.y - D.pos.y, close = P.state === 'swim' && d < 12 && Math.abs(up) < 8;
     D.v += ((close ? 1.4 : 7) - D.v) * Math.min(1, 2 * dt);
     if (D.air) { D.vy -= 26 * dt; D.pos.y += D.vy * dt; D.pitch = Math.atan2(D.vy, 9); if (D.pos.y < -1.6 && D.vy < 0) { D.air = false; splash(D.pos.x, BAY.water, D.pos.z, 10); } }
@@ -9875,7 +9883,20 @@ function stepDolphin(dt, playing) { // when nobody is on him
     if (playing && P.state === 'swim' && D.cool < 0 && !W.binned && d < 3 && up > -1 && up < 3.6 && !D.air) { D.hold += dt; HUD.toast('Hang on...', 0.2); if (D.hold > 0.7) { D.hold = 0; D.rider = true; D.v = 12; D.pitch = 0; P.set('fin'); P.whipT = 0; Sound.chirp(); Sound.double(); if (W.ringN < 6) HUD.toast('Swim him through 6 rings! Jump goes faster, crouch lets go', 5); } } else D.hold = Math.max(0, D.hold - dt);
   }
   for (const r of W.rings) { r.m.visible = D.rider && W.ringN < 6 && !r.got; if (r.m.visible) { const k = 1 + Math.sin(Game.time * 4 + r.x) * 0.04; r.m.scale.set(k, k, 1); } }
-  wag(D.m, D.t * (D.rider ? 13 : 7), D.air ? 0.4 : 1); D.m.position.copy(D.pos); D.m.rotation.set(-D.pitch, D.yaw, 0, 'YXZ');
+  wag(D.m, D.t * (D.rider ? 13 : 7), D.air ? 0.4 : 1); D.m.position.copy(D.pos); D.m.rotation.set(-D.pitch, D.yaw, D.roll || 0, 'YXZ');
+}
+// Somebody is skating on his bay! He races over, circles, and leaps across the front of the lid, and now and then right over his head.
+function dolphinShow(D, dt) {
+  const P = Player, S = P.sk, deep = (x, z) => bayHeight(x, z) < -3.4, on = S && !D.rider && P.pos.y < 6 && (S.wet || S.mode === 'air') && deep(P.pos.x, P.pos.z);
+  D.fun = clamp((D.fun || 0) + (on ? dt : -dt), 0, 1.2); if (!on && !D.air || D.fun <= 0 || !S) { if (!D.air || !D.show) { D.show = false; D.roll = 0; return false; } }
+  if (!D.show) { if (D.fun < 0.6) return false; D.show = true; D.phi = Math.PI * 1.5; D.leaps = 0; D.near = false; D.hold = 0; Sound.chirp(); }
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), over = D.leaps % 3 === 2, ahead = (over ? 1.5 : 7) + (over ? 5 : 6) * (Math.sin(D.phi) - 1) * 0.6, side = Math.cos(D.phi) * 9;
+  let tx = P.pos.x + fx * ahead - fz * side, tz = P.pos.z + fz * ahead + fx * side; if (!deep(tx, tz) && !D.air) { tx = P.pos.x - fx * 7; tz = P.pos.z - fz * 7; if (!deep(tx, tz)) { tx = D.pos.x; tz = D.pos.z; } }
+  const dx = tx - D.pos.x, dz = tz - D.pos.z, d = Math.hypot(dx, dz); D.near = d < (D.near ? 9 : 3); if (D.near) D.phi += 2.2 * dt;
+  const go = Math.min(d * 7, D.near ? 40 : 27) * dt, k = d > 0.01 ? go / d : 0, mx = dx * Math.min(1, k), mz = dz * Math.min(1, k); if (deep(D.pos.x + mx, D.pos.z + mz)) { D.pos.x += mx; D.pos.z += mz; } const sp = Math.hypot(mx, mz) / dt; if (sp > 1.5) D.yaw = turnToward(D.yaw, Math.atan2(mx, mz), 7 * dt); D.v = clamp(sp, 5, 14);
+  if (D.air) { D.vy -= 26 * dt; D.pos.y += D.vy * dt; D.pitch = Math.atan2(D.vy, Math.max(9, sp)); D.roll = D.leaps % 3 === 1 ? smooth(clamp((D.vy0 - D.vy) / (2 * D.vy0), 0, 1)) * Math.PI * 2 : 0; if (D.pos.y < -1.6 && D.vy < 0) { D.air = false; D.roll = 0; D.leaps++; splash(D.pos.x, BAY.water, D.pos.z, 14); Sound.splash(); } }
+  else { D.pos.y += clamp(-1.5 - D.pos.y, -6 * dt, 6 * dt); D.pitch += -D.pitch * Math.min(1, 5 * dt); const q = ((D.phi % 6.2832) + 6.2832) % 6.2832; const land = over ? 1.5 : 7; if (D.near && q > 0.4 && q < 1.1 && deep(tx, tz) && deep(P.pos.x + P.vel.x * 1.2 + fx * land + fz * 9, P.pos.z + P.vel.z * 1.2 + fz * land - fx * 9)) { D.air = true; D.vy = D.vy0 = over ? 19 : 15.5; splash(D.pos.x, BAY.water, D.pos.z, 12); Sound.chirp(); } }
+  return true;
 }
 function rideFin(dt) { // he steers now
   const W = World, D = W.dolphin, P = Player, I = Input, w = BAY.water, fast = I.jumpHeld; P.buffer = 0;
@@ -10064,18 +10085,18 @@ function lidModel() {
 let boardGlow = null, boardTail = null;
 
 /* ---------- items in cans ---------- */
-function itemCan(x, z, y) {
-  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, drop: null, refill: false, refills: 0 }; (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
+function itemCan(x, z, y, kind = 'lid') {
+  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, kind, drop: null, refill: false, refills: 0 }; (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
 }
-function dropBoard(it, x, y, z) { it.drop = lidModel(); it.drop.position.set(x, y + 0.9, z); it.drop.userData.y = y + 0.9; it.drop.userData.wait = 0.5; World.group.add(it.drop); }
+function dropBoard(it, x, y, z) { it.drop = lootModel(it.kind); it.drop.position.set(x, y + 0.9, z); it.drop.userData.y = y + 0.9; it.drop.userData.wait = 0.5; World.group.add(it.drop); }
 function stepItems(dt, playing) {
   const W = World, P = Player; if (!W.items) return;
   for (const it of W.items) {
     if (!it.can.live && !it.used) { it.used = true; if (it.refills++) for (const c of W.caps.slice(-5)) c.free = true; Sound.appear();   // caps from a refill heal, but the hundred has to be earned
       dropBoard(it, it.can.x, it.can.y, it.can.z); }
     if (it.drop) { const d = it.drop, u = d.userData; u.wait -= dt; d.rotation.y += dt * 3; d.rotation.z = 0.45; d.position.y = u.y + Math.sin(Game.time * 3) * 0.12;
-      if (playing && u.wait < 0 && !P.sk && ['ground', 'air', 'slide', 'dive', 'rollout', 'swim'].includes(P.state) && Math.hypot(P.pos.x - d.position.x, P.pos.z - d.position.z) < 1.5 && Math.abs(P.pos.y + 0.8 - d.position.y) < (P.state === 'swim' ? 2.6 : 1.8)) { W.group.remove(d); it.drop = null; W.board = it; mount(); } }
-    else if (it.refill && it.used && W.board !== it) { if (Math.hypot(P.pos.x - it.can.x, P.pos.z - it.can.z) > 2.5) { it.used = false; it.can.live = true; W.group.add(it.can.g); W.solids.push(it.can.solid); puff(it.can.x, it.can.y + 1, it.can.z, 0xffe080, 12, 5); } }
+      if (playing && u.wait < 0 && !P.sk && ['ground', 'air', 'slide', 'dive', 'rollout', 'swim'].includes(P.state) && Math.hypot(P.pos.x - d.position.x, P.pos.z - d.position.z) < 1.5 && Math.abs(P.pos.y + 0.8 - d.position.y) < (P.state === 'swim' ? 2.6 : 1.8)) { W.group.remove(d); it.drop = null; if (it.kind === 'lid') { P.item = null; W.board = it; mount(); } else takeItem(it); } }
+    else if (it.refill && it.used && W.board !== it && P.item !== it) { if (Math.hypot(P.pos.x - it.can.x, P.pos.z - it.can.z) > 2.5) { it.used = false; it.can.live = true; W.group.add(it.can.g); W.solids.push(it.can.solid); puff(it.can.x, it.can.y + 1, it.can.z, 0xffe080, 12, 5); } }
   }
 }
 
@@ -10338,10 +10359,10 @@ class Dummy extends Enemy {
 }
 function stepSkate(dt, playing) {
   const P = Player; if (P.sk && P.state !== 'skate') { if (P.state === 'air' && P.jumpType === 'bounce') { P.state = 'skate'; P.jumpType = ''; const y = P.vel.y; takeOff(); P.vel.y = Math.min(y, 11); } else { World.board = null; unmount(); } }
-  stepItems(dt, playing); if (World.items) lureCaps(dt);
+  stepItems(dt, playing); stepBolts(dt); showItem(); if (World.items) lureCaps(dt);
 }
 function skateSpot() { // the test spot on the street: two ramps facing each other, a rail, a can and some dummies
-  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).refill = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
+  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).refill = true; itemCan(-9, 70, undefined, 'jet').refill = true; itemCan(9, 82, undefined, 'wand').refill = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
 }
 /* ================== BOSS MUSIC, REPO MAN, RAT RACE =================== */
 // Is he in the middle of a big fight right now? The boss song fades in for it, and out again when it ends or he runs off.
@@ -10463,6 +10484,64 @@ function stepRace(dt, playing) {
   } else if (Q.state === 'lost') { r.position.y = inSoup(r.position.x, r.position.z) + Math.abs(Math.sin(Game.time * 8)) * 0.4; if (Q.t > 3.5) { puff(r.position.x, 1.5, r.position.z, 0xb3ab2c, 10, 4); Q.told = false; home(); } }
   else if (Q.s < Q.path.len) { run = 0.6; Q.s += 5 * dt; const a = Q.path.spot(Q.s); r.position.set(a[0], inSoup(...a), a[1]); }
   Q.anim += dt * 17 * run; Q.m.legs.forEach((l, i) => l.rotation.x = Math.sin(Q.anim + (i % 3 ? Math.PI : 0)) * 0.8 * run); Q.m.tail.rotation.y = Math.sin(Game.time * 7) * 0.5; r.visible = Math.hypot(P.pos.x - r.position.x, P.pos.z - r.position.z) < 75;
+}
+/* ================== THE JETPACK AND THE WAND ========================= */
+// itemCan(x, z, y, kind): 'lid', 'jet' or 'wand'. One at a time: a new one takes the old one's place, and a hit from an enemy costs it.
+const JET = { tank: 4, climb: 3.6 }, WAND = { range: 20, speed: 27, wait: 0.36 };
+const itemKind = () => Player.item ? Player.item.kind : '';
+function jetModel() { // two shaken-up soda cans and a lot of tape
+  const g = new THREE.Group(), put = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, flat(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  for (const s of [-1, 1]) { put(CYL(0.17, 0.17, 0.5, 12), s < 0 ? 0x2a9ad8 : 0xe8642c, s * 0.19, 0, 0); put(CYL(0.175, 0.175, 0.09, 12), 0xf6f0e0, s * 0.19, 0.05, 0); put(CYL(0.12, 0.17, 0.07, 12), 0xc8ccd4, s * 0.19, 0.28, 0); put(CYL(0.08, 0.14, 0.13, 10), 0x7a7e88, s * 0.19, -0.31, 0); }
+  put(BOX(0.74, 0.12, 0.37), 0x9a9ea8, 0, -0.12, 0); put(BOX(0.2, 0.3, 0.1), 0x4a4650, 0, 0.02, 0.12); return g;
+}
+function wandModel() { // a chewed stick with a cold blue spark that will not go out
+  const g = new THREE.Group(), stick = new THREE.Mesh(CYL(0.035, 0.05, 0.62, 6), flat(0x6a4526)); stick.castShadow = true; g.add(stick);
+  const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), new THREE.MeshBasicMaterial({ color: 0xc8f4ff })); tip.position.y = 0.4; tip.userData.live = true; g.add(tip);
+  const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0x38a8ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); q.position.y = 0.4; q.scale.setScalar(0.9); g.add(q); return g;
+}
+function lootModel(kind) {
+  if (kind === 'lid') return lidModel(); const g = new THREE.Group(), m = kind === 'jet' ? jetModel() : wandModel(); m.scale.setScalar(kind === 'jet' ? 1.6 : 1.9); g.add(m);
+  const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: kind === 'jet' ? 0xff9a40 : 0x38a8ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); q.scale.setScalar(3); g.add(q); return g;
+}
+const worn = { jet: jetModel(), wand: wandModel() }; worn.jet.position.set(0, 0.3, -0.42); worn.wand.position.set(0, -0.56, 0.24); worn.wand.rotation.x = 1.25; reggie.torso.add(worn.jet); reggie.arms[1].add(worn.wand); worn.jet.visible = worn.wand.visible = false;
+function takeItem(it) {
+  const P = Player; P.item = it; P.fuel = JET.tank; Sound.appear(); Sound.double(); puff(P.pos.x, P.pos.y + 1, P.pos.z, it.kind === 'jet' ? 0xffc080 : 0x90dcff, 14, 6);
+  const a = Input.pad; HUD.toast(it.kind === 'jet' ? 'JETPACK! Hold ' + (a ? 'A' : 'SPACE') + ' in the air to fly. Do not get hit!' : 'MAGIC WAND! ' + (a ? 'X' : 'E') + ' zaps the closest enemy. Do not get hit!', 5);
+}
+function loseItem(why) {
+  const P = Player, k = itemKind(); if (!k) return; P.item = null; P.jetT = 0; Sound.noise(0.5, k === 'jet' ? 380 : 2400, 0.35); Sound.tone(520, 90, 0.5, 'sawtooth', 0.12); puff(P.pos.x, P.pos.y + 1.1, P.pos.z, k === 'jet' ? 0xf4ecd8 : 0x70c8ff, 22, 8); HUD.toast(why || (k === 'jet' ? 'Jetpack busted!' : 'Wand snapped!'), 2);
+}
+// thrust: takes over once the jump itself runs out of push
+function jetPush(dt, g) {
+  const P = Player; P.jetT = Math.max(0, (P.jetT || 0) - dt); if (itemKind() !== 'jet' || !Input.jumpHeld || P.airT < 0.1 || P.vel.y > JET.climb + 0.4 || P.jumpType === 'flush' || P.jumpType === 'burn') return;
+  P.jumpType = 'jet'; P.vel.y = Math.min(JET.climb, P.vel.y + (g * World.grav + 30) * dt); P.jetT = 0.1; P.fuel -= dt;
+  P.jetN = (P.jetN || 0) - dt; if (P.jetN <= 0) { P.jetN = 0.025; const s = Math.sin(P.yaw), c = Math.cos(P.yaw), k = P.jetSide = P.jetSide > 0 ? -0.2 : 0.2, m = new THREE.Mesh(puffGeo, puffMat(Math.random() < 0.6 ? 0xfff6e4 : 0xffb050)); m.position.set(P.pos.x - s * 0.45 + c * k, P.pos.y + 0.75, P.pos.z - c * 0.45 - s * k); World.group.add(m); World.effects.push({ m, v: new V3(rand(-0.8, 0.8), -9, rand(-0.8, 0.8)), life: 0.38, gravity: 0 }); if (k > 0) Sound.noise(0.09, 700 + Math.random() * 300, 0.09); }
+  if (P.fuel <= 0) loseItem('OUT OF FIZZ!');
+}
+function whip() { // the tail, or the wand when he has one. The wand still counts as a whip up close, so wheels and levers work
+  const P = Player; P.whipT = 0.42; P.whipCd = 0.55; if (itemKind() !== 'wand') { Sound.whip(); return; }
+  P.whipCd = WAND.wait; const s = Math.sin(P.yaw), c = Math.cos(P.yaw), m = new THREE.Mesh(boltGeo, boltMat), q = new THREE.Sprite(boltGlow); q.scale.setScalar(2); m.add(q); m.position.set(P.pos.x + s * 0.8, P.pos.y + 1, P.pos.z + c * 0.8); World.group.add(m);
+  let best = null, bd = WAND.range; for (const e of World.enemies) { if (e.dead || !e.model.visible || sturdy(e)) continue; const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, e.pos.y - P.pos.y, dz), front = (dx * s + dz * c) / (Math.hypot(dx, dz) || 1); if (d < bd && (front > 0.1 || d < 3)) { bd = d; best = e; } }
+  (World.bolts = World.bolts || []).push({ m, v: new V3(s, 0, c).multiplyScalar(WAND.speed), life: 0.95, e: best, n: 0 }); Sound.tone(1500, 500, 0.16, 'sine', 0.16); Sound.tone(900, 1800, 0.1, 'triangle', 0.1);
+}
+const boltGeo = new THREE.OctahedronGeometry(0.22), boltMat = new THREE.MeshBasicMaterial({ color: 0xd8f8ff }), boltGlow = new THREE.SpriteMaterial({ map: haloTex, color: 0x38a8ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }); boltGeo.userData.keep = boltMat.userData.keep = boltGlow.userData.keep = true;
+const sturdy = e => e === World.boss || e instanceof Bruiser || e instanceof Thief;   // bosses have to be beaten the proper way
+function stepBolts(dt) {
+  const B = World.bolts; if (!B) return;
+  for (let i = B.length - 1; i >= 0; i--) {
+    const b = B[i], p = b.m.position; b.life -= dt; b.n -= dt; let gone = b.life <= 0;
+    if (b.e && !b.e.dead) { const e = b.e, to = new V3(e.pos.x - p.x, e.pos.y + e.h * 0.5 - p.y, e.pos.z - p.z), d = to.length() || 1; b.v.lerp(to.multiplyScalar(WAND.speed / d), Math.min(1, (d < 5 ? 22 : 9) * dt)); b.v.setLength(WAND.speed); }
+    const next = p.clone().addScaledVector(b.v, dt); if (next.y < terrainAt(next.x, next.z) || rayBlocked(p, next) < 1) gone = true;
+    p.copy(next); b.m.rotation.y += dt * 14; if (b.n <= 0) { b.n = 0.045; puff(p.x, p.y, p.z, 0x58b8ff, 1, 0.8); }
+    for (const c of World.cans) if (c.live && Math.hypot(c.x - p.x, c.z - p.z) < 0.95 && p.y > c.y - 0.2 && p.y < c.y + 1.7) { breakCan(c); gone = true; break; }
+    for (const e of World.enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < e.r + 0.55 && p.y > e.pos.y - 0.5 && p.y < e.pos.y + e.h + 0.6) { if (sturdy(e)) Sound.plink(); else e.hit('whip'); puff(p.x, p.y, p.z, 0xb8ecff, 10, 6); gone = true; break; }
+    if (gone) { puff(p.x, p.y, p.z, 0x58b8ff, 5, 4); World.group.remove(b.m); B.splice(i, 1); }
+  }
+}
+let itemShown = '';
+function showItem() { // on his back or in his paw, and the little gauge under the lives
+  const P = Player, k = itemKind(), full = k === 'jet' ? Math.max(0, Math.round(P.fuel / JET.tank * 50) * 2) : 0, key = k + full; worn.jet.visible = k === 'jet'; worn.wand.visible = k === 'wand'; if (key === itemShown) return; itemShown = key;
+  $('item').className = k; $('fuel').style.width = full + '%'; $('fuel').style.background = full > 50 ? '#58d8ff' : full > 22 ? '#ffd428' : '#ff4a30';
 }
 
 /* ---------- everything is loaded: go ---------- */

@@ -57,6 +57,9 @@ li.got{color:#ffd428;background:#3a2c14}
 #starlist.all li{font-size:1.8vh;padding:.5vh .9vh;margin:0}#starlist.all li span{font-size:1.7vh;line-height:1.15}
 #starlist.all li.head{text-align:center;background:none;color:#fff}
 #starlist li.secret{grid-column:1/-1;grid-row:8;display:flex;justify-content:space-between;color:#e8d8ff;background:#3a2460}
+#item{display:none;position:absolute;left:2vh;top:11vh;align-items:center;gap:1vh;font-size:2.8vh;color:#fff;text-shadow:0 .3vh 0 #141018,0 0 .5vh #141018}
+#item.jet,#item.wand{display:flex}#item.jet b::before{content:'JET'}#item.wand b::before{content:'✦ WAND';color:#8fdcff}
+#item i{display:none;width:18vh;height:2.2vh;border:.35vh solid #141018;border-radius:1.2vh;background:#2a2238;overflow:hidden}#item.jet i{display:block}#item u{display:block;height:100%}
 small{font:bold 1.8vh Arial;opacity:.8}
 </style>
 </head>
@@ -65,6 +68,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
 <div id="hud" style="display:none">
   <div id="tl"><canvas id="face" width="64" height="64"></canvas><span class="o" id="lives">x 3</span></div>
   <div id="dialwrap"><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div><canvas id="mood" width="128" height="128"></canvas><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div></div>
+  <div id="item"><b></b><i><u id="fuel"></u></i></div>
   <div id="tr">
     <div class="o" id="caprow"><b>◉</b> <span id="caps">x 00</span></div>
     <div class="o" id="starrow"><b class="lid"></b> <span id="starcount">x 00</span></div>

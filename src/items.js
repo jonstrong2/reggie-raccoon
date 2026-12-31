@@ -1,0 +1,58 @@
+/* ================== THE JETPACK AND THE WAND ========================= */
+// itemCan(x, z, y, kind): 'lid', 'jet' or 'wand'. One at a time: a new one takes the old one's place, and a hit from an enemy costs it.
+const JET = { tank: 4, climb: 3.6 }, WAND = { range: 20, speed: 27, wait: 0.36 };
+const itemKind = () => Player.item ? Player.item.kind : '';
+function jetModel() { // two shaken-up soda cans and a lot of tape
+  const g = new THREE.Group(), put = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, flat(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  for (const s of [-1, 1]) { put(CYL(0.17, 0.17, 0.5, 12), s < 0 ? 0x2a9ad8 : 0xe8642c, s * 0.19, 0, 0); put(CYL(0.175, 0.175, 0.09, 12), 0xf6f0e0, s * 0.19, 0.05, 0); put(CYL(0.12, 0.17, 0.07, 12), 0xc8ccd4, s * 0.19, 0.28, 0); put(CYL(0.08, 0.14, 0.13, 10), 0x7a7e88, s * 0.19, -0.31, 0); }
+  put(BOX(0.74, 0.12, 0.37), 0x9a9ea8, 0, -0.12, 0); put(BOX(0.2, 0.3, 0.1), 0x4a4650, 0, 0.02, 0.12); return g;
+}
+function wandModel() { // a chewed stick with a cold blue spark that will not go out
+  const g = new THREE.Group(), stick = new THREE.Mesh(CYL(0.035, 0.05, 0.62, 6), flat(0x6a4526)); stick.castShadow = true; g.add(stick);
+  const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.12), new THREE.MeshBasicMaterial({ color: 0xc8f4ff })); tip.position.y = 0.4; tip.userData.live = true; g.add(tip);
+  const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0x38a8ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); q.position.y = 0.4; q.scale.setScalar(0.9); g.add(q); return g;
+}
+function lootModel(kind) {
+  if (kind === 'lid') return lidModel(); const g = new THREE.Group(), m = kind === 'jet' ? jetModel() : wandModel(); m.scale.setScalar(kind === 'jet' ? 1.6 : 1.9); g.add(m);
+  const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: kind === 'jet' ? 0xff9a40 : 0x38a8ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); q.scale.setScalar(3); g.add(q); return g;
+}
+const worn = { jet: jetModel(), wand: wandModel() }; worn.jet.position.set(0, 0.3, -0.42); worn.wand.position.set(0, -0.56, 0.24); worn.wand.rotation.x = 1.25; reggie.torso.add(worn.jet); reggie.arms[1].add(worn.wand); worn.jet.visible = worn.wand.visible = false;
+function takeItem(it) {
+  const P = Player; P.item = it; P.fuel = JET.tank; Sound.appear(); Sound.double(); puff(P.pos.x, P.pos.y + 1, P.pos.z, it.kind === 'jet' ? 0xffc080 : 0x90dcff, 14, 6);
+  const a = Input.pad; HUD.toast(it.kind === 'jet' ? 'JETPACK! Hold ' + (a ? 'A' : 'SPACE') + ' in the air to fly. Do not get hit!' : 'MAGIC WAND! ' + (a ? 'X' : 'E') + ' zaps the closest enemy. Do not get hit!', 5);
+}
+function loseItem(why) {
+  const P = Player, k = itemKind(); if (!k) return; P.item = null; P.jetT = 0; Sound.noise(0.5, k === 'jet' ? 380 : 2400, 0.35); Sound.tone(520, 90, 0.5, 'sawtooth', 0.12); puff(P.pos.x, P.pos.y + 1.1, P.pos.z, k === 'jet' ? 0xf4ecd8 : 0x70c8ff, 22, 8); HUD.toast(why || (k === 'jet' ? 'Jetpack busted!' : 'Wand snapped!'), 2);
+}
+// thrust: takes over once the jump itself runs out of push
+function jetPush(dt, g) {
+  const P = Player; P.jetT = Math.max(0, (P.jetT || 0) - dt); if (itemKind() !== 'jet' || !Input.jumpHeld || P.airT < 0.1 || P.vel.y > JET.climb + 0.4 || P.jumpType === 'flush' || P.jumpType === 'burn') return;
+  P.jumpType = 'jet'; P.vel.y = Math.min(JET.climb, P.vel.y + (g * World.grav + 30) * dt); P.jetT = 0.1; P.fuel -= dt;
+  P.jetN = (P.jetN || 0) - dt; if (P.jetN <= 0) { P.jetN = 0.025; const s = Math.sin(P.yaw), c = Math.cos(P.yaw), k = P.jetSide = P.jetSide > 0 ? -0.2 : 0.2, m = new THREE.Mesh(puffGeo, puffMat(Math.random() < 0.6 ? 0xfff6e4 : 0xffb050)); m.position.set(P.pos.x - s * 0.45 + c * k, P.pos.y + 0.75, P.pos.z - c * 0.45 - s * k); World.group.add(m); World.effects.push({ m, v: new V3(rand(-0.8, 0.8), -9, rand(-0.8, 0.8)), life: 0.38, gravity: 0 }); if (k > 0) Sound.noise(0.09, 700 + Math.random() * 300, 0.09); }
+  if (P.fuel <= 0) loseItem('OUT OF FIZZ!');
+}
+function whip() { // the tail, or the wand when he has one. The wand still counts as a whip up close, so wheels and levers work
+  const P = Player; P.whipT = 0.42; P.whipCd = 0.55; if (itemKind() !== 'wand') { Sound.whip(); return; }
+  P.whipCd = WAND.wait; const s = Math.sin(P.yaw), c = Math.cos(P.yaw), m = new THREE.Mesh(boltGeo, boltMat), q = new THREE.Sprite(boltGlow); q.scale.setScalar(2); m.add(q); m.position.set(P.pos.x + s * 0.8, P.pos.y + 1, P.pos.z + c * 0.8); World.group.add(m);
+  let best = null, bd = WAND.range; for (const e of World.enemies) { if (e.dead || !e.model.visible || sturdy(e)) continue; const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, e.pos.y - P.pos.y, dz), front = (dx * s + dz * c) / (Math.hypot(dx, dz) || 1); if (d < bd && (front > 0.1 || d < 3)) { bd = d; best = e; } }
+  (World.bolts = World.bolts || []).push({ m, v: new V3(s, 0, c).multiplyScalar(WAND.speed), life: 0.95, e: best, n: 0 }); Sound.tone(1500, 500, 0.16, 'sine', 0.16); Sound.tone(900, 1800, 0.1, 'triangle', 0.1);
+}
+const boltGeo = new THREE.OctahedronGeometry(0.22), boltMat = new THREE.MeshBasicMaterial({ color: 0xd8f8ff }), boltGlow = new THREE.SpriteMaterial({ map: haloTex, color: 0x38a8ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }); boltGeo.userData.keep = boltMat.userData.keep = boltGlow.userData.keep = true;
+const sturdy = e => e === World.boss || e instanceof Bruiser || e instanceof Thief;   // bosses have to be beaten the proper way
+function stepBolts(dt) {
+  const B = World.bolts; if (!B) return;
+  for (let i = B.length - 1; i >= 0; i--) {
+    const b = B[i], p = b.m.position; b.life -= dt; b.n -= dt; let gone = b.life <= 0;
+    if (b.e && !b.e.dead) { const e = b.e, to = new V3(e.pos.x - p.x, e.pos.y + e.h * 0.5 - p.y, e.pos.z - p.z), d = to.length() || 1; b.v.lerp(to.multiplyScalar(WAND.speed / d), Math.min(1, (d < 5 ? 22 : 9) * dt)); b.v.setLength(WAND.speed); }
+    const next = p.clone().addScaledVector(b.v, dt); if (next.y < terrainAt(next.x, next.z) || rayBlocked(p, next) < 1) gone = true;
+    p.copy(next); b.m.rotation.y += dt * 14; if (b.n <= 0) { b.n = 0.045; puff(p.x, p.y, p.z, 0x58b8ff, 1, 0.8); }
+    for (const c of World.cans) if (c.live && Math.hypot(c.x - p.x, c.z - p.z) < 0.95 && p.y > c.y - 0.2 && p.y < c.y + 1.7) { breakCan(c); gone = true; break; }
+    for (const e of World.enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < e.r + 0.55 && p.y > e.pos.y - 0.5 && p.y < e.pos.y + e.h + 0.6) { if (sturdy(e)) Sound.plink(); else e.hit('whip'); puff(p.x, p.y, p.z, 0xb8ecff, 10, 6); gone = true; break; }
+    if (gone) { puff(p.x, p.y, p.z, 0x58b8ff, 5, 4); World.group.remove(b.m); B.splice(i, 1); }
+  }
+}
+let itemShown = '';
+function showItem() { // on his back or in his paw, and the little gauge under the lives
+  const P = Player, k = itemKind(), full = k === 'jet' ? Math.max(0, Math.round(P.fuel / JET.tank * 50) * 2) : 0, key = k + full; worn.jet.visible = k === 'jet'; worn.wand.visible = k === 'wand'; if (key === itemShown) return; itemShown = key;
+  $('item').className = k; $('fuel').style.width = full + '%'; $('fuel').style.background = full > 50 ? '#58d8ff' : full > 22 ? '#ffd428' : '#ff4a30';
+}

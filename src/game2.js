@@ -91,6 +91,7 @@ function animateReggie(dt) {
     if (P.jumpType === 'long') { bx = 1.05; armA = armB = -2.7; legA = 0.5; legB = 0.9; }
     else if (P.jumpType === 'triple') { bx = clamp(P.airT / 0.7, 0, 1) * Math.PI * 2; armA = armB = -1.4; legA = legB = -1.1; }
     else if (P.jumpType === 'side') { bx = -clamp(P.airT / 0.65, 0, 1) * Math.PI * 2; by = clamp(P.airT / 0.65, 0, 1) * Math.PI * 2; armOut = 1.5; legA = legB = -0.7; }
+    else if (P.jumpType === 'jet') { bx = 0.22; legA = 0.35 + Math.sin(t * 22) * 0.06; legB = 0.15; armA = armB = 0.5; armOut = 0.75; }
     else { legA = -0.9; legB = 0.3; armB = up ? -2.8 : -0.4; armOut = up ? 0.4 : 1.3; bx = 0.1; }
     if (P.state === 'wall') { bx = -0.15; armA = armB = -2.4; legA = -1; legB = -0.4; armOut = 0.6; }
   } else if (P.state === 'pound') {
@@ -119,7 +120,8 @@ function animateReggie(dt) {
   else if (P.state === 'flush') { hipY = 0.42; bx = -0.35 + Math.sin(t * 9) * 0.05; legA = -1.5 + Math.sin(t * 11) * 0.12; legB = -1.5 - Math.sin(t * 11) * 0.12; armA = armB = -2.5 + Math.sin(t * 8) * 0.3; armOut = 0.9; bz = -Input.moveX * 0.35; }
   else if (P.state === 'star') { armB = -3.0; armA = 0.3; armOut = 0.45; legA = 0.1; legB = -0.1; bz = 0.06; }
   if (World.binned) { armA = armB = -1.6; armOut = 0.15; }
-  if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
+  if (P.whipT > 0 && P.item && P.item.kind === 'wand') { armB = -1.75; }
+  else if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
 
   R.root.position.copy(P.pos);
   R.root.rotation.set(0, P.yaw, 0);
@@ -165,7 +167,7 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0 });
   }
 };
 /* ---------- pole climbing ---------- */
@@ -267,7 +269,7 @@ function updateSwim(dt) {
     P.strokeT = 0; Sound.stroke(); if (!up) bubbles(3);
   } else if (I.jumpHeld && P.strokeT > 0.5) P.swimV += (SWIM.kick - P.swimV) * Math.min(1, 4 * dt);
   else P.swimV = Math.max(0, P.swimV - (4 + P.swimV * 0.35) * dt);
-  if (I.pressed.attack && P.whipCd <= 0) { P.whipT = 0.42; P.whipCd = 0.55; Sound.whip(); }
+  if (I.pressed.attack && P.whipCd <= 0) whip();
   P.sink *= Math.exp(-3 * dt);
   const cp = Math.cos(P.pitch) * P.swimV; setSpeed(P, P.yaw, cp);
   P.vel.y = Math.sin(P.pitch) * P.swimV + P.sink + (P.swimV < 1.5 ? 0.7 : 0);
@@ -407,7 +409,7 @@ function hurtPlayer(dmg, fromX, fromZ) {
   const P = Player;
   if (P.invuln > 0 || Game.state !== 'play') return false;
   if (P.sk) { if (P.whipT > 0) return false; bail('OUCH!', dmg); return true; }   // on the lid a trick shrugs it off; without one he is off
-  P.health = Math.max(0, P.health - dmg); Sound.hurt(); HUD.hurt();
+  P.health = Math.max(0, P.health - dmg); Sound.hurt(); HUD.hurt(); if (P.item) loseItem();
   const dx = P.pos.x - fromX, dz = P.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
   P.vel.set(dx / d * 7, 8, dz / d * 7); P.set('hurt'); P.invuln = 1.6; P.whipT = 0; P.ground = null; P.jumpType = '';
   if (P.health <= 0) Game.die();
@@ -505,7 +507,7 @@ function updatePlayer(dt, camYaw) {
     }
     // a little help staying on a power line
     if (P.ground && P.ground.wire) { P.pos.x += (P.ground.px - P.pos.x) * 4 * dt; P.pos.z += (P.ground.pz - P.pos.z) * 4 * dt; }
-    if (I.pressed.attack && P.whipCd <= 0) { P.whipT = 0.42; P.whipCd = 0.55; Sound.whip(); }
+    if (I.pressed.attack && P.whipCd <= 0) whip();
     if (P.buffer > 0) groundJump(inX, inZ, mag, Math.hypot(P.vel.x, P.vel.z));
     else P.vel.y = 0;
   } else if (P.state === 'air') {
@@ -523,7 +525,7 @@ function updatePlayer(dt, camYaw) {
     let g = P.vel.y > 0 ? CFG.gravity : CFG.fallGravity;
     if (P.jumpType === 'long' || P.jumpType === 'flush') g = CFG.longJump.gravity;
     else if (P.vel.y > 4 && !I.jumpHeld && (P.jumpType === 'single' || P.jumpType === 'double')) g *= 2.1;
-    P.vel.y = Math.max(-CFG.maxFall, P.vel.y - g * World.grav * dt);
+    P.vel.y = Math.max(-CFG.maxFall, P.vel.y - g * World.grav * dt); jetPush(dt, g);
     if (I.pressed.crouch && P.airT > 0.08) { P.set('pound'); P.vel.set(0, 0, 0); P.jumpType = ''; P.whipT = 0; Sound.whip(); }
     else if (I.pressed.attack && P.jumpType !== 'dive') {
       if (mag > 0.1) P.yaw = inYaw;
@@ -584,7 +586,7 @@ function updatePlayer(dt, camYaw) {
   if (wall) {
     const into = P.vel.x * wall.x + P.vel.z * wall.z;
     if (into < 0) {
-      if (P.state === 'air' && into < -3.5 && P.airT > 0.08) {
+      if (P.state === 'air' && !(P.jetT > 0) && into < -3.5 && P.airT > 0.08) {
         const ahead = P.pos.y + 0.6;
         const same = P.lastWall && P.lastWall.x * wall.x + P.lastWall.z * wall.z > 0.9;
         if (!same && !(P.ledgeCd <= 0 && (findLedge(P) || risingToLedge(P))) && groundAt(P.pos.x, ahead - CFG.step, P.pos.z).h < P.pos.y - 0.5) {

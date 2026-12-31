@@ -55,6 +55,7 @@ function bayRocks() {
   rock(-8, 1.3, -119, 11, 10, -36); rock(36, 9, -112, 6, 6, -36); rock(-30, 6, -108, 5, 5, -36); rock(44, 3.4, 40, 6, 6); rock(-42, 2, 52, 5, 5);
   for (const [x, z, r] of [[52, 72, 2.4], [-36, 76, 2.6], [-60, 58, 2.2], [-76, 34, 1.9], [-78, 10, 1.6], [-77, -6, 2], [-92, -30, 3], [-96, 14, 3.2], [-100, -8, 2.6], [-88, -44, 3], [-90, -76, 3.4], [-78, -112, 3], [100, 48, 3], [115, 30, 3.4], [113, -30, 3.6], [110, -48, 3], [104, -94, 3.4], [66, 74, 2.4], [-30, 96, 3], [36, 100, 3.4], [-70, 86, 3]]) boulder(x, z, r);
   for (const [x, z, h] of [[-104, -60, 11], [-100, -88, 13], [-96, 66, 12], [-72, 98, 10], [20, 106, 11], [60, 96, 13], [88, 74, 11], [116, 8, 9], [98, -112, 8]]) tree(x, z, h);
+  itemCan(-70, -106, H(-70, -106));      // a lid board, way out on the headland across the mouth from the lighthouse
   for (const [x, z] of [[-24, 88], [30, 84], [-104, 26], [96, 52], [-94, -56], [96, -36]]) addCan(x, z, H(x, z));
   // kelp, coral and starfish on the bottom
   for (let i = 0, n = 0; i < 900 && n < 190; i++) { const a = srand() * 6.283, r = 14 + srand() * 58, x = Math.sin(a) * r, z = Math.cos(a) * r - (Math.cos(a) < 0 ? BAY.len : srand() * 30), y = H(x, z); if (y > -5 || y < -33 || Math.hypot(x - BAY.ship[0], (z - BAY.ship[1]) / 2) < 15) continue; n++;
@@ -174,7 +175,8 @@ function stepDolphin(dt, playing) { // when nobody is on him
   const W = World, D = W.dolphin, P = Player, on = !!W.lamp.lit; D.m.visible = on; if (!on) return;
   if (D.rider && P.state !== 'fin') { D.rider = false; D.cool = 1.5; }
   D.t = (D.t || 0) + dt; D.cool -= dt;
-  if (!D.rider) {
+  if (playing && dolphinShow(D, dt)) { }
+  else if (!D.rider) {
     const dx = P.pos.x - D.pos.x, dz = P.pos.z - D.pos.z, d = Math.hypot(dx, dz), up = P.pos.y - D.pos.y, close = P.state === 'swim' && d < 12 && Math.abs(up) < 8;
     D.v += ((close ? 1.4 : 7) - D.v) * Math.min(1, 2 * dt);
     if (D.air) { D.vy -= 26 * dt; D.pos.y += D.vy * dt; D.pitch = Math.atan2(D.vy, 9); if (D.pos.y < -1.6 && D.vy < 0) { D.air = false; splash(D.pos.x, BAY.water, D.pos.z, 10); } }
@@ -184,7 +186,20 @@ function stepDolphin(dt, playing) { // when nobody is on him
     if (playing && P.state === 'swim' && D.cool < 0 && !W.binned && d < 3 && up > -1 && up < 3.6 && !D.air) { D.hold += dt; HUD.toast('Hang on...', 0.2); if (D.hold > 0.7) { D.hold = 0; D.rider = true; D.v = 12; D.pitch = 0; P.set('fin'); P.whipT = 0; Sound.chirp(); Sound.double(); if (W.ringN < 6) HUD.toast('Swim him through 6 rings! Jump goes faster, crouch lets go', 5); } } else D.hold = Math.max(0, D.hold - dt);
   }
   for (const r of W.rings) { r.m.visible = D.rider && W.ringN < 6 && !r.got; if (r.m.visible) { const k = 1 + Math.sin(Game.time * 4 + r.x) * 0.04; r.m.scale.set(k, k, 1); } }
-  wag(D.m, D.t * (D.rider ? 13 : 7), D.air ? 0.4 : 1); D.m.position.copy(D.pos); D.m.rotation.set(-D.pitch, D.yaw, 0, 'YXZ');
+  wag(D.m, D.t * (D.rider ? 13 : 7), D.air ? 0.4 : 1); D.m.position.copy(D.pos); D.m.rotation.set(-D.pitch, D.yaw, D.roll || 0, 'YXZ');
+}
+// Somebody is skating on his bay! He races over, circles, and leaps across the front of the lid, and now and then right over his head.
+function dolphinShow(D, dt) {
+  const P = Player, S = P.sk, deep = (x, z) => bayHeight(x, z) < -3.4, on = S && !D.rider && P.pos.y < 6 && (S.wet || S.mode === 'air') && deep(P.pos.x, P.pos.z);
+  D.fun = clamp((D.fun || 0) + (on ? dt : -dt), 0, 1.2); if (!on && !D.air || D.fun <= 0 || !S) { if (!D.air || !D.show) { D.show = false; D.roll = 0; return false; } }
+  if (!D.show) { if (D.fun < 0.6) return false; D.show = true; D.phi = Math.PI * 1.5; D.leaps = 0; D.near = false; D.hold = 0; Sound.chirp(); }
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), over = D.leaps % 3 === 2, ahead = (over ? 1.5 : 7) + (over ? 5 : 6) * (Math.sin(D.phi) - 1) * 0.6, side = Math.cos(D.phi) * 9;
+  let tx = P.pos.x + fx * ahead - fz * side, tz = P.pos.z + fz * ahead + fx * side; if (!deep(tx, tz) && !D.air) { tx = P.pos.x - fx * 7; tz = P.pos.z - fz * 7; if (!deep(tx, tz)) { tx = D.pos.x; tz = D.pos.z; } }
+  const dx = tx - D.pos.x, dz = tz - D.pos.z, d = Math.hypot(dx, dz); D.near = d < (D.near ? 9 : 3); if (D.near) D.phi += 2.2 * dt;
+  const go = Math.min(d * 7, D.near ? 40 : 27) * dt, k = d > 0.01 ? go / d : 0, mx = dx * Math.min(1, k), mz = dz * Math.min(1, k); if (deep(D.pos.x + mx, D.pos.z + mz)) { D.pos.x += mx; D.pos.z += mz; } const sp = Math.hypot(mx, mz) / dt; if (sp > 1.5) D.yaw = turnToward(D.yaw, Math.atan2(mx, mz), 7 * dt); D.v = clamp(sp, 5, 14);
+  if (D.air) { D.vy -= 26 * dt; D.pos.y += D.vy * dt; D.pitch = Math.atan2(D.vy, Math.max(9, sp)); D.roll = D.leaps % 3 === 1 ? smooth(clamp((D.vy0 - D.vy) / (2 * D.vy0), 0, 1)) * Math.PI * 2 : 0; if (D.pos.y < -1.6 && D.vy < 0) { D.air = false; D.roll = 0; D.leaps++; splash(D.pos.x, BAY.water, D.pos.z, 14); Sound.splash(); } }
+  else { D.pos.y += clamp(-1.5 - D.pos.y, -6 * dt, 6 * dt); D.pitch += -D.pitch * Math.min(1, 5 * dt); const q = ((D.phi % 6.2832) + 6.2832) % 6.2832; const land = over ? 1.5 : 7; if (D.near && q > 0.4 && q < 1.1 && deep(tx, tz) && deep(P.pos.x + P.vel.x * 1.2 + fx * land + fz * 9, P.pos.z + P.vel.z * 1.2 + fz * land - fx * 9)) { D.air = true; D.vy = D.vy0 = over ? 19 : 15.5; splash(D.pos.x, BAY.water, D.pos.z, 12); Sound.chirp(); } }
+  return true;
 }
 function rideFin(dt) { // he steers now
   const W = World, D = W.dolphin, P = Player, I = Input, w = BAY.water, fast = I.jumpHeld; P.buffer = 0;
