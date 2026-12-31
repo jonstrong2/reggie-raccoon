@@ -1,0 +1,128 @@
+/* =====================================================================
+   LIGHTHOUSE BAY: the last minute of a sunset, a ring of cliffs, and deep water.
+   Nothing in the hub tells you how to get here.
+   Angles are measured from the mouth of the bay, which looks at the sun (-z).
+   ===================================================================== */
+const mix3 = (a, b, k) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * k), rgb = h => [h >> 16 & 255, h >> 8 & 255, h & 255];
+const ramp3 = (stops, e) => { for (let i = 1; i < stops.length; i++) if (e <= stops[i][0]) return mix3(rgb(stops[i - 1][1]), rgb(stops[i][1]), smooth((e - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]))); return rgb(stops[stops.length - 1][1]); };
+const baySky = canvasTex(512, 256, g => { // fire on one side, night on the other, all in one picture
+  const im = g.createImageData(512, 256), day = [[0, 0xff9a50], [0.05, 0xff6638], [0.15, 0xd83046], [0.34, 0x8c2866], [0.6, 0x3c1c58], [1, 0x120e2e]], night = [[0, 0x74386a], [0.1, 0x47295f], [0.32, 0x201c4c], [1, 0x070920]];
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 512; x++) {
+    const e = Math.max(0, 1 - y / 128), d = Math.abs(((x / 512 - 0.75) % 1 + 1.5) % 1 - 0.5) * 2, c = mix3(ramp3(day, e), ramp3(night, e), smooth(d * 1.3 - 0.12)), i = (y * 512 + x) * 4;
+    const glow = Math.exp(-((d * 5) ** 2) - (e * 5) ** 2) * 42; im.data[i] = c[0] + glow; im.data[i + 1] = c[1] + glow * 0.75; im.data[i + 2] = c[2] + glow * 0.3; im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  for (let i = 0; i < 46; i++) { // long thin clouds, lit from below
+    const x = 384 + (srand() + srand() - 1) * 170, y = 76 + srand() * 42, w = 14 + srand() * 46, a = 1 - Math.abs(x - 384) / 190;
+    g.fillStyle = `rgba(90,24,70,${0.3 * a})`; g.beginPath(); g.ellipse(x, y - 1.3, w, 1.7, 0, 0, 7); g.fill(); g.fillStyle = `rgba(255,${120 + srand() * 60 | 0},84,${0.42 * a})`; g.beginPath(); g.ellipse(x + 3, y, w * 0.85, 0.9, 0, 0, 7); g.fill();
+  }
+});
+TX.auroraA = canvasTex(256, 64, g => { for (let x = 0; x < 256; x++) { const q = x / 256 * 6.283, k = 0.42 + 0.3 * Math.sin(q * 3 + 1) + 0.18 * Math.sin(q * 11) + 0.12 * Math.sin(q * 29 + 2), l = g.createLinearGradient(0, 0, 0, 64), a = clamp(k, 0.04, 1); l.addColorStop(0, 'rgba(150,60,220,0)'); l.addColorStop(0.35, `rgba(120,90,230,${a * 0.35})`); l.addColorStop(0.72, `rgba(60,240,170,${a * 0.8})`); l.addColorStop(0.9, `rgba(120,255,190,${a})`); l.addColorStop(1, 'rgba(60,255,170,0)'); g.fillStyle = l; g.fillRect(x, 0, 1, 64); } });
+TX.glint = canvasTex(64, 256, g => { for (let i = 0; i < 420; i++) { const y = srand() * 256, w = 3 + srand() * 13, x = 32 + (srand() + srand() + srand() - 1.5) * 34; g.fillStyle = `rgba(255,${140 + srand() * 80 | 0},90,${0.2 + srand() * 0.6})`; g.fillRect(x - w / 2, y, w, 1.4); } });
+TX.shaft = canvasTex(32, 64, g => { const im = g.createImageData(32, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 32; x++) { const i = (y * 32 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = 255 * Math.sin((x + 0.5) / 32 * Math.PI) ** 2 * smooth(y / 12) * (1 - y / 64) ** 1.3; } g.putImageData(im, 0, 0); }, false);
+TX.seaRock = canvasTex(64, 64, g => { speckle(g, 64, 64, '#a89aa4', ['#968892', '#b8aab2', '#857884', '#c4b8bc'], 520, 3); for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(70,52,72,.2)'; g.fillRect(0, i * 9 + srand() * 5, 64, 1 + srand() * 2); } });
+
+/* ---------- the shape of it ---------- */
+const BAY = { mouth: 0.4, water: -0.4, tide0: 98, tide1: 138, light: [78, -58], hole: [4, -10] };   // half the opening (45 degrees in all), sea level, where the current starts and wins
+const bayTurn = (x, z) => Math.atan2(x, -z);
+const bayShore = a => 75 + 4 * Math.sin(a * 3 + 1) + 2.4 * Math.sin(a * 7);
+const bayWall = a => 126 + 4 * Math.sin(a * 5 + 2) + 2.5 * Math.sin(a * 11);                      // the band between shore and wall is kept wide for paths
+const along = (t, p) => { for (let i = 1; i < p.length; i++) if (t <= p[i][0]) return lerp(p[i - 1][1], p[i][1], (t - p[i - 1][0]) / (p[i][0] - p[i - 1][0])); return p[p.length - 1][1]; };
+const SOFT = [[-46, 7], [-26, 4.6], [-12, 2.2], [0, 0], [10, -3], [22, -8], [30, -11], [42, -26], [75, -31]], STEEP = [[-46, 12], [-8, 9.5], [-3, 6], [0, 0], [3, -6], [14, -10], [19, -24], [75, -31]];
+const bayHeight = (x, z) => { const r = Math.hypot(x, z), a = bayTurn(x, z), w = bayWall(a); return bayLand(x, z) + (r > w ? 100 * smooth((r - w) / 10) * smooth((Math.abs(a) - BAY.mouth) / 0.13) : 0); };
+function bayLand(x, z) { // without the wall
+  const r = Math.hypot(x, z), a = bayTurn(x, z), q = Math.abs(a), d = Math.max(-46, bayShore(a) - r), m = smooth((q - BAY.mouth) / 0.13), b = smooth((q - 1.5) / 0.5);
+  let h = lerp(-32 - Math.max(0, r - 74) * 0.12, lerp(along(d, STEEP), along(d, SOFT), b), r < 40 ? 1 : m);
+  h += 34 * smooth((27 - Math.hypot(x - BAY.light[0], z - BAY.light[1])) / 15) * m;                // the lighthouse stands on this
+  h -= 34 * smooth((1.3 - Math.hypot((x - BAY.hole[0]) / 25, (z - BAY.hole[1]) / 19)) / 0.6);       // and this goes all the way down
+  h += 0.9 * Math.sin(x * 0.17) * Math.cos(z * 0.21) * smooth((-h - 5) / 8);
+  return h;
+}
+function bayGround() {
+  const ch = new Map(), S = 4, at = (x, z) => { const h = bayLand(x, z), gx = (bayLand(x + 1, z) - bayLand(x - 1, z)) / 2, gz = (bayLand(x, z + 1) - bayLand(x, z - 1)) / 2, l = Math.hypot(gx, 1, gz); return [x, h, z, -gx / l, 1 / l, -gz / l]; }, memo = new Map(), pt = (i, k) => { const id = i * 1000 + k; if (!memo.has(id)) memo.set(id, at(i * S, k * S)); return memo.get(id); };
+  for (let i = -35; i < 35; i++) for (let k = -64; k < 35; k++) {
+    const x = (i + 0.5) * S, z = (k + 0.5) * S, r = Math.hypot(x, z), a = Math.abs(bayTurn(x, z)); if (r > 141 && a > 0.62) continue;
+    const v = [pt(i, k), pt(i + 1, k), pt(i + 1, k + 1), pt(i, k + 1)], y = (v[0][1] + v[2][1]) / 2, ny = (v[0][4] + v[2][4]) / 2; if (r > bayWall(bayTurn(x, z)) + 9 && a > BAY.mouth + 0.1) continue;   // from here on it is the cliff's business
+    const tex = ny < 0.72 ? TX.seaRock : y < 2 && y > -45 ? TX.sand : y < 0 ? TX.seaRock : TX.lawn, o = chunkOf(ch, tex, Math.floor((i + 35) / 18) + ',' + Math.floor((k + 64) / 20));
+    for (const j of [0, 2, 1, 0, 3, 2]) { const p = v[j], dp = clamp(-p[1] / 62, 0, 1), up = p[1] > 0 ? 1 : 0, warm = up * clamp(-p[5], 0, 1) * 0.5, n = (tex === TX.lawn ? 0.66 : 1) * (0.92 + 0.08 * Math.sin(p[0] * 1.3 + p[2] * 0.9)); o.pos.push(p[0], p[1], p[2]); o.nor.push(p[3], p[4], p[5]); ny < 0.72 ? o.uv.push((p[0] + p[2]) / 9, p[1] / 9) : o.uv.push(p[0] / 8, p[2] / 8); o.col.push(n * (0.82 + warm) * (1 - 0.72 * dp), n * (0.74 + warm * 0.4) * (1 - 0.42 * dp), n * 0.86 * (1 - 0.1 * dp)); }
+  }
+  groundMeshes(ch);
+}
+// the wall: out of the mist on one side, all the way round, and back into the mist on the other
+function bayCliffs() {
+  const line = [], n = 76, arm = 15, end = Math.PI * 2 - BAY.mouth - 0.06, a0 = BAY.mouth + 0.06;
+  for (let i = arm; i > 0; i--) { const t = i / arm, r = 132 + 300 * t; const x = lerp(62, 104, t) + 7 * Math.sin(i * 1.3); line.push([Math.asin(x / r), r, lerp(82, 40, t) + 5 * Math.sin(i * 1.1)]); }
+  for (let i = 0; i <= n; i++) { const a = lerp(a0, end, i / n), s = Math.min(i, n - i); line.push([a, bayWall(a) + 1, lerp(82, 46, smooth(s / 22)) + 6 * Math.sin(a * 4) + 5 * Math.sin(a * 9 + 1) + (i % 3 - 1) * 3]); }
+  for (let i = 1; i <= arm; i++) { const t = i / arm, r = 132 + 300 * t; const x = lerp(62, 112, t) + 7 * Math.sin(i * 1.5 + 1); line.push([Math.PI * 2 - Math.asin(x / r), r, lerp(82, 36, t) + 5 * Math.sin(i * 0.9 + 2)]); }
+  const rows = [-36, 0, 14, 30, 48, 66, 84, 100], H = [], N = line.length, face = (P, Q, cols, tex) => { // P,Q rows of points, wound to look inward
+    const g = { pos: [], nor: [], uv: [], col: [] }; for (let i = 0; i < P.length - 1; i++) for (const t of [[P[i], Q[i], Q[i + 1]], [P[i], Q[i + 1], P[i + 1]]]) { const u = new V3().subVectors(t[1], t[0]), w = new V3().subVectors(t[2], t[0]), m = u.cross(w).normalize(); if (m.dot(new V3(-t[0].x, 40, -t[0].z)) < 0) m.negate(); const lit = clamp(-m.z * 0.9 + 0.12, 0, 1); for (const p of t) { g.pos.push(p.x, p.y, p.z); g.nor.push(m.x, m.y, m.z); g.uv.push((p.u || 0) / 16, p.y / 16); const c = cols(p.y, lit); g.col.push(...c); } }
+    const geo = new THREE.BufferGeometry(); for (const [k, v, q] of [['position', g.pos, 3], ['normal', g.nor, 3], ['uv', g.uv, 2], ['color', g.col, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, q)); return geo; };
+  const stone = (y, lit) => { const b = 0.82 + 0.14 * Math.sin(y * 0.55) , d = y < 0 ? 0.55 : 1; return [b * lerp(0.5, 1.5, lit) * d, b * lerp(0.42, 0.86, lit) * d, b * lerp(0.62, 0.7, lit)]; };
+  const spots = rows.map((y, j) => line.map(([a, r, top], i) => { const t = Math.max(0, y) / 100, o = r + t * 9 + (j ? 3.4 : 0) + (j % 2 ? 2 : 0) * Math.sin(i * 2.7 + j) + 2 * Math.sin(i * 1.3 + j * 2.1); return new V3(Math.sin(a) * o, y < 0 ? y : t * top, -Math.cos(a) * o); }));
+  let walked = 0; line.forEach((l, i) => { if (i) walked += Math.hypot(spots[0][i].x - spots[0][i - 1].x, spots[0][i].z - spots[0][i - 1].z); spots.forEach(q => { q[i].u = walked; }); });
+  spots.push(line.map(([a, r, top], i) => new V3(Math.sin(a) * (r + 34), top * 0.86, -Math.cos(a) * (r + 34))));
+  const mat = new THREE.MeshLambertMaterial({ map: TX.seaRock, vertexColors: true, side: THREE.DoubleSide });
+  for (let c = 0; c < N - 1; c += 18) { const parts = []; for (let j = 0; j < spots.length - 1; j++) parts.push(face(spots[j].slice(c, c + 19), spots[j + 1].slice(c, c + 19), stone)); World.group.add(new THREE.Mesh(THREE.mergeGeometries(parts), mat)); parts.forEach(p => p.dispose()); }
+  // mountains behind, with the last light on their tips
+  const far = []; for (let i = 0; i <= 54; i++) { const a = lerp(0.62, Math.PI * 2 - 0.62, i / 54), k = Math.sin((i / 54) * Math.PI); far.push([a, 205 + 16 * Math.sin(i * 2.3), (i % 2 ? 1 : 0.62) * (58 + 34 * k + 16 * Math.sin(i * 1.9))]); }
+  const peak = (y, lit) => { const k = smooth((y - 58) / 44); return [lerp(0.3, 1.35, k * (0.35 + lit)), lerp(0.24, 0.66, k * (0.35 + lit)), lerp(0.46, 0.68, k)]; }, F = [0, 0.55, 1].map(t => far.map(([a, r, h], i) => new V3(Math.sin(a) * (r + t * 22), 20 + t * h, -Math.cos(a) * (r + t * 22))));
+  World.group.add(new THREE.Mesh(THREE.mergeGeometries([face(F[0], F[1], peak), face(F[1], F[2], peak)]), mat));
+}
+function bayHeavens() { // everything that hangs in the sky goes where the lens goes
+  const T = World.dome = new THREE.Group(); World.group.add(T); World.clouds.push(T);
+  const p = [], c = []; for (let i = 0; i < 620; i++) { let x, y, z; do { x = srand() * 2 - 1; y = srand(); z = srand() * 2 - 1; } while (Math.hypot(x, y, z) > 1 || Math.hypot(x, y, z) < 0.2 || y < 0.08 || srand() > 0.62 + z * 0.6 + y * 0.3); const l = 385 / Math.hypot(x, y, z), b = 0.35 + srand() * 0.65; p.push(x * l, y * l, z * l); c.push(b, b * (0.88 + srand() * 0.12), b); }
+  for (const [s, a, b] of [[1.6, 0, 520], [3, 520, 620]]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.slice(a * 3, b * 3), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c.slice(a * 3, b * 3), 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ size: s, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false })); m.frustumCulled = false; m.renderOrder = -3; T.add(m); }
+  const S = (map, col, x, y, s, o) => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: col, fog: false, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending })); q.position.set(x, y, -384); q.scale.set(s, s, 1); q.renderOrder = -2; T.add(q); return q; };
+  const half = canvasTex(64, 64, g => { g.beginPath(); g.rect(0, 0, 64, 34); g.clip(); const l = g.createLinearGradient(0, 4, 0, 34); l.addColorStop(0, '#fff0b0'); l.addColorStop(1, '#ff8038'); g.fillStyle = l; g.beginPath(); g.arc(32, 40, 28, 0, 7); g.fill(); }, false);   // most of it has gone already
+  S(haloTex, 0xff4a28, 0, 4, 330, 0.45); S(haloTex, 0xff9a50, 0, 2, 120, 0.5); { const q = S(half, 0xffffff, 0, 1, 58, 1); q.material.blending = THREE.NormalBlending; }
+  World.lights = []; for (const [r, y, h, a0, a1, o, sp] of [[330, 74, 110, 0.12, 0.62, 0.5, 0.006], [350, 112, 140, 0.36, 0.92, 0.42, -0.0045], [340, 150, 90, 0.2, 0.8, 0.26, 0.009]]) {
+    const g = new THREE.PlaneGeometry(1, 1, 48, 1), q = g.attributes.position, fadeEnds = []; for (let i = 0; i < q.count; i++) { const t = q.getX(i) + 0.5, top = q.getY(i) > 0, a = Math.PI * lerp(a0, a1, t) , w = r + 26 * Math.sin(t * 13 + r) ; q.setXYZ(i, Math.cos(a) * w * 0.94, y + 26 * Math.sin(t * 7 + r) + (top ? h : 0), Math.sin(a) * w * 0.94); fadeEnds.push(...[0, 0, 0].fill(smooth(Math.sin(t * Math.PI) * 1.6))); } g.setAttribute('color', new THREE.Float32BufferAttribute(fadeEnds, 3));
+    const tex = TX.auroraA.clone(); tex.needsUpdate = true; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, opacity: o, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.frustumCulled = false; m.renderOrder = -2; T.add(m); World.lights.push({ m, sp, o });
+  }
+}
+function buildBay() {
+  seed = 7007; World = newWorld(); const W = World; Object.assign(W, { level: 6, mood: 'bay', cell: 200, cliffs: true, spawnYaw: Math.PI, terrain: bayHeight, kill: p => p.y < -110 });
+  W.spawn.set(0, 92, 34); bayGround(); bayCliffs(); bayHeavens();
+  W.sea = waterSheet(new THREE.PlaneGeometry(1100, 1100), 0, BAY.water, 0, 22, 0xb06a92, 0.9); W.sea.position.y = BAY.water;
+  { const g = new THREE.RingGeometry(130, 620, 40, 1).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x3c4a72 })); m.position.y = -48; W.group.add(m); }   // the ocean floor goes on
+  { const g = new THREE.PlaneGeometry(1, 1, 1, 12).rotateX(-Math.PI / 2), q = g.attributes.position, c = []; for (let i = 0; i < q.count; i++) { const k = smooth((0.5 - q.getZ(i)) * 5) * smooth((q.getZ(i) + 0.5) * 6 + 0.4); c.push(k, k, k); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); W.glint = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: TX.glint, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.75 })); W.glint.scale.set(58, 1, 380); W.glint.renderOrder = 2; W.group.add(W.glint); W.clouds.push(W.glint); }
+  W.waters.push({ inside: (x, z) => bayHeight(x, z) < BAY.water, y: BAY.water, deep: true, fog: 0x14607c, far: 92, flow: (x, z) => { const r = Math.hypot(x, z), k = smooth((r - BAY.tide0) / (BAY.tide1 - BAY.tide0)) * 11; return r > 1 ? { x: -x / r * k, z: -z / r * k } : { x: 0, z: 0 }; } });
+  // near the open sea the water takes him by the shoulders and turns him round
+  W.tide = (P, dt) => { const r = Math.hypot(P.pos.x, P.pos.z), k = smooth((r - BAY.tide0) / (BAY.tide1 - BAY.tide0 - 14)); if (!k) return; const d = angDiff(Math.atan2(-P.pos.x, -P.pos.z), P.yaw), side = Math.abs(d) > 2.9 ? (W.turnSide = W.turnSide || (P.pos.x > 0 ? 1 : -1)) : (W.turnSide = Math.sign(d)); if (Math.abs(d) > 0.25) P.yaw += side * Math.min(1, Math.abs(d)) * k * 3.4 * dt; };
+  // under water: shafts of the last light, and specks that glow where it is dark
+  W.shafts = []; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 12 + i * 5, m = new THREE.Mesh(new THREE.PlaneGeometry(8 + srand() * 8, 46), new THREE.MeshBasicMaterial({ map: TX.shaft, color: 0xffd0a8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.set(Math.sin(a) * r, -23, Math.cos(a) * r); m.rotation.set(0.16, a, 0.2); m.renderOrder = 2; W.group.add(m); W.shafts.push(m); }
+  { const p = []; for (let i = 0; i < 420; i++) { const a = srand() * 6.283, r = Math.sqrt(srand()) * (i < 170 ? 24 : 72), x = Math.sin(a) * r + (i < 170 ? BAY.hole[0] : 0), z = Math.cos(a) * r + (i < 170 ? BAY.hole[1] : 0); p.push(x, i < 170 ? -36 - srand() * 27 : -3 - srand() * 26, z); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); W.specks = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8affea, size: 0.28, transparent: true, opacity: 0.75, depthWrite: false })); W.specks.frustumCulled = false; W.group.add(W.specks); }
+  // banks of mist lying on the water beyond the mouth
+  W.haze = []; for (const [x, y, z, w, h, o] of [[-60, 6, -240, 190, 46, 0.5], [70, 8, -270, 220, 54, 0.5], [0, 4, -330, 380, 44, 0.45], [-95, 20, -330, 170, 100, 0.5], [105, 20, -340, 170, 100, 0.5]]) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xf07a58, transparent: true, opacity: o, depthWrite: false, fog: false })); q.position.set(x, y, z); q.scale.set(w, h, 1); W.group.add(q); W.clouds.push(q); W.haze.push(q); q.userData.x = x; }
+  // where the lighthouse will be: only its size
+  { const [x, z] = BAY.light, y = bayHeight(x, z); deco(new THREE.CylinderGeometry(4, 5.4, 36, 14), TX.plain, x, y + 17, z); W.solids.push({ x0: x - 4.4, x1: x + 4.4, z0: z - 4.4, z1: z + 4.4, y0: y - 2, y1: y + 35 }); }
+  sign(6, bayHeight(6, 84) + 2.6, 84, ['LIGHTHOUSE BAY', 'the lighthouse is on its way'], 7, Math.PI); paint(boxGeo(0.35, 3, 0.35, 0), 0x6a4526, 6, bayHeight(6, 84) + 1.1, 84.25);
+  flushStatics();
+  W.arrive = () => { const P = Player; P.set('air'); P.jumpType = 'fall'; P.airT = 0; P.vel.set(0, -3, 0); W.falling = true; Cam.pitch = 0.1; Cam.yaw = Math.PI; Cam.idle = 0; };
+}
+const MIST = { sun: new THREE.Color(0xe0644c), dark: new THREE.Color(0x4c2c60), reef: new THREE.Color(0x2a7f92), deep: new THREE.Color(0x04142e) };
+function stepBay(dt, playing) {
+  const P = Player, W = World, t = Game.time, c = camera.position;
+  if (W.falling) { P.vel.y = Math.max(P.vel.y, -25); if (P.state === 'swim' || P.state === 'ground') W.falling = false; }
+  W.dome.position.set(c.x, c.y > 0 ? c.y * 0.32 : 0, c.z); W.haze.forEach((q, i) => { q.position.x = q.userData.x + Math.sin(t * 0.05 + i * 2) * 14; }); W.glint.position.set(c.x * 0.96, BAY.water + 0.06, c.z - 202); TX.glint.offset.y = t * 0.012 % 1; TX.water.offset.set(Math.sin(t * 0.21) * 0.2, t * 0.014 % 1);
+  for (const l of W.lights) { l.m.material.map.offset.x = t * l.sp % 1; l.m.material.opacity = l.o * (0.75 + 0.25 * Math.sin(t * 0.5 + l.o * 40)); }
+  W.shafts.forEach((m, i) => { m.visible = !!Mood.under; m.material.opacity = 0.24 + 0.12 * Math.sin(t * 0.6 + i * 1.7); }); W.specks.visible = !!Mood.under; W.sea.material.emissive.set(Mood.under ? 0x2c6c7c : 0); W.specks.position.y = Math.sin(t * 0.3) * 0.8;
+  const f = scene.fog; if (Mood.under) { f.color.lerpColors(MIST.reef, MIST.deep, smooth(-c.y / 58)); if (scene.background) scene.background.copy(f.color); f.far = lerp(98, 60, smooth(-c.y / 58)); }
+  else f.color.lerpColors(MIST.sun, MIST.dark, smooth(0.5 - Math.cos(Cam.yaw) * -0.62));                       // the mist is lit from the sea side
+}
+
+/* ---------- the way in ----------
+   Any water in the hub. Falling in does nothing; showing off is counted, and nobody says what for. */
+const PLAIN = ['', 'single', 'fall', 'bounce', 'burn', 'flush'];
+const digit = {};
+function secretDip(w) {
+  const P = Player, W = World; if (W.sinking || P.state === 'ground' || (['air', 'wall'].includes(P.state) && PLAIN.includes(P.jumpType)) || P.state === 'hurt' || P.state === 'ragdoll' || P.state === 'eject') return;
+  W.dips = (W.dips || 0) + 1; if (W.dips > 3) { W.sinking = 0.001; return; }
+  Sound.dip(W.dips); const n = W.dips, tex = digit[n] || (digit[n] = canvasTex(128, 128, g => { g.font = 'bold 104px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#6af0ff'; g.shadowBlur = 20; g.fillStyle = '#e8ffff'; for (let i = 0; i < 3; i++) g.fillText(n, 64, 68); }, false)); TX['dip' + n] = tex;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false })), x = P.pos.x, z = P.pos.z, y = w.y, t0 = Game.time; s.renderOrder = 9; W.group.add(s);
+  W.movers.push({ update: t => { const k = (t - t0) / 2.6; s.visible = k < 1; if (k >= 1) return; s.position.set(x + Math.sin(k * 5) * 0.4, y + 0.7 + k * 2.4, z); s.scale.setScalar(1.3 + smooth(k * 5) * 0.9); s.material.opacity = Math.min(1, k * 9) * smooth((1 - k) * 2.2); } });
+}
+function stepSinking(dt) { // no four. White.
+  const W = World, f = $('fade'); if (W.sinking === 0.001) { f.style.background = '#fff'; f.style.transition = 'opacity .28s'; f.style.opacity = 1; }
+  W.sinking += dt; if (W.sinking > 0.42) Game.load('bay');
+}

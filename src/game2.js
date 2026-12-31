@@ -240,6 +240,7 @@ function bubbles(n) {
 }
 const bubbleGeo = new THREE.IcosahedronGeometry(0.13, 0), bubbleMat = new THREE.MeshBasicMaterial({ color: 0xdff8ff }); bubbleGeo.userData.keep = bubbleMat.userData.keep = true;
 function enterWater(w) {
+  if (Game.where === 'hub') secretDip(w);
   const P = Player, fast = P.vel.y < -3;
   if (P.state !== 'ground' || fast) splash(P.pos.x, w.y, P.pos.z, fast ? 18 : 8);
   P.sink = P.state === 'pound' ? -9 : Math.max(-9, P.vel.y * 0.4); P.swimV = Math.min(7, Math.hypot(P.vel.x, P.vel.z)); P.pitch = P.sink < -3 ? -0.6 : 0;
@@ -250,7 +251,7 @@ function updateSwim(dt) {
   if (!w) { P.set('air'); P.jumpType = ''; P.airT = 0; return; }
   const top = w.y - SWIM.float, up = P.pos.y > top - 0.2;
   P.strokeT += dt;
-  P.yaw -= I.moveX * SWIM.turn * dt;
+  P.yaw -= I.moveX * SWIM.turn * dt; if (World.tide) World.tide(P, dt);
   P.pitch += clamp(-I.moveY * 1.15 - P.pitch, -SWIM.tilt * 2.2 * dt, SWIM.tilt * 2.2 * dt);
   if (P.buffer > 0) {
     P.buffer = 0;
@@ -1096,7 +1097,7 @@ const HUD = {
   update(dt) {
     this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
     $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 2);
-    const H = Player.health, inLevel = Game.where !== 'hub', sewer = World.level === 2, snow = World.level === 3;
+    const H = Player.health, inLevel = Game.where !== 'hub' && World.level !== 6, sewer = World.level === 2, snow = World.level === 3;
     $('dialwrap').style.filter = Player.under && H <= 2 && Game.time % 0.5 < 0.25 ? 'brightness(1.9)' : '';
     const key = [H, Game.lives, World.capCount, World.sliceCount, World.level, World.valves.filter(v => v.on).length, snow && World.gemCount, stars.join(), inLevel, Input.pad].join('|');
     if (key === this.last) return; this.last = key;
@@ -1114,7 +1115,7 @@ const HUD = {
 const Game = {
   state: 'title', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null,
   load(where) {
-    const fade = $('fade'); fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = 'opacity .55s'; fade.style.opacity = 0;
+    const fade = $('fade'), slow = where === 'bay'; fade.style.background = slow ? '#fff' : ''; fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = slow ? 'opacity 1.6s' : 'opacity .55s'; fade.style.opacity = 0;
     if (World) {
       const keep = new Set(Object.values(TX)); scene.remove(World.group);
       World.group.traverse(o => {
@@ -1123,11 +1124,11 @@ const Game = {
         for (const m of o.material ? [].concat(o.material) : []) if (m.map && !keep.has(m.map)) m.map.dispose();      // signs and other one-off pictures
       });
     }
-    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : buildLevel();
+    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : buildLevel();
     this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the star!', 3); };
     Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
-    Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; updateCamera(0.016, true);
+    Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
     this.pendingStar = null; HUD.last = '';
   },
   start() {
@@ -1137,7 +1138,7 @@ const Game = {
   pause(on) {
     this.state = on ? 'pause' : 'play'; $('pause').style.display = on ? 'flex' : 'none';
     if (on) {
-      const list = (World.level ? [World.level] : LEVEL_ORDER).flatMap(l => [0, 1, 2, 3, 4].map(k => FIRST_STAR[l] + k)); $('starlist').className = World.level ? '' : 'two';
+      const list = (World.level ? [World.level] : LEVEL_ORDER).filter(l => FIRST_STAR[l] !== undefined).flatMap(l => [0, 1, 2, 3, 4].map(k => FIRST_STAR[l] + k)); $('starlist').className = World.level ? '' : 'two';
       $('starlist').innerHTML = list.map(i => [STAR_NAMES[i], i]).map(([n, i]) => `<li class="${stars[i] ? 'got' : ''}"><b>${stars[i] ? '★' : '☆'} ${n}</b><span>${STAR_HINTS[i]}</span></li>`).join('');
       $('quit').style.display = this.where !== 'hub' ? '' : 'none';
       if (document.pointerLockElement) document.exitPointerLock();
@@ -1207,7 +1208,7 @@ const Game = {
       if (this.t > 2.2) {
         this.endBanner();
         if (this.lives <= 0) this.lives = CFG.startLives;
-        const bank = this.where === 'hub' ? World.bank : this.where === 'sewer' ? [4, -162.2] : null;
+        const bank = this.where === 'hub' ? World.bank : this.where === 'sewer' || this.where === 'bay' ? [4, -162.2] : null;
         const lv = World.level || 1; this.state = 'play'; this.load('hub'); bank ? this.washUp(bank) : this.arrive('died', lv);
       }
     } else if (this.state === 'star') {
@@ -1220,6 +1221,8 @@ const Game = {
     if (World.level === 3) stepSnow(dt, this.state === 'play');
     if (World.level === 4) stepDump(dt, this.state === 'play');
     if (World.level === 5) stepDiner(dt, this.state === 'play');
+    if (World.level === 6) stepBay(dt, this.state === 'play');
+    if (World.sinking) stepSinking(dt);
     // pellets
     for (let i = World.pellets.length - 1; i >= 0; i--) {
       const b = World.pellets[i]; b.life -= dt;
@@ -1240,6 +1243,7 @@ const Game = {
   doorCd: 0,
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind, level = 1) {
+    if (level === 6) return this.washUp([4, -162.2]);          // nobody ever sees where he comes out
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
     const x = d.x + n.x * out, z = d.z + n.z * out;
     P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : 0.4, z), Math.atan2(n.x, n.z));
@@ -1327,7 +1331,7 @@ function tick(dt) {
 
   sun.position.set(Player.pos.x + (World.day ? 18 : 30), Player.pos.y + 42, Player.pos.z + (World.day ? 30 : 22)); sun.target.position.copy(Player.pos);
   Sound.music(Game.state);
-  sky.position.copy(camera.position); sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
+  sky.position.copy(camera.position); if (World.dome) sky.position.y = World.dome.position.y; sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
   renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);
 }

@@ -180,6 +180,7 @@ const Sound = {
   plink() { this.tone(1800, 300, 0.09, 'square', 0.2); this.noise(0.05, 3000, 0.4); },
   aim() { this.tone(880, 880, 0.06, 'square', 0.08); this.tone(880, 880, 0.06, 'square', 0.08, 0.6); },
   cap() { this.tone(1318, 1318, 0.07, 'square', 0.12); this.tone(1976, 1976, 0.16, 'square', 0.12, 0.06); },
+  dip(n) { const f = [523, 659, 784][n - 1]; [1, 2, 3.01, 4.2].forEach((k, i) => this.tone(f * k, f * k, 1.6 - i * 0.3, 'sine', 0.2 / (i + 1), i * 0.05)); this.tone(f * 1.5, f * 1.5, 1.2, 'sine', 0.07, 0.22); },   // a bell from nowhere
   slice() { [660, 880, 1100].forEach((f, i) => this.tone(f, f, 0.12, 'triangle', 0.22, i * 0.07)); },
   hurt() { this.tone(400, 90, 0.35, 'sawtooth', 0.22); },
   stomp() { this.tone(200, 600, 0.12, 'square', 0.2); this.noise(0.1, 400, 0.4); },
@@ -194,7 +195,7 @@ const Sound = {
   },
   /* Three songs, packed in as mp3: "hub" for the cul-de-sac, "level" for the trailer park, "sewer" below.
      Each ends on a ringing chord, so the next lap starts on its last beat while the old one fades: beats * 60 / bpm. */
-  songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795, diner: 144 * 60 / 115 },
+  songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795, diner: 144 * 60 / 115, bay: 192 * 60 / 150 },
   loadSongs() {
     this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.out);
     for (const k in MUSIC) {
@@ -209,7 +210,7 @@ const Sound = {
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
-    const now = this.ctx.currentTime, want = World.day ? 'hub' : ['sewer', 'snow', 'dump', 'diner'].includes(World.mood) ? World.mood : 'level';
+    const now = this.ctx.currentTime, want = World.day ? 'hub' : ['sewer', 'snow', 'dump', 'diner', 'bay'].includes(World.mood) ? World.mood : 'level';
     // unpacked, a song is 30 MB: only the one that is playing stays open
     if (!this.songs[want] && !this.opening && this.packed[want]) { this.opening = want; const done = b => { this.opening = ''; if (b) this.songs = { [want]: b }; else delete this.packed[want]; }; this.ctx.decodeAudioData(this.packed[want].slice(0), done, () => done(null)); }
     if (want !== this.song && this.songs[want]) {
@@ -221,7 +222,7 @@ const Sound = {
     if (now > this.nextLap - 0.5) this.lap(Math.max(now + 0.02, this.nextLap));
     const vol = this.muted ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14 }[state];
     if (vol !== this.vol || this.volFor !== this.songGain) { this.vol = vol; this.volFor = this.songGain; this.songGain.gain.setTargetAtTime(vol, now, 0.15); }
-    const cut = Mood.under ? 520 : 20000; if (cut !== this.cut) { this.cut = cut; this.bus.frequency.setTargetAtTime(cut, now, 0.08); }   // muffled under water
+    const cut = Mood.under ? (World.mood === 'bay' ? 2600 : 520) : 20000; if (cut !== this.cut) { this.cut = cut; this.bus.frequency.setTargetAtTime(cut, now, 0.08); }   // muffled under water
   }
 };
 document.addEventListener('visibilitychange', () => { const c = Sound.ctx; if (c) document.hidden ? c.suspend() : c.resume(); });
@@ -415,6 +416,7 @@ function setMood(day) {
   if (sewer) { hemi.color.set(0xe4f0c0); hemi.groundColor.set(0x5c6a34); hemi.intensity = 1.7; sun.color.set(0xfff0c8); sun.intensity = 0.9; Mood.fog.set(0x1a2412); Mood.near = 34; Mood.far = 135; }
   if (World.mood === 'dump') { sky.material.map = nightSky; hemi.color.set(0xd2d2ee); hemi.groundColor.set(0x6a5a48); hemi.intensity = 1.55; sun.color.set(0xffeccc); sun.intensity = 1.35; Mood.fog.set(0x3c4066); Mood.near = 90; Mood.far = 430; }
   if (World.mood === 'diner') { sky.material.map = hellSky; hemi.color.set(0xffc8a8); hemi.groundColor.set(0xe0501c); hemi.intensity = 1.7; sun.color.set(0xffc890); sun.intensity = 1.35; Mood.fog.set(0x8a2414); Mood.near = 110; Mood.far = 460; }
+  if (World.mood === 'bay') { sky.material.map = baySky; hemi.color.set(0xd8b4d8); hemi.groundColor.set(0x6a4a6a); hemi.intensity = 1.6; sun.color.set(0xffb48c); sun.intensity = 1.1; Mood.fog.set(0xc85a58); Mood.near = 130; Mood.far = 430; }
   if (World.mood === 'snow') { sky.material.map = snowSky; hemi.color.set(0xeceaff); hemi.groundColor.set(0xb8a0d0); hemi.intensity = 1.65; sun.color.set(0xffe0c0); sun.intensity = 1.35; Mood.fog.set(0xcdb4e6); Mood.near = 90; Mood.far = 430; }
 }
 // thick blue-green haze while the lens is below the surface
@@ -422,7 +424,7 @@ function moodCamera() {
   const w = waterAt(camera.position.x, camera.position.z), under = !!w && camera.position.y < w.y;
   if (under !== Mood.under) {
     Mood.under = under; sky.visible = !under && World.mood !== 'sewer'; sunDisc.visible = !under && World.day; for (const c of World.clouds) c.visible = !under;
-    if (under) { scene.fog.color.set(w.fog); scene.fog.near = 2; scene.fog.far = 58; scene.background = new THREE.Color(w.fog); }
+    if (under) { scene.fog.color.set(w.fog); scene.fog.near = 2; scene.fog.far = w.far || 58; scene.background = new THREE.Color(w.fog); }
     else { scene.fog.color.copy(Mood.fog); scene.fog.near = Mood.near; scene.fog.far = Mood.far; scene.background = World.mood === 'sewer' ? Mood.fog : null; }
     document.getElementById('wet').style.opacity = under ? 1 : 0;
   }
