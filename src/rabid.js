@@ -1,6 +1,6 @@
 /* ===================== RABID POP! ====================================
-   Energy for animals. One can, one second to drink it, and then fifteen seconds of nothing being able to stop him. */
-const RABID = { time: 15, chug: 1.45, run: 1.6, jump: 1.36 };
+   Energy for animals. One can, one second to drink it, and then sixteen seconds, eleven bars of his song, of nothing being able to stop him. */
+const BAR = 240 / 165, RABID = { time: BAR * 11, chug: BAR, run: 1.6, jump: 1.36 };
 const buzzing = () => Player.rabid > 0 || Player.chugT > 0, zoom = () => Player.rabid > 0 ? RABID.run : 1;
 
 /* ---------- the can ---------- */
@@ -41,8 +41,7 @@ function burp() {
   HUD.toast('RABID POP! Energy for animals!', 2.6);
 }
 function stepRabid(dt, playing) {
-  const P = Player; let pace = 1; if (P.rabid > 0) pace = P.rabid > 2.5 ? 1.2 : lerp(0.86, 1.2, P.rabid / 2.5);
-  if (playing || pace === 1) Sound.setPace(Sound.pace + clamp(pace - Sound.pace, -0.5 * dt, 0.5 * dt));
+  const P = Player;
   if (playing && P.chugT > 0) {
     const was = P.chugT; P.chugT -= dt; const at = s => RABID.chug - was < s && RABID.chug - P.chugT >= s; if (P.state === 'ground') P.yaw = turnToward(P.yaw, Cam.yaw + Math.PI, 14 * dt);     // so you can watch him do it
     if (P.chugT > 0.5 && P.chugT < 1.15 && Math.random() < dt * 30) { const m = new THREE.Mesh(puffGeo, slime()), s = Math.sin(P.yaw), c = Math.cos(P.yaw), k = rand(-0.22, 0.22); m.scale.setScalar(0.4); m.position.set(P.pos.x + s * 0.5 + c * k, P.pos.y + 1.3, P.pos.z + c * 0.5 - s * k); World.group.add(m); World.effects.push({ m, v: new V3(c * k * 3, 0.5, -s * k * 3), life: 0.24, gravity: 9 }); }
@@ -60,7 +59,8 @@ function stepRabid(dt, playing) {
 function rabidCam(dt) { const P = Player, want = P.chugT > 0 && P.state === 'ground' ? -3.4 : P.rabid > 0 ? 2.8 : 0, b = Cam.back || 0; return Math.abs(want - b) < 0.01 ? want : lerp(b, want, 1 - Math.exp(-5 * dt)); }
 function poseRabid(dt) {
   const P = Player, R = reggie, L = buzzLook, c = P.chugT > 0 ? RABID.chug - P.chugT : -1, on = P.rabid > 0 && (P.rabid > 3 || Math.floor(P.rabid * 9) % 2 === 0);
-  L.can.visible = c >= 0 && c < 1.2; L.aura.visible = L.foam.visible = L.eyes.visible = on; if (on) { L.aura.material.opacity = 0.42 + Math.sin(Game.time * 14) * 0.14; L.foam.scale.setScalar(1 + Math.sin(Game.time * 19) * 0.12); }
+  L.can.visible = c >= 0 && c < 1.2; L.aura.visible = L.foam.visible = L.eyes.visible = on; if (on) { const beat = (P.rabid * 4 / BAR) % 1; L.aura.material.opacity = 0.34 + beat * 0.3; L.aura.scale.setScalar(2.8 + beat * 0.6);     // he glows on the beat
+    L.foam.scale.setScalar(1 + Math.sin(Game.time * 19) * 0.12); }
   if (c >= 0) { // crack, gulp gulp gulp, crush it on his forehead, burp
     const up = smooth(c / 0.25), gulp = c > 0.3 && c < 0.95 ? Math.abs(Math.sin((c - 0.3) * 14.5)) : 0, bash = c > 0.95 ? smooth((c - 0.95) / 0.13) : 0, out = c > 1.2 ? smooth((c - 1.2) / 0.12) : 0, a = R.arms[1], tilt = up * (1 - bash);
     a.rotation.x = lerp(lerp(-0.2, -2.15, up), -2.75, bash) * (1 - out) - out * 0.5; a.rotation.z = lerp(0.3, -0.55, up) * (1 - out) + out * 1.2; R.arms[0].rotation.x = out * -0.5; R.arms[0].rotation.z = -0.5 - out * 0.7;
