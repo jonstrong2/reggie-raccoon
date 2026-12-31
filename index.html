@@ -8014,8 +8014,20 @@ function plainAt(x, z) {
   const d = Math.hypot(x - GL.x, z - GL.z), rim = Math.hypot(x, z), e = lakeE(x, z);
   const wild = smooth((d - GL.foot) / 24) * smooth((e - 1.05) / 0.4) * smooth((Math.hypot(x + 34, z - 104) - 46) / 20) * smooth((Math.abs(x) - 12) / 12);
   let h = GL.base + wild * (2.2 + Math.sin(x * 0.07 + 1) * 1.6 + Math.sin(z * 0.06 + x * 0.03) * 1.8);
-  if (rim > 172) h += (rim - 172) ** 2 * 0.022;
-  return e < 1 ? lerp(0.3, -20, smooth((1 - e) / 0.17)) : h;
+  if (rim > 172) h += (rim - 172) ** 2 * 0.022 * smooth((e - 1) / 0.35);   // level all along the lake shore
+  return h;
+}
+const lakeAt = (x, z, e) => lerp(plainAt(x, z), -20, smooth((1 - e) / 0.17));   // inside the shore: down from the snow to the lake bed
+// how far inside the village roads a spot is (less than 0: off them). Two roads with rounded ends and a rounded crossing
+function onRoad(x, z) {
+  const strip = (along, across, a, b, half) => half - Math.hypot(across, Math.max(0, a - along, along - b)), wob = (v, k) => Math.sin(v * 0.21 + k) * 0.5 + Math.sin(v * 0.09 + k) * 0.4;
+  const p = strip(z, x, 56, 166, 6.45 + wob(z, 1) * clamp((z - 84) / 9, 0, 1)), q = strip(x, z - 102, -37, 57, 6 + wob(x, 3)), k = clamp(5 - Math.abs(p - q), 0, 5);
+  return Math.max(p, q) + k * k / 20;
+}
+// the part of a flat polygon where f is 0 or more. Points are [x, y, z]
+function trim(poly, f) {
+  const out = []; for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], a = f(p[0], p[2]), b = f(q[0], q[2]); if (a >= 0) out.push(p); if (a * b < 0) { const t = a / (a - b); out.push(p.map((v, k) => lerp(v, q[k], t))); } }
+  return out;
 }
 // The mountain is made of strips that follow the path: cliff, path, cliff, path... up to the flat top.
 // ring() lists where one strip meets the next along a line from the foot (f laps round) to the middle, as r, y pairs.
@@ -8039,7 +8051,7 @@ function hillAt(d, f) {
 }
 const lapOf = (dx, dz) => ((Math.atan2(dx, dz) / (Math.PI * 2)) % 1 + 1) % 1;
 function globeHeight(x, z) {
-  const dx = x - GL.x, dz = z - GL.z, d = Math.hypot(dx, dz); if (d < GL.foot) return hillAt(d, lapOf(dx, dz));
+  const dx = x - GL.x, dz = z - GL.z, d = Math.hypot(dx, dz); if (d < GL.foot) return hillAt(d, lapOf(dx, dz)); const e0 = lakeE(x, z); if (e0 < 1) return lakeAt(x, z, e0);
   const { S, N, grid } = GL, fx = clamp(x / S + N / 2, 0, N - 0.001), fz = clamp(z / S + N / 2, 0, N - 0.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, W = N + 1;
   const a = grid[j * W + i], b = grid[j * W + i + 1], c = grid[(j + 1) * W + i], e = grid[(j + 1) * W + i + 1];
   return v > u ? a + (c - a) * v + (e - c) * u : a + (b - a) * u + (e - b) * v;
@@ -8090,23 +8102,31 @@ function mountainMesh() {
   }
   groundMeshes(chunks);
 }
+function lakeBed(chunks) {                                        // rings from the shore down to the bed
+  const L = GL.lake, M = 96, rings = [1.02, 1, 0.99, 0.975, 0.955, 0.93, 0.9, 0.865, 0.83, 0.55, 0.28, 0];
+  const p = (e, i) => { const a = i / M * Math.PI * 2, x = L.x + Math.cos(a) * L.rx * e, z = L.z + Math.sin(a) * L.rz * e; return [x, e > 1 ? plainAt(x, z) - 0.5 : lakeAt(x, z, e), z, a, e]; };
+  for (let i = 0; i < M; i++) for (let k = 0; k < rings.length - 1; k++) {
+    const o = chunkOf(chunks, k < 3 ? TX.snow : TX.crag, 'lake' + (i / 24 | 0)), A = p(rings[k], i), B = p(rings[k], i + 1), C = p(rings[k + 1], i + 1), D = p(rings[k + 1], i);
+    for (const [x, y, z, a, e] of [A, C, B, A, D, C]) {
+      const m = e < 1 && e > 0.83 ? (lakeAt(x, z, Math.min(1, e + 0.01)) - lakeAt(x, z, e - 0.01)) / (0.02 * L.rz) : 0, nx = -Math.cos(a) * m, nz = -Math.sin(a) * m, l = Math.hypot(nx, 1, nz), s = clamp(1 + y * 0.03, 0.45, 0.95), steep = k > 2 && k < 8;
+      o.pos.push(x, y, z); o.nor.push(nx / l, 1 / l, nz / l); o.col.push(s, s, s); if (steep) o.uv.push(a * 40 / 11, y / 11); else o.uv.push(x / 8, -z / 8);
+    }
+  }
+}
 function globeGround() {
   const { S, N } = GL, W = N + 1; if (!GL.grid) { GL.grid = new Float32Array(W * W); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) GL.grid[j * W + i] = plainAt((i - N / 2) * S, (j - N / 2) * S); }
   const G = (i, j) => GL.grid[clamp(j, 0, N) * W + clamp(i, 0, N)], chunks = new Map();
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = (i - N / 2) * S, z = (j - N / 2) * S, cx = x + S / 2, cz = z + S / 2; if (Math.hypot(cx, cz) > GL.R + 5) continue;
-    const far = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => Math.hypot(x + a * S - GL.x, z + b * S - GL.z)); if (Math.max(...far) < GL.foot) continue;
-    const h = (G(i, j) + G(i + 1, j) + G(i, j + 1) + G(i + 1, j + 1)) / 4, lane = h > 0 && h < 3 && ((Math.abs(cx) < 6 && cz > 56 && cz < 172) || (cz > 96 && cz < 108 && cx < 62 && cx > -42));
-    const c = chunkOf(chunks, h < -0.5 ? TX.crag : lane ? TX.trail : TX.snow, (i / 26 | 0) + ',' + (j / 26 | 0)), cliff = h < -0.5;
-    const v = (a, b, y) => {
-      const p = i + Math.round(a), q = j + Math.round(b), gx = (G(p + 1, q) - G(p - 1, q)) / (2 * S), gz = (G(p, q + 1) - G(p, q - 1)) / (2 * S), l = Math.hypot(gx, 1, gz), s = y < 0 ? clamp(1 + y * 0.03, 0.45, 1) : 0.93 + clamp(y * 0.001, 0, 0.1);
-      c.pos.push(x + a * S, y, z + b * S); c.uv.push((x + a * S) / 8 + (cliff ? y / 11 : 0), -(z + b * S) / 8 + (cliff ? y / 11 : 0)); c.nor.push(-gx / l, 1 / l, -gz / l); c.col.push(...dusk(y, s));
-    };
-    for (const tri of [[[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 1], [1, 0]]]) {   // cut off where the mountain begins
-      const poly = []; for (let k = 0; k < 3; k++) { const p = tri[k], q = tri[(k + 1) % 3], [m, n] = [p, q].map(([a, b]) => Math.hypot(x + a * S - GL.x, z + b * S - GL.z) - GL.foot), yp = G(i + p[0], j + p[1]), yq = G(i + q[0], j + q[1]); if (m >= 0) poly.push([...p, yp]); if (m * n < 0) { const t = m / (m - n); poly.push([lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(yp, yq, t)]); } }
-      for (let k = 2; k < poly.length; k++) for (const p of [poly[0], poly[k - 1], poly[k]]) v(...p);
-    }
+  const v = (o, [x, y, z]) => {
+    const at = (a, b) => G(Math.round(a / S + N / 2), Math.round(b / S + N / 2)), gx = (at(x + S, z) - at(x - S, z)) / (2 * S), gz = (at(x, z + S) - at(x, z - S)) / (2 * S), l = Math.hypot(gx, 1, gz);
+    o.pos.push(x, y, z); o.uv.push(x / 8, -z / 8); o.nor.push(-gx / l, 1 / l, -gz / l); o.col.push(...dusk(y, 0.93 + clamp(y * 0.001, 0, 0.1)));
+  };
+  const fill = (tex, poly, where) => { if (poly.length < 3) return; const o = chunkOf(chunks, tex, where); for (let k = 2; k < poly.length; k++) for (const p of [poly[0], poly[k - 1], poly[k]]) v(o, p); };
+  const past = [(x, z) => Math.hypot(x - GL.x, z - GL.z) - GL.foot, (x, z) => (lakeE(x, z) - 1) * GL.lake.rz, (x, z) => GL.R + 4 - Math.hypot(x, z)];   // the ground stops at the mountain, the shore and the glass
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (const tri of [[[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 1], [1, 0]]]) {
+    let poly = tri.map(([a, b]) => [(i + a - N / 2) * S, G(i + a, j + b), (j + b - N / 2) * S]); for (const f of past) poly = trim(poly, f);
+    const where = (i / 26 | 0) + ',' + (j / 26 | 0); fill(TX.trail, trim(poly, onRoad), where); fill(TX.snow, trim(poly, (x, z) => -onRoad(x, z)), where);
   }
+  lakeBed(chunks);
   groundMeshes(chunks); mountainMesh();
 }
 
