@@ -1,6 +1,6 @@
 /* =====================================================================
    THE LID: a magic trash can lid he rides like a skateboard.
-   Items live in cans: itemCan(x, z) puts one anywhere. Ramps: quarterPipe(). Anything in World.wires or on a ramp's lip can be ground.
+   Items live in cans: itemCan(x, z) puts one anywhere: it looks and pays like any other can, and the lid pops out with the caps. Ramps: quarterPipe(). Anything in World.wires or on a ramp's lip can be ground.
    ===================================================================== */
 const SK = { g: 24, pipeG: 15, cruise: 11, push: 15.5, tuck: 19, max: 21, refill: 20, capLimit: 50 };
 const MOVES = {   // by stick: none, left, right, up, down. [name, seconds, rolls, turns, tumbles]
@@ -26,15 +26,14 @@ let boardGlow = null, boardTail = null;
 
 /* ---------- items in cans ---------- */
 function itemCan(x, z, y) {
-  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, drop: null, t: 0 };
-  const lid = lidModel(); lid.position.set(0, 2.5, 0); lid.scale.setScalar(0.8); can.g.add(lid); it.sign = lid; (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
+  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, drop: null, t: 0, refills: 0 }; (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
 }
 function dropBoard(it, x, y, z) { it.drop = lidModel(); it.drop.position.set(x, y + 0.9, z); it.drop.userData.y = y + 0.9; it.drop.userData.wait = 0.5; World.group.add(it.drop); }
 function stepItems(dt, playing) {
   const W = World, P = Player; if (!W.items) return;
   for (const it of W.items) {
-    it.sign.rotation.y += dt * 2; it.sign.rotation.z = 0.5; it.sign.position.y = 2.5 + Math.sin(Game.time * 2.5) * 0.15;
-    if (!it.can.live && !it.used) { it.used = true; it.t = 0; Sound.appear(); dropBoard(it, it.can.x, it.can.y, it.can.z); }
+    if (!it.can.live && !it.used) { it.used = true; it.t = 0; if (it.refills++) for (const c of W.caps.slice(-5)) c.free = true; Sound.appear();   // caps from a refill heal, but the hundred has to be earned
+      dropBoard(it, it.can.x, it.can.y, it.can.z); }
     if (it.drop) { const d = it.drop, u = d.userData; u.wait -= dt; d.rotation.y += dt * 3; d.rotation.z = 0.45; d.position.y = u.y + Math.sin(Game.time * 3) * 0.12;
       if (playing && u.wait < 0 && !P.sk && ['ground', 'air', 'slide', 'dive', 'rollout', 'swim'].includes(P.state) && Math.hypot(P.pos.x - d.position.x, P.pos.z - d.position.z) < 1.5 && Math.abs(P.pos.y + 0.8 - d.position.y) < (P.state === 'swim' ? 2.6 : 1.8)) { W.group.remove(d); it.drop = null; W.board = it; mount(); } }
     else if (it.used && W.board !== it) { it.t += dt; if (it.t > (it.instant ? 0 : SK.refill) && Math.hypot(P.pos.x - it.can.x, P.pos.z - it.can.z) > 2.5) { it.used = false; it.can.live = true; W.group.add(it.can.g); W.solids.push(it.can.solid); puff(it.can.x, it.can.y + 1, it.can.z, 0xffe080, 12, 5); } }
@@ -280,7 +279,12 @@ function drawWake() {
   wakeGeo.setDrawRange(0, (n - 1) * 24); wakeGeo.attributes.position.needsUpdate = wakeGeo.attributes.color.needsUpdate = true;
 }
 function skateCamera(dt) {
-  const P = Player, S = P.sk; if (Cam.idle < 0.6) return; const ramp = S.mode === 'vert' || S.mode === 'lip' || (S.mode === 'pipe' && !(S.vs < 0 && S.a < 0.8)), way = ramp ? S.pipe.yaw : P.yaw; Cam.yaw += angDiff(way, Cam.yaw) * Math.min(1, (ramp ? 3 : 4.2) * dt); Cam.pitch += ((S.mode === 'vert' ? 0.12 : 0.27) - Cam.pitch) * Math.min(1, 3 * dt);
+  const P = Player, S = P.sk, vert = S.mode === 'vert', lip = S.mode === 'lip', climb = S.mode === 'pipe' && S.vs > 0 && S.a > 0.35, drop = S.mode === 'pipe' && S.vs <= 0 && S.a > 0.7, locked = vert || lip || climb || drop;
+  Cam.back = lerp(Cam.back || 0, vert ? 2.5 + clamp((P.pos.y - S.pipe.y0 - S.pipe.R) * 0.25, 0, 3) : drop ? 2 : 0, 1 - Math.exp(-4 * dt));
+  if (Cam.idle < (locked ? 0.15 : 0.6)) return;
+  // locked to a ramp the camera squares up behind him, then climbs over his shoulder at the top so the landing is in view all the way down
+  const over = vert ? smooth(clamp((7 - P.vel.y) / 12, 0, 1)) : 0, pitch = vert ? lerp(0.25, 0.98, over) : drop ? 0.7 : lip ? 0.35 : 0.27, way = locked ? S.pipe.yaw : P.yaw;
+  Cam.yaw += angDiff(way, Cam.yaw) * Math.min(1, (locked ? 7 : 4.2) * dt); Cam.pitch += (pitch - Cam.pitch) * Math.min(1, (vert ? 5.5 : 3.5) * dt);
 }
 
 /* ---------- something to hit: blow-up dummies that get back up ---------- */

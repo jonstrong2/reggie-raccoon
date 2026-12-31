@@ -1076,13 +1076,14 @@ function updateCamera(dt, snap) {
   else {
     const k = 1 - Math.exp(-14 * dt);
     Cam.look.x = lerp(Cam.look.x, tgt.x, k); Cam.look.z = lerp(Cam.look.z, tgt.z, k);
-    Cam.look.y = lerp(Cam.look.y, tgt.y, 1 - Math.exp(-(P.state === 'ground' ? 7 : 4.5) * dt));
+    Cam.look.y = lerp(Cam.look.y, tgt.y, 1 - Math.exp(-(P.sk && P.sk.pipe ? 14 : P.state === 'ground' ? 7 : 4.5) * dt));
     Cam.look.y = clamp(Cam.look.y, tgt.y - 2.2, tgt.y + 2.2);
   }
   const cp = Math.cos(Cam.pitch);
   const off = new V3(-Math.sin(Cam.yaw) * cp, Math.sin(Cam.pitch), -Math.cos(Cam.yaw) * cp);
-  const want = Cam.look.clone().addScaledVector(off, Cam.dist);
-  const free = Math.max(2.2, rayBlocked(Cam.look, want, true) * Cam.dist - 0.4);
+  if (!P.sk) Cam.back = 0;
+  const reach = Cam.dist + (Cam.back || 0), want = Cam.look.clone().addScaledVector(off, reach);
+  const free = Math.max(2.2, rayBlocked(Cam.look, want, true) * reach - 0.4);
   Cam.cur = snap || free < Cam.cur ? free : lerp(Cam.cur, free, 1 - Math.exp(-4 * dt));
   camera.position.copy(Cam.look).addScaledVector(off, Cam.cur);
   if (World.terrain) camera.position.y = Math.max(camera.position.y, (World.day ? terrainAt : World.terrain)(camera.position.x, camera.position.z) + 0.6);
