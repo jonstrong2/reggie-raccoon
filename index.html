@@ -4602,7 +4602,7 @@ const STAR_HINTS = [
   ...Array(4).fill('Bonus! Grab 100 bottlecaps in one visit.'),
   'Jump the stones on the bottom floor to the island under the falls.',
   'Something huge sits at the bottom of the lake. See what it is holding.',
-  'One room has no door. Come in through the ceiling.',
+  'One room has no door. Drop in, and beat everyone buried there.',
   'Ride the buckets over the void and jump at the right moment.',
   'Stomp your way down to the cave beast. Get his club stuck in a pillar.',
   'Bonus! Grab 100 bottlecaps in one visit.'
@@ -10801,7 +10801,7 @@ const CV = { S: 8, H: 16, top: 9, R: 4.9, ax: 3, at: { x: -132, z: -244, yaw: 0.
 #.#.B..m..BX#.#
 #.#######.###.#
 #...TT#3#TT...#
-#.#Uc.###..m#.#
+#.#Uc.#.#..m#.#
 ###############`, `###############
 #S..#TTTTT#..c#
 #...B.###.T.#.#
@@ -10982,7 +10982,7 @@ function buildCave() {
   strip(pool, 0.62); const brook = streams();
   const fall = [3, 2.2].map((r, i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, 41, 12, 1, true), new THREE.MeshBasicMaterial({ map: i ? TX.cvFall : TX.cvFall.clone(), transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide })); m.material.map.repeat.set(3, 2); m.material.map.needsUpdate = true; m.position.set(0, 20.6, 0); m.renderOrder = 2; W.group.add(m); return m; });
   halo(0, 1, 0, 13, 0xa8d8ff, 0.5); halo(0, 40, 0, 16, 0xa8d8ff, 0.45);
-  W.movers.push({ update: t => { fall[0].material.map.offset.y = t * 1.1; fall[1].material.map.offset.y = t * 1.5; brook[0].offset.y = t * 0.55; brook[1].offset.set(0.37, t * 0.85); brook[2].offset.y = t * 1.1; TX.cvWater.offset.set(Math.sin(t * 0.3) * 0.06, t * 0.015); if (Math.abs(P.pos.y) < 20 && Math.random() < 0.3) puff(rand(-3, 3), 0.3, rand(-3, 3), 0xcfeaff, 1, 3); } });
+  W.movers.push({ update: t => { fall[0].material.map.offset.y = t * 1.1; fall[1].material.map.offset.y = t * 1.5; brook[0].offset.y = -t * 0.55; brook[1].offset.set(0.37, -t * 0.85); brook[2].offset.y = -t * 1.1; TX.cvWater.offset.set(Math.sin(t * 0.3) * 0.06, t * 0.015); if (Math.abs(P.pos.y) < 20 && Math.random() < 0.3) puff(rand(-3, 3), 0.3, rand(-3, 3), 0xcfeaff, 1, 3); } });
 
   /* ---- the island under the falls and the stones to jump ---- */
   const column = (x, z, r, top, tex) => { B.sheet('9,hole', TX.cvStone, (u, v) => [x + Math.cos(u * 6.283) * r * lerp(0.8, 1, v), lerp(CV.dead, top, v), z + Math.sin(u * 6.283) * r * lerp(0.8, 1, v)], 9, 16, p => [p[0] - x, 0, p[2] - z], { flat: true, fade: [top - 34, top] }); if (tex) B.sheet('9,hole', tex, (u, v) => [x + Math.cos(u * 6.283) * r * v, top, z + Math.sin(u * 6.283) * r * v], 9, 1, [0, 1, 0], { flat: true }); };
@@ -10995,7 +10995,7 @@ function buildCave() {
   buckets();
 
   /* ---- lids, cans, caps ---- */
-  addStar(36, 0, 1.5, 0); addStar(37, 0, LAKE.y - -6.6, 62.5); addStar(38, cellX(7) + 2.9, H + 1.5, cellX(12)); addStar(39, 5, H + 4.2, -3.4);
+  addStar(36, 0, 1.5, 0); addStar(37, 0, LAKE.y - -6.6, 62.5); addStar(39, 5, H + 4.2, -3.4);
   for (let k = 0; k < 3; k++) for (let j = 1; j < 14; j++) for (let i = 1; i < 14; i++) if (cvAt(k, i, j) === 'c') { const m = midOf(k, i, j), o = holed(k, i, j) ? 3 : 0; addCan(m.x + o, m.z + o, k * H); }
   for (let k = 0; k < 3; k++) for (let j = 1; j < 14; j++) for (let i = 1; i < 14; i++) { const c = cvAt(k, i, j), m = midOf(k, i, j), F = k * H; if (isVoid(k, i, j)) continue; if (c === 'T' && !openTop(k, i, j)) capLine(m.x - 2, m.z, m.x + 2, m.z, 2, F + 0.7); else if (c === 'O') addCap(m.x, m.z, F - (k ? 4.5 : 8 + j)); else if ((c === '.' || c === '~') && !holed(k, i, j) && (i * 5 + j * 3 + k) % 4 === 0) addCap(m.x, m.z, F + 0.7); }
   for (const [x, z, y] of [[-14.6, 8, 32], [-7.4, 8, 32.6], [0, 9, 33.4], [7.4, 8, 32.6], [14.6, 8, 32], [-15.2, -7.6, 0], [-9.6, -4.6, 0.7], [15.2, -7.6, 0], [9.6, -4.6, 0.7]]) addCap(x, z, y + 1);
@@ -11134,7 +11134,7 @@ function stepCave(dt, playing) {
     else if (c.st === 'fall') { c.v += 26 * dt; p.y = Math.max(c.y - 60, p.y - c.v * dt); c.m.rotation.z = Math.min(0.12, c.m.rotation.z + dt * 0.08); if (c.t <= 0) { c.st = 'rise'; c.t = 1.4; p.x = c.x; c.m.rotation.z = 0; } }
     else { p.y = c.y - 45 * smooth(Math.max(0, c.t) / 1.4); if (c.t <= 0) { if (Math.abs(P.pos.x - c.x) < 2.2 && Math.abs(P.pos.z - c.z) < 2.2 && P.pos.y < c.y) c.t = 0.05; else { c.st = 'ok'; p.y = c.y; W.solids.push(c.solid); Sound.land(); } } }
   }
-  stepLake(dt, playing);
+  stepLake(dt, playing); if (playing) stepCrypt(dt);
   stepBalls(dt, playing); stepDen(dt);
 }
 
@@ -11208,6 +11208,18 @@ class Bones extends Enemy {
   }
   kill() { if (this.dead) return; super.kill(); Sound.crash(); puff(this.pos.x, this.pos.y + 1.2, this.pos.z, 0xf4f0dc, 18, 7); }
   bump() { if (this.state !== 'rattled' && this.state !== 'tired') hurtPlayer(1, this.pos.x, this.pos.z); pushAway(Player.pos, this.pos, this.r + CFG.radius); }
+}
+
+/* ---------- the room with no door ----------
+   Looks empty. Then the crew that was buried here gets up, twice. The lid is theirs until they are all beaten. */
+function stepCrypt(dt) {
+  const W = World, P = Player, x = cellX(7), z = cellX(12), y = CV.H, C = W.crypt || (W.crypt = { n: 0, t: 0.9, crew: [] }), inside = Math.abs(P.pos.x - x) < 4 && P.pos.z > z - 4 && P.pos.z < z + 12 && P.pos.y > y - 0.5 && P.pos.y < y + 8;
+  for (const e of C.crew) if (e.rise > 0) { e.rise -= dt; e.model.position.y = e.pos.y - Math.max(0, e.rise) * 2.6; if (Math.random() < 0.5) dust(e.pos.x, y + 0.2, e.pos.z, 1, 3); if (e.rise <= 0) { e.think = e.brain; e.contact = e.touch; } }
+  if (C.n > 2 || !C.crew.every(e => e.dead)) return; if (C.n < 2 && !inside) return; C.t -= dt; if (C.t > 0) return;
+  C.n++; C.t = 1; if (C.n > 2) { Sound.appear(); W.enemyStar(38, x, y + 1.6, z + 8, 'Rest in pieces!'); return; }
+  Sound.rumble(); Sound.gargle(); Cam.shake = 0.4; if (C.n === 1) HUD.toast('Somebody was buried in here...', 2);
+  const far = P.pos.z > z + 4 ? -2.6 : 10.4;      // they come up at whichever end he is not
+  C.crew = (C.n === 1 ? [[-2.8, 0, 's'], [2.8, 0, 's'], [0, 0.6, 'r'], [1, -0.6, 'r'], [-1, -0.6, 'r']] : [[-2.8, 0, 'g'], [2.8, 0, 'g'], [-1.6, far > 0 ? -3 : 1.2, 's'], [2.9, far > 0 ? -3 : 1.2, 's']]).map(([a, b, kind]) => { const e = kind === 'r' ? new CaveRat(x + a, z + far + b, y) : new Bones(x + a, y, z + far + b, kind === 'g'); e.rise = 0.9; e.brain = e.think; e.touch = e.contact; e.think = e.contact = () => {}; e.yaw = far > 0 ? Math.PI : 0; W.enemies.push(e); return e; });
 }
 
 /* ---------- moles ----------

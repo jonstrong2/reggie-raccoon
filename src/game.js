@@ -64,7 +64,7 @@ const STAR_HINTS = [
   ...Array(4).fill('Bonus! Grab 100 bottlecaps in one visit.'),
   'Jump the stones on the bottom floor to the island under the falls.',
   'Something huge sits at the bottom of the lake. See what it is holding.',
-  'One room has no door. Come in through the ceiling.',
+  'One room has no door. Drop in, and beat everyone buried there.',
   'Ride the buckets over the void and jump at the right moment.',
   'Stomp your way down to the cave beast. Get his club stuck in a pillar.',
   'Bonus! Grab 100 bottlecaps in one visit.'
