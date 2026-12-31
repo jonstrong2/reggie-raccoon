@@ -88,7 +88,7 @@ const Input = {
   keys: {}, pressed: {}, mx: 0, my: 0, pad: false, prevPad: [],
   moveX: 0, moveY: 0, camX: 0, camY: 0, jumpHeld: false, crouchHeld: false
 };
-const KEYMAP = { Space: 'jump', KeyE: 'attack', ShiftLeft: 'crouch', ShiftRight: 'crouch', KeyC: 'crouch', KeyJ: 'attack', KeyK: 'grab', KeyL: 'grind', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute', KeyF: 'fps' };
+const KEYMAP = { Space: 'jump', KeyE: 'attack', ShiftLeft: 'crouch', ShiftRight: 'crouch', KeyC: 'crouch', KeyJ: 'attack', KeyK: 'grab', KeyL: 'grind', Escape: 'pause', KeyP: 'pause', Enter: 'start', KeyM: 'mute', KeyF: 'fps', KeyX: 'drop' };
 addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'Enter' || e.code.startsWith('Arrow')) e.preventDefault();
   if (!Input.keys[e.code] && KEYMAP[e.code]) Input.pressed[KEYMAP[e.code]] = true;
@@ -124,14 +124,14 @@ function pollInput() {
     x += lx + (b[15] ? 1 : 0) - (b[14] ? 1 : 0);
     y += -ly + (b[12] ? 1 : 0) - (b[13] ? 1 : 0);
     camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; spin += (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camR = rx; grab = grab || b[1]; rail = rail || b[3];
-    if (edge(1)) Input.pressed.grab = true; if (edge(3)) Input.pressed.grind = true; if (edge(6) || edge(7)) Input.pressed.drop = true;
+    if (edge(1)) Input.pressed.grab = true; if (edge(3)) Input.pressed.grind = true; if (edge(6) || edge(7)) Input.pressed.slide = true;
     jump = jump || b[0]; crouch = crouch || b[1] || b[6] || b[7];
     if (edge(0)) Input.pressed.jump = true;
     if (edge(2) || edge(3)) Input.pressed.attack = true;
     if (edge(1) || edge(6) || edge(7)) Input.pressed.crouch = true;
     if (edge(9)) { Input.pressed.pause = true; Input.pressed.start = true; }
     if (edge(0)) Input.pressed.start = true;
-    if (edge(8)) Input.pressed.fps = true;
+    if (edge(8)) Input.pressed[Player.sk ? 'drop' : 'fps'] = true;
     Input.prevPad = b;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }

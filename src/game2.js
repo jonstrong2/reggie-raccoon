@@ -123,16 +123,18 @@ function animateReggie(dt) {
 
   R.root.position.copy(P.pos);
   R.root.rotation.set(0, P.yaw, 0);
+  const q = 1 - Math.exp(-20 * dt);
+  if (P.state !== 'skate') {                       // on the lid, poseSkate has him to itself
   R.body.position.y = hipY;
   const snap = P.whipT > 0 || P.jumpType === 'triple' || P.jumpType === 'side' || P.state === 'pound' || P.state === 'rollout' || P.state === 'handstand' || P.state === 'eject' || P.state === 'ragdoll' || P.state === 'getup';
   const k = snap ? 1 : 1 - Math.exp(-18 * dt);
   R.body.rotation.x += angDiff(bx, R.body.rotation.x) * k;
   R.body.rotation.y += angDiff(by, R.body.rotation.y) * k;
   R.body.rotation.z += (bz - R.body.rotation.z) * k;
-  const q = 1 - Math.exp(-20 * dt);
   R.legs[0].rotation.x = lerp(R.legs[0].rotation.x, legA, q); R.legs[1].rotation.x = lerp(R.legs[1].rotation.x, legB, q);
   R.arms[0].rotation.x = lerp(R.arms[0].rotation.x, armA, q); R.arms[1].rotation.x = lerp(R.arms[1].rotation.x, armB, q);
   R.arms[0].rotation.z = lerp(R.arms[0].rotation.z, -armOut, q); R.arms[1].rotation.z = lerp(R.arms[1].rotation.z, armOut, q);
+  }
   R.head.rotation.y = P.state === 'ground' && sp < 0.5 ? Math.sin(t * 0.7) * 0.3 : 0;
   R.tail.forEach((s, i) => {
     const whip = P.whipT > 0;
