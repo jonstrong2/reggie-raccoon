@@ -162,7 +162,7 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0 });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true });
   }
 };
 /* ---------- pole climbing ---------- */
@@ -411,7 +411,7 @@ function hurtPlayer(dmg, fromX, fromZ) {
 }
 
 function updatePlayer(dt, camYaw) {
-  const P = Player, I = Input;
+  const P = Player, I = Input; trackFall();
   P.stateT += dt; P.invuln -= dt; P.whipT -= dt; P.whipCd -= dt; P.landT = Math.max(0, P.landT - dt); P.buffer -= dt; P.skid -= dt;
   if (I.pressed.jump) P.buffer = CFG.buffer;
 
@@ -596,9 +596,26 @@ function updatePlayer(dt, camYaw) {
   if (World.kill ? World.kill(P.pos) : P.pos.y < -5 && Game.where === 'level') Game.die(true);
 }
 
+/* ---------- falling too far ----------
+   Counted from the last time he was on something or on his way up. Water never hurts. */
+const FALL = { safe: 16, worst: 40, max: 6 };
+function trackFall() {
+  const P = Player, y = P.pos.y, t = Game.time, fresh = !(Math.abs(t - P.fallT) < 0.12); P.fallT = t; if (P.state === 'ground' && P.stateT > 0.1 || P.state === 'swim') P.softLand = false;   // being dropped into a level is free
+  if (fresh || !['air', 'dive', 'pound', 'hurt', 'rollout'].includes(P.state) || P.jumpType === 'flush' || P.jumpType === 'burn') P.peak = y;
+  else if (P.state === 'pound') { if (P.vel.y >= 0) P.peak = y; }      // a stomp stops him dead in the air and the count starts over: done late enough, it saves him from any height
+  else if (P.state === 'dive') P.peak = Math.max(P.peak, y);           // a dive does not
+  else if (P.vel.y >= 0 && (P.jumpType !== 'bounce' || P.airT < 0.05)) P.peak = y;   // springs count from where they threw him
+}
+function fallHurt() {
+  const P = Player, drop = (P.peak - P.pos.y) * World.grav, soft = P.softLand; P.peak = P.pos.y; P.softLand = false; if (soft || drop < FALL.safe || Game.state !== 'play') return false;
+  const n = Math.round(lerp(1, FALL.max, clamp((drop - FALL.safe) / (FALL.worst - FALL.safe), 0, 1)));
+  P.health = Math.max(0, P.health - n); Sound.hurt(); Sound.pound(); HUD.hurt(); Cam.shake = 0.25 + n * 0.07; puff(P.pos.x, P.pos.y + 0.3, P.pos.z, 0xd8c8a8, 8 + n * 3, 6);
+  P.vel.set(0, 0, 0); P.jumpType = ''; P.whipT = 0; P.chain = 0; P.chainT = 0; P.buffer = 0; P.crouching = false; P.set('getup'); if (n < 3) P.stateT = 0.7; P.invuln = 2; if (P.health <= 0) Game.die();
+  return true;
+}
 function land(mag) {
   const P = Player, fall = P.vel.y;
-  P.lastWall = null;
+  P.lastWall = null; if (fallHurt()) return;
   if (P.state === 'pound') {
     P.set('ground'); P.vel.set(0, 0, 0); P.landT = 0.3; P.chain = 0; P.chainT = 0;
     Sound.pound(); shockwave(P.pos); Cam.shake = 0.4;

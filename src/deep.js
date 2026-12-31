@@ -27,6 +27,14 @@ function seaVent(x, z) { const W = World, y = bayHeight(x, z); W.vents.push({ x,
   W.movers.push({ update: () => { const p = Player.pos; if (p.y < 0 && Math.abs(p.x - x) + Math.abs(p.z - z) < 70 && Math.random() < 0.3) { const m = new THREE.Mesh(bubbleGeo, bubbleMat); m.position.set(x + rand(-0.6, 0.6), y + 0.8, z + rand(-0.6, 0.6)); W.group.add(m); W.effects.push({ m, v: new V3(rand(-0.4, 0.4), 4, rand(-0.4, 0.4)), life: 1.6, gravity: 0 }); } } }); }
 
 /* ---------- the shore, the ridge and the bridge ---------- */
+const LOST_BOARDS = [4, 8, 9, 10, 14];   // boards that went into the sea years ago
+function stepWind(dt, playing) { // now and then a light gust comes across the bridge. He leans into it or he drifts
+  const B = World.bridge, P = Player; if (!playing) return; const on = P.pos.z < B.z0 - 0.5 && P.pos.z > B.z1 + 0.5 && Math.abs(P.pos.x - B.x) < 3 && P.pos.y > B.y0 - 2.5 && P.pos.y < B.y1 + 6; if (!on) { B.t = 0; B.next = Math.max(B.next, 1.5); return; }
+  if (B.t <= 0) { B.next -= dt; if (B.next > 0) return; B.t = 2; B.dir = Math.random() < 0.5 ? -1 : 1; B.next = 3 + Math.random() * 4; Sound.noise(1.9, 520, 0.4); Sound.noise(1.2, 1300, 0.12, 0.4); }
+  B.t -= dt; const k = 2 - B.t, push = k < 0.55 ? 0 : 1.7 * Math.sin(Math.min(1, (k - 0.55) / 1.45) * Math.PI);   // half a second to hear it coming
+  P.pos.x += B.dir * push * dt; if (Math.random() < dt * 34) { const m = new THREE.Mesh(gustGeo, gustMat); m.position.set(P.pos.x - B.dir * rand(4, 7), P.pos.y + rand(0, 3), P.pos.z + rand(-5, 5)); World.group.add(m); World.effects.push({ m, v: new V3(B.dir * rand(12, 17), 0, 0), life: 0.7, gravity: 0 }); }
+}
+const gustGeo = new THREE.BoxGeometry(1.7, 0.035, 0.035), gustMat = new THREE.MeshBasicMaterial({ color: 0xfff0e8, transparent: true, opacity: 0.6, fog: false }); gustGeo.userData.keep = true;
 function bayRocks() {
   const W = World, H = bayHeight;
   // up the step in the ridge: two rocks to climb
@@ -34,12 +42,12 @@ function bayRocks() {
   // where the ridge has fallen in: hop the stacks, or swim
   rock(88, 25.2, -5, 4.6, 4, -9); rock(86.4, 26, -12, 4.4, 4, -9); rock(88, 26.8, -19, 4.6, 4, -9); rock(79.5, 24.6, -12.2, 3.6, 3.6, -9);
   // the rope bridge
-  { const z0 = -56.4, z1 = -84.6, n = 18, x = 90.5, y0 = H(x, -56.4) + 0.08, y1 = H(x, -84.6) + 0.08, at = t => lerp(y0, y1, t) - Math.sin(t * Math.PI) * 1.5; W.bridge = [];
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, y = at(t), z = lerp(z0, z1, t), l = Math.abs(z1 - z0) / n; block(x, y - 0.3, z, 3.4, 0.3, l + 0.02, null, {}).noCam = true; deco(boxGeo(3.4, 0.22, l * 0.8, 2), TX.wood, x, y - 0.11, z); }
+  { const z0 = -56.7, z1 = -84.3, n = 18, x = 90.5, y0 = H(x, z0) + 0.03, y1 = H(x, z1) + 0.03, at = t => lerp(y0, y1, t) - Math.sin(t * Math.PI) * 1.5; W.bridge = { x, z0, z1, y0, y1, next: 3, t: 0, dir: 0 };   // it lies level with the ground at both ends
+    for (let i = 0; i < n; i++) { if (LOST_BOARDS.includes(i)) continue; const t = (i + 0.5) / n, y = at(t), z = lerp(z0, z1, t), l = Math.abs(z1 - z0) / n; block(x, y - 0.3, z, 3.4, 0.3, l + 0.02, null, {}).noCam = true; deco(boxGeo(3.4, 0.22, l * 0.8, 2), TX.wood, x, y - 0.11, z); }
     for (const s of [-1, 1]) { for (let i = 0; i < n; i++) for (const h of [0, 1.15]) { const a = i / n, b = (i + 1) / n, A = new V3(x + s * 1.75, at(a) + h, lerp(z0, z1, a)), B = new V3(x + s * 1.75, at(b) + h, lerp(z0, z1, b)), g = new THREE.CylinderGeometry(0.07, 0.07, A.distanceTo(B), 5).rotateX(Math.PI / 2); g.rotateX(Math.atan2(B.y - A.y, Math.abs(B.z - A.z))); paint(g, 0xc8a870, A.x, (A.y + B.y) / 2, (A.z + B.z) / 2); if (!h && i % 2) paint(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 4), 0xc8a870, A.x, A.y + 0.55, A.z); }
       for (const [z, y] of [[z0 + 0.3, y0], [z1 - 0.3, y1]]) deco(new THREE.CylinderGeometry(0.24, 0.28, 3.4, 7), TX.bark, x + s * 1.75, y + 0.3, z); } }
   // the grotto under the bridge, and the cave in the west: a roof of rock over the water
-  for (const [x, z, w] of [[106, -70, 22], [-98, 42, 26]]) { const y = 6.5; rock(x, y + 7, z, w, 21, y); const e = Math.sign(x) * (Math.abs(x) + w / 2 - 6), f = -5; rock(e + Math.sign(x) * 1.5, 0.9, z, 6, 8, f - 5); seaGlow(e, 3, z, 13, 0x7a60ff, 0.5, W.group); }
+  for (const [x, z, w, d] of [[106, -70.5, 22, 27], [-98, 42, 26, 21]]) { const y = 6.5; rock(x, y + 7, z, w, d, y); const e = Math.sign(x) * (Math.abs(x) + w / 2 - 6), f = -5; rock(e + Math.sign(x) * 1.5, 0.9, z, 6, 8, f - 5); seaGlow(e, 3, z, 13, 0x7a60ff, 0.5, W.group); }
   // stepping stones out of the west shelf, up to the arch
   rock(-75.6, 1.8, -29, 5, 5); rock(-68, 2.6, -31, 6, 6); rock(-63.5, 4.8, -37.5, 5, 5); rock(-60, 7, -44.5, 4.6, 4.6, -27); rock(-58.5, 9.2, -51.8, 4.6, 4.6, -27); rock(-59.5, 11.4, -59.2, 4.6, 4.6, -27);
   { const x = -61, y = 13.2; rock(x, y, -78.5, 6, 27, y - 5.5); rock(x, y - 5.4, -68, 5.4, 6, -30); rock(x, y - 5.4, -90, 5.4, 6, -20); }
@@ -53,7 +61,7 @@ function bayRocks() {
     if (n % 3) { const h = Math.min(-y - 3, 4 + srand() * 10); for (let k = 0; k < 3; k++) paint(new THREE.ConeGeometry(0.28, h * (0.6 + srand() * 0.4), 3), [0x2c7a4a, 0x3c8c3c, 0x1c6a54][k], x + srand() * 1.8 - 0.9, y + h * 0.4, z + srand() * 1.8 - 0.9, srand() * 6, srand() * 0.24 - 0.12); }
     else { const c = [0xff6a80, 0xffa04a, 0xc070ff, 0xff70c0][n % 4]; for (let k = 0; k < 4; k++) paint(new THREE.CylinderGeometry(0.1, 0.24, 1.2 + srand() * 1.4, 5), c, x + srand() * 1.2 - 0.6, y + 0.7, z + srand() * 1.2 - 0.6, srand() * 6, srand() * 1.2 - 0.6); } }
   // bottlecaps show the way
-  for (let i = 1; i < RIDGE.length - 1; i++) { const A = RIDGE[i - 1], B = RIDGE[i]; if (i === 4 || i === 6 || i === 7 || i === 10) continue; for (const t of [0.25, 0.6, 0.95]) addCap(lerp(A[0], B[0], t), lerp(A[1], B[1], t)); }
+  for (let i = 1; i < RIDGE.length - 1; i++) { const A = RIDGE[i - 1], B = RIDGE[i]; if (i === 4 || i === 6 || i === 7 || i === 11) continue; for (const t of [0.25, 0.6, 0.95]) addCap(lerp(A[0], B[0], t), lerp(A[1], B[1], t)); }
   capLine(90.5, -61, 90.5, -79, 5, 36.8, 37.4); for (const [x, y, z] of [[101.5, 17.7, 27], [100, 20.6, 21.5], [88, 26, -5], [86.4, 26.8, -12], [88, 27.6, -19], [-75.6, 2.6, -29], [-68, 3.4, -31], [-63.5, 5.6, -37.5], [-60, 7.8, -44.5], [-58.5, 10, -51.8], [-59.5, 12.2, -59.2], [-8, 2.1, -116], [-8, 2.1, -122], [44, 4.2, 40], [-42, 2.8, 52]]) addCap(x, z, y);
   capRing(-61, -78.5, 1.8, 6, 14); capLine(-70, 42, -92, 42, 6, 0.4, 0.4); capLine(72, -70, 100, -70, 6, 0.4, 0.4); capRing(BAY.hole[0], BAY.hole[1], 9, 8, -34); capRing(BAY.hole[0], BAY.hole[1], 5, 8, -46); capLine(-22, -49, -27, -49, 3, -24, -24); capLine(-24, 82, 24, 82, 8);
   // the pearls

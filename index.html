@@ -95,6 +95,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <tr><td>Tail whip / dive in air</td><td>X</td><td>E / left click</td></tr>
     <tr><td>Long jump (while running)</td><td>hold B or LT + A</td><td>Shift + Space</td></tr>
     <tr><td>Ground pound (in air)</td><td>B or LT</td><td>Shift / C</td></tr>
+    <tr><td>Survive a huge fall</td><td colspan="2">ground pound just before you hit the ground</td></tr>
     <tr><td>Side somersault</td><td colspan="2">reverse direction, then jump</td></tr>
     <tr><td>Wall kick</td><td colspan="2">jump into a wall, jump again</td></tr>
     <tr><td>Ledge grab</td><td colspan="2">push in or jump to climb, pull back or crouch to drop</td></tr>
@@ -6215,7 +6216,7 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0 });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true });
   }
 };
 /* ---------- pole climbing ---------- */
@@ -6464,7 +6465,7 @@ function hurtPlayer(dmg, fromX, fromZ) {
 }
 
 function updatePlayer(dt, camYaw) {
-  const P = Player, I = Input;
+  const P = Player, I = Input; trackFall();
   P.stateT += dt; P.invuln -= dt; P.whipT -= dt; P.whipCd -= dt; P.landT = Math.max(0, P.landT - dt); P.buffer -= dt; P.skid -= dt;
   if (I.pressed.jump) P.buffer = CFG.buffer;
 
@@ -6649,9 +6650,26 @@ function updatePlayer(dt, camYaw) {
   if (World.kill ? World.kill(P.pos) : P.pos.y < -5 && Game.where === 'level') Game.die(true);
 }
 
+/* ---------- falling too far ----------
+   Counted from the last time he was on something or on his way up. Water never hurts. */
+const FALL = { safe: 16, worst: 40, max: 6 };
+function trackFall() {
+  const P = Player, y = P.pos.y, t = Game.time, fresh = !(Math.abs(t - P.fallT) < 0.12); P.fallT = t; if (P.state === 'ground' && P.stateT > 0.1 || P.state === 'swim') P.softLand = false;   // being dropped into a level is free
+  if (fresh || !['air', 'dive', 'pound', 'hurt', 'rollout'].includes(P.state) || P.jumpType === 'flush' || P.jumpType === 'burn') P.peak = y;
+  else if (P.state === 'pound') { if (P.vel.y >= 0) P.peak = y; }      // a stomp stops him dead in the air and the count starts over: done late enough, it saves him from any height
+  else if (P.state === 'dive') P.peak = Math.max(P.peak, y);           // a dive does not
+  else if (P.vel.y >= 0 && (P.jumpType !== 'bounce' || P.airT < 0.05)) P.peak = y;   // springs count from where they threw him
+}
+function fallHurt() {
+  const P = Player, drop = (P.peak - P.pos.y) * World.grav, soft = P.softLand; P.peak = P.pos.y; P.softLand = false; if (soft || drop < FALL.safe || Game.state !== 'play') return false;
+  const n = Math.round(lerp(1, FALL.max, clamp((drop - FALL.safe) / (FALL.worst - FALL.safe), 0, 1)));
+  P.health = Math.max(0, P.health - n); Sound.hurt(); Sound.pound(); HUD.hurt(); Cam.shake = 0.25 + n * 0.07; puff(P.pos.x, P.pos.y + 0.3, P.pos.z, 0xd8c8a8, 8 + n * 3, 6);
+  P.vel.set(0, 0, 0); P.jumpType = ''; P.whipT = 0; P.chain = 0; P.chainT = 0; P.buffer = 0; P.crouching = false; P.set('getup'); if (n < 3) P.stateT = 0.7; P.invuln = 2; if (P.health <= 0) Game.die();
+  return true;
+}
 function land(mag) {
   const P = Player, fall = P.vel.y;
-  P.lastWall = null;
+  P.lastWall = null; if (fallHurt()) return;
   if (P.state === 'pound') {
     P.set('ground'); P.vel.set(0, 0, 0); P.landT = 0.3; P.chain = 0; P.chainT = 0;
     Sound.pound(); shockwave(P.pos); Cam.shake = 0.4;
@@ -9493,22 +9511,24 @@ const bayWall = a => 126 + 4 * Math.sin(a * 5 + 2) + 2.5 * Math.sin(a * 11);
 const along = (t, p) => { for (let i = 1; i < p.length; i++) if (t <= p[i][0]) return lerp(p[i - 1][1], p[i][1], (t - p[i - 1][0]) / (p[i][0] - p[i - 1][0])); return p[p.length - 1][1]; };
 const COVE = [[-46, 9], [-26, 4.6], [-12, 2.2], [0, 0], [10, -3], [22, -8], [30, -11], [42, -26], [75, -31]], STEEP = [[-46, 12], [-8, 9.5], [-3, 6], [0, 0], [3, -6], [14, -10], [19, -24], [75, -31]], SHELF = [[-46, 12], [-34, 9], [-17, 1.9], [0, 0.7], [2.5, -1], [5, -5], [14, -10], [19, -24], [75, -31]];
 // the walk up the ridge: x, z, height
-const RIDGE = [[44, 76, 3], [70, 59, 7], [98, 40, 13], [106, 28, 14], [107, 21, 20], [92, 4, 24], [87, -12, 25.5], [87, -26, 27], [104, -42, 32], [95, -57, 36], [89, -72, 37], [87, -84, 39], [80, -98, 43]];
+const RIDGE = [[44, 76, 3], [70, 59, 7], [98, 40, 13], [106, 28, 14], [107, 21, 20], [92, 4, 24], [87, -12, 25.5], [87, -26, 27], [104, -42, 32], [92.5, -52, 35.6], [90.5, -58, 36], [90.5, -84, 38.5], [88, -91, 42], [80, -98, 43]];
+const curveOf = (pts, n) => { const c = new THREE.CatmullRomCurve3(pts.map(p => new V3(p[0], 0, p[1])), false, 'centripetal'), m = pts.length - 1, out = []; for (let i = 0; i <= m * n; i++) { const p = c.getPoint(i / (m * n)), k = Math.min(m - 1, i / n | 0); out.push([p.x, p.z, lerp(pts[k][2], pts[k + 1][2], i / n - k)]); } return out; };
+const RIDGELINE = curveOf(RIDGE, 6);   // the same walk without corners
 const TIDEPOOLS = [[-84, 24, 5], [-86, 4, 6], [-82, -16, 4.6]];
-const CUTS = [{ z: -12, w: 7.5, x: 109, y: -7 }, { z: -70, w: 7.5, x: 116, y: -7 }, { z: 42, w: 6, x: -110, y: -6 }];   // where the sea has bitten into the land: under the stacks, under the bridge, and the cave in the west
+const CUTS = [{ z: -12, w: 7.5, x: 109, y: -7 }, { z: -70.5, w: 10.5, x: 116, y: -7, s: 18 }, { z: 42, w: 6, x: -110, y: -6 }];   // where the sea has bitten into the land: under the stacks, under the bridge, and the cave in the west
 const bayHeight = (x, z) => { const h = bayGrid(x, z), r = bayRad(x, z), a = bayTurn(x, z), w = bayWall(a); return h + (r > w ? 100 * smooth((r - w) / 10) * smooth((Math.abs(a) - BAY.mouth) / 0.13) : 0); };
 function bayLand(x, z) { // without the wall
   const r = bayRad(x, z), a = bayTurn(x, z), q = Math.abs(a), d = Math.max(-46, bayShore(a) - r), m = smooth((q - BAY.mouth) / 0.13), cove = smooth((q - 2.62) / 0.2), west = a < 0 ? smooth((2.35 - q) / 0.25) * smooth((q - 1.1) / 0.25) : 0;
   const rock = lerp(along(d, STEEP), along(d, SHELF), west); let h = lerp(-32 - Math.max(0, r - 74) * 0.12, lerp(rock, along(d, COVE), cove), r < 40 ? 1 : m);
   if (x > 20 && z < 90) { // the ridge: rock down to the bay on one side, broken rock up to the wall on the other
-    let best = 1e9, H = 0, out = 0; for (let i = 1; i < RIDGE.length; i++) { const A = RIDGE[i - 1], B = RIDGE[i], dx = B[0] - A[0], dz = B[1] - A[1], t = clamp(((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz), 0, 1), px = A[0] + dx * t, pz = A[1] + dz * t, e = Math.hypot(x - px, z - pz); if (e < best) { best = e; H = lerp(A[2], B[2], t); out = r - bayRad(px, pz); } }
-    const far = Math.max(0, best - 5.5); H += out > 0 ? Math.min(9, far * 1.5) * (0.8 + 0.2 * Math.sin(x * 0.4 + z * 0.3)) : -far * 2.3;
+    let best = 1e9, H = 0, out = 0; for (let i = 1; i < RIDGELINE.length; i++) { const A = RIDGELINE[i - 1], B = RIDGELINE[i], dx = B[0] - A[0], dz = B[1] - A[1], t = clamp(((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz), 0, 1), px = A[0] + dx * t, pz = A[1] + dz * t, e = Math.hypot(x - px, z - pz); if (e < best) { best = e; H = lerp(A[2], B[2], t); out = r - bayRad(px, pz); } }
+    const f = Math.max(0, best - 5.2), far = f * f / (f + 1.2); H += out > 0 ? Math.min(9, far * 1.5) * (0.8 + 0.2 * Math.sin(x * 0.4 + z * 0.3)) : -far * 2.3;
     H = Math.max(H, BAY.top - Math.max(0, Math.hypot(x - BAY.light[0], z - BAY.light[1]) - 15) * 2.3);
     if (Math.hypot(x - BAY.light[0], z - BAY.light[1]) < 15) H = BAY.top;                              // flat, for the lighthouse
     h = Math.max(h, H * Math.min(1, m * 1.5) - (1 - m) * 40);
   }
   for (const [px, pz, pr] of TIDEPOOLS) h -= 3.6 * smooth((pr - Math.hypot(x - px, z - pz)) / 3);
-  for (const c of CUTS) if (x * c.x > 0) h = Math.min(h, c.y + Math.max(0, Math.abs(z - c.z) - c.w, Math.abs(x) - Math.abs(c.x)) * 12);
+  for (const c of CUTS) if (x * c.x > 0) h = Math.min(h, c.y + Math.max(0, Math.abs(z - c.z) - c.w, Math.abs(x) - Math.abs(c.x)) * (c.s || 12));
   h = lerp(h, -30, smooth((17 - Math.abs(x - BAY.ship[0])) / 6) * smooth((33 - Math.abs(z - BAY.ship[1])) / 7));   // a level bed for the wreck
   h -= 34 * smooth((1.3 - Math.hypot((x - BAY.hole[0]) / 25, (z - BAY.hole[1]) / 19)) / 0.6);       // and this goes all the way down
   h += 0.9 * Math.sin(x * 0.17) * Math.cos(z * 0.21) * smooth((-h - 5) / 8);
@@ -9516,23 +9536,47 @@ function bayLand(x, z) { // without the wall
 }
 // He stands on exactly the triangles you see: both come out of this grid.
 const GRID = { s: 3, x0: -49, x1: 49, z0: -90, z1: 48, h: null };
-function gridFill() { if (GRID.h) return; const w = GRID.x1 - GRID.x0 + 1, d = GRID.z1 - GRID.z0 + 1; GRID.w = w; GRID.h = new Float32Array(w * d); for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) GRID.h[k * w + i] = bayLand((i + GRID.x0) * GRID.s, (k + GRID.z0) * GRID.s); }
+function gridFill() { if (GRID.h) return; const w = GRID.x1 - GRID.x0 + 1, d = GRID.z1 - GRID.z0 + 1; GRID.w = w; GRID.h = new Float32Array(w * d); for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) GRID.h[k * w + i] = bayLand((i + GRID.x0) * GRID.s, (k + GRID.z0) * GRID.s);
+  // weather the broken rock behind the ridge, but not the path itself nor the places where the sea has cut in
+  const spots = []; for (let k = 1; k < d - 1; k++) for (let i = 1; i < w - 1; i++) { const x = (i + GRID.x0) * GRID.s, z = (k + GRID.z0) * GRID.s; if (x < 24 || GRID.h[k * w + i] < 2 || CUTS.some(c => c.x > 0 && Math.abs(z - c.z) < c.w + 4) || Math.hypot(x - BAY.light[0], z - BAY.light[1]) < 17 || RIDGELINE.some(p => Math.hypot(p[0] - x, p[1] - z) < 6.5)) continue; spots.push(k * w + i); }
+  for (let n = 0; n < 3; n++) { const was = GRID.h.slice(); for (const s of spots) GRID.h[s] = was[s] * 0.4 + (was[s - 1] + was[s + 1] + was[s - w] + was[s + w]) * 0.15; }
+}
 function bayGrid(x, z) {
   const S = GRID.s, u = clamp(x / S - GRID.x0, 0, GRID.x1 - GRID.x0 - 0.001), v = clamp(z / S - GRID.z0, 0, GRID.z1 - GRID.z0 - 0.001), i = u | 0, k = v | 0, a = u - i, b = v - k, H = GRID.h, n = k * GRID.w + i, p = H[n], q = H[n + GRID.w + 1];
   return a > b ? p + (H[n + 1] - p) * a + (q - H[n + 1]) * b : p + (H[n + GRID.w] - p) * b + (q - H[n + GRID.w]) * a;
 }
 function bayGround() {
-  gridFill(); const ch = new Map(), S = GRID.s, H = (i, k) => GRID.h[(clamp(k, GRID.z0, GRID.z1) - GRID.z0) * GRID.w + clamp(i, GRID.x0, GRID.x1) - GRID.x0], pt = (i, k) => { const gx = (H(i + 1, k) - H(i - 1, k)) / (2 * S), gz = (H(i, k + 1) - H(i, k - 1)) / (2 * S), l = Math.hypot(gx, 1, gz); return [i * S, H(i, k), k * S, -gx / l, 1 / l, -gz / l]; };
-  for (let i = GRID.x0; i < GRID.x1; i++) for (let k = GRID.z0; k < GRID.z1; k++) {
-    const x = (i + 0.5) * S, z = (k + 0.5) * S, r = bayRad(x, z), a = Math.abs(bayTurn(x, z)); if (r > 141 && a > 0.62) continue; if (r > bayWall(bayTurn(x, z)) + 9 && a > BAY.mouth + 0.1) continue;   // from here on it is the cliff's business
-    const v = [pt(i, k), pt(i + 1, k), pt(i + 1, k + 1), pt(i, k + 1)], y = (v[0][1] + v[2][1]) / 2;
-    for (const t of [[0, 2, 1], [0, 3, 2]]) {
-      const [A, B, C] = t.map(j => v[j]), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], wx = C[0] - A[0], wy = C[1] - A[1], wz = C[2] - A[2], fx = uy * wz - uz * wy, fy = uz * wx - ux * wz, fz = ux * wy - uy * wx, l = Math.hypot(fx, fy, fz), ny = Math.abs(fy) / l, rock = ny < 0.76, sandy = y < 2.6 && (y < -1 || a > 2.62);
-      const tex = rock ? TX.seaRock : sandy && y > -45 ? TX.sand : y < 0.3 || (y < 2.6 && a > 1) ? TX.seaRock : TX.lawn, o = chunkOf(ch, tex, Math.floor((i + 49) / 25) + ',' + Math.floor((k + 90) / 26));
-      for (const p of [A, B, C]) { const N = rock ? [fx / l, fy / l, fz / l] : [p[3], p[4], p[5]], dp = clamp(-p[1] / 62, 0, 1), up = p[1] > 0 ? 1 : 0, warm = up * clamp(-N[2] * 0.8 - N[0] * 0.25, 0, 1) * 0.5, n = (tex === TX.lawn ? 0.66 : 1) * (0.92 + 0.08 * Math.sin(p[0] * 1.3 + p[2] * 0.9)); o.pos.push(p[0], p[1], p[2]); o.nor.push(...N); rock ? o.uv.push((p[0] + p[2]) / 9, p[1] / 9) : o.uv.push(p[0] / 8, p[2] / 8); o.col.push(n * (0.82 + warm) * (1 - 0.72 * dp), n * (0.74 + warm * 0.4) * (1 - 0.42 * dp), n * 0.86 * (1 - 0.1 * dp)); }
-    }
+  gridFill(); const ch = new Map(), S = GRID.s, w = GRID.w, d = GRID.z1 - GRID.z0 + 1, H = (i, k) => GRID.h[clamp(k, 0, d - 1) * w + clamp(i, 0, w - 1)];
+  // How rocky each spot is, softened, so grass and stone meet along a curve and not along the edges of triangles.
+  let steep = new Float32Array(w * d); const nor = [];
+  for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) { const gx = (H(i + 1, k) - H(i - 1, k)) / (2 * S), gz = (H(i, k + 1) - H(i, k - 1)) / (2 * S), l = Math.hypot(gx, 1, gz); nor.push([-gx / l, 1 / l, -gz / l]); steep[k * w + i] = clamp((0.79 - 1 / l) * 4, -1, 1); }
+  for (let n = 0; n < 2; n++) { const was = steep, at = (i, k) => was[clamp(k, 0, d - 1) * w + clamp(i, 0, w - 1)]; steep = new Float32Array(w * d); for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) steep[k * w + i] = (at(i, k) * 4 + (at(i - 1, k) + at(i + 1, k) + at(i, k - 1) + at(i, k + 1)) * 2 + at(i - 1, k - 1) + at(i + 1, k - 1) + at(i - 1, k + 1) + at(i + 1, k + 1)) / 16; }
+  { const seen = new Uint8Array(w * d); for (let s = 0; s < w * d; s++) { if (seen[s] || steep[s] >= 0 || GRID.h[s] < 0.3) continue; const patch = [s]; seen[s] = 1; for (let q = 0; q < patch.length; q++) for (const o of [1, -1, w, -w]) { const t = patch[q] + o; if (t >= 0 && t < w * d && !seen[t] && steep[t] < 0 && GRID.h[t] >= 0.3) { seen[t] = 1; patch.push(t); } } if (patch.length < 22) for (const t of patch) steep[t] = 0.12; } }   // no crumbs of lawn stuck to a cliff
+  const pt = (i, k) => { const n = k * w + i, x = (i + GRID.x0) * S, z = (k + GRID.z0) * S, y = GRID.h[n], a = Math.abs(bayTurn(x, z)); return [x, y, z, ...nor[n], Math.max(steep[n], (-45 - y) / 4), Math.max(Math.min((2.6 - y) / 2, (a - 2.62) * 6), (-1 - y) / 2), Math.max(0.3 - y, Math.min(2.6 - y, (a - 1) * 20)) / 2]; };
+  const split = (poly, f) => { const yes = [], no = []; poly.forEach((A, n) => { const B = poly[(n + 1) % poly.length]; (A[f] > 0 ? yes : no).push(A); if (A[f] > 0 !== B[f] > 0) { const t = A[f] / (A[f] - B[f]), M = A.map((v, m) => v + (B[m] - v) * t); yes.push(M); no.push(M); } }); return [yes, no]; };
+  const lay = (tex, poly, where) => {
+    if (poly.length < 3) return; const o = chunkOf(ch, tex, where), rock = tex === TX.seaRock, m = poly[0], flat = m[4] > 0.62, side = Math.abs(m[3]) > Math.abs(m[5]);
+    for (let q = 2; q < poly.length; q++) for (const p of [poly[0], poly[q - 1], poly[q]]) { const dp = clamp(-p[1] / 62, 0, 1), warm = (p[1] > 0 ? 1 : 0) * clamp(-p[5] * 0.8 - p[3] * 0.25, 0, 1) * 0.5, n = (tex === TX.lawn ? 0.66 : 1) * (0.92 + 0.08 * Math.sin(p[0] * 1.3 + p[2] * 0.9));
+      o.pos.push(p[0], p[1], p[2]); o.nor.push(p[3], p[4], p[5]); rock ? flat ? o.uv.push(p[0] / 9, p[2] / 9) : o.uv.push((side ? p[2] : p[0]) / 9, p[1] / 9) : o.uv.push(p[0] / 8, p[2] / 8); o.col.push(n * (0.82 + warm) * (1 - 0.72 * dp), n * (0.74 + warm * 0.4) * (1 - 0.42 * dp), n * 0.86 * (1 - 0.1 * dp)); }
+  };
+  for (let i = 0; i < w - 1; i++) for (let k = 0; k < d - 1; k++) {
+    const x = (i + GRID.x0 + 0.5) * S, z = (k + GRID.z0 + 0.5) * S, r = bayRad(x, z), a = Math.abs(bayTurn(x, z)); if (r > 141 && a > 0.62) continue; if (r > bayWall(bayTurn(x, z)) + 9 && a > BAY.mouth + 0.1) continue;   // from here on it is the cliff's business
+    const v = [pt(i, k), pt(i + 1, k), pt(i + 1, k + 1), pt(i, k + 1)], where = Math.floor(i / 25) + ',' + Math.floor(k / 26);
+    for (const t of [[0, 2, 1], [0, 3, 2]]) { const [rock, rest] = split(t.map(j => v[j]), 6), [sand, dry] = split(rest, 7), [low, lawn] = split(dry, 8); lay(TX.seaRock, rock, where); lay(TX.sand, sand, where); lay(TX.seaRock, low, where); lay(TX.lawn, lawn, where); }
   }
-  groundMeshes(ch);
+  groundMeshes(ch); bayTrail();
+}
+// a worn track from the beach to the lighthouse, laid on the ground with soft edges
+function bayTrail() {
+  const nor = [], line = curveOf([[10, 88, 0], [26, 83, 0], ...RIDGE.slice(0, -1), [84, -95, 43]], 14), pos = [], uv = [], col = [], idx = [], N = 6; let run = 0, was = 0;
+  line.forEach(([x, z, y], i) => {
+    const A = line[Math.max(0, i - 1)], B = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l, half = 1.9 + 0.35 * Math.sin(i * 0.31) + 0.2 * Math.sin(i * 0.83); if (i) run += Math.hypot(x - line[i - 1][0], z - line[i - 1][1]);
+    const h = bayGrid(x, z), next = bayGrid(B[0], B[1]), ok = Math.abs(next - h) / Math.max(0.3, Math.hypot(B[0] - x, B[1] - z)) < 0.95 && (h > y - 1.4 || z > 78) && i > 1 && i < line.length - 2, base = pos.length / 3;
+    for (let k = 0; k <= N; k++) { const s = (k / N * 2 - 1) * half, X = x + nx * s, Z = z + nz * s, e = 1 - Math.abs(k / N * 2 - 1); pos.push(X, bayGrid(X, Z) + 0.05, Z); { const gx = (bayGrid(X + 1, Z) - bayGrid(X - 1, Z)) / 2, gz = (bayGrid(X, Z + 1) - bayGrid(X, Z - 1)) / 2, q = Math.hypot(gx, 1, gz); nor.push(-gx / q, 1 / q, -gz / q); } uv.push(s / 4, run / 4); col.push(0.86, 0.7, 0.72, ok ? smooth(e * 1.7) * 0.92 : 0); }
+    if (ok && was) for (let k = 0; k < N; k++) { const p = base - N - 1 + k, q = base + k; idx.push(p, q, p + 1, p + 1, q, q + 1); } was = ok;
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.dirt, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.receiveShadow = true; World.group.add(m);
 }
 // the wall: out of the mist on one side, all the way round, and back into the mist on the other
 function bayCliffs() {
@@ -9592,7 +9636,7 @@ function stepBay(dt, playing) {
   W.dome.position.set(c.x, c.y > 0 ? c.y * 0.32 : 0, c.z); W.haze.forEach((q, i) => { q.position.x = q.userData.x + Math.sin(t * 0.05 + i * 2) * 14; }); W.glint.position.set(c.x * 0.96, BAY.water + 0.06, c.z - 202); TX.glint.offset.y = t * 0.012 % 1; TX.water.offset.set(Math.sin(t * 0.21) * 0.2, t * 0.014 % 1);
   for (const l of W.lights) { l.m.material.map.offset.x = t * l.sp % 1; l.m.material.opacity = l.o * (0.75 + 0.25 * Math.sin(t * 0.5 + l.o * 40)); }
   W.shafts.forEach((m, i) => { m.visible = !!Mood.under; m.material.opacity = 0.24 + 0.12 * Math.sin(t * 0.6 + i * 1.7); }); W.specks.visible = !!Mood.under; W.sea.material.emissive.set(Mood.under ? 0x2c6c7c : 0); W.specks.position.y = Math.sin(t * 0.3) * 0.8;
-  stepDeep(dt, playing);
+  stepDeep(dt, playing); stepWind(dt, playing);
   const f = scene.fog; if (Mood.under) { f.color.lerpColors(MIST.reef, MIST.deep, smooth(-c.y / 58)); if (scene.background) scene.background.copy(f.color); f.far = lerp(98, 60, smooth(-c.y / 58)); }
   else f.color.lerpColors(MIST.sun, MIST.dark, smooth(0.5 - Math.cos(Cam.yaw) * -0.62));                       // the mist is lit from the sea side
 }
@@ -9641,6 +9685,14 @@ function seaVent(x, z) { const W = World, y = bayHeight(x, z); W.vents.push({ x,
   W.movers.push({ update: () => { const p = Player.pos; if (p.y < 0 && Math.abs(p.x - x) + Math.abs(p.z - z) < 70 && Math.random() < 0.3) { const m = new THREE.Mesh(bubbleGeo, bubbleMat); m.position.set(x + rand(-0.6, 0.6), y + 0.8, z + rand(-0.6, 0.6)); W.group.add(m); W.effects.push({ m, v: new V3(rand(-0.4, 0.4), 4, rand(-0.4, 0.4)), life: 1.6, gravity: 0 }); } } }); }
 
 /* ---------- the shore, the ridge and the bridge ---------- */
+const LOST_BOARDS = [4, 8, 9, 10, 14];   // boards that went into the sea years ago
+function stepWind(dt, playing) { // now and then a light gust comes across the bridge. He leans into it or he drifts
+  const B = World.bridge, P = Player; if (!playing) return; const on = P.pos.z < B.z0 - 0.5 && P.pos.z > B.z1 + 0.5 && Math.abs(P.pos.x - B.x) < 3 && P.pos.y > B.y0 - 2.5 && P.pos.y < B.y1 + 6; if (!on) { B.t = 0; B.next = Math.max(B.next, 1.5); return; }
+  if (B.t <= 0) { B.next -= dt; if (B.next > 0) return; B.t = 2; B.dir = Math.random() < 0.5 ? -1 : 1; B.next = 3 + Math.random() * 4; Sound.noise(1.9, 520, 0.4); Sound.noise(1.2, 1300, 0.12, 0.4); }
+  B.t -= dt; const k = 2 - B.t, push = k < 0.55 ? 0 : 1.7 * Math.sin(Math.min(1, (k - 0.55) / 1.45) * Math.PI);   // half a second to hear it coming
+  P.pos.x += B.dir * push * dt; if (Math.random() < dt * 34) { const m = new THREE.Mesh(gustGeo, gustMat); m.position.set(P.pos.x - B.dir * rand(4, 7), P.pos.y + rand(0, 3), P.pos.z + rand(-5, 5)); World.group.add(m); World.effects.push({ m, v: new V3(B.dir * rand(12, 17), 0, 0), life: 0.7, gravity: 0 }); }
+}
+const gustGeo = new THREE.BoxGeometry(1.7, 0.035, 0.035), gustMat = new THREE.MeshBasicMaterial({ color: 0xfff0e8, transparent: true, opacity: 0.6, fog: false }); gustGeo.userData.keep = true;
 function bayRocks() {
   const W = World, H = bayHeight;
   // up the step in the ridge: two rocks to climb
@@ -9648,12 +9700,12 @@ function bayRocks() {
   // where the ridge has fallen in: hop the stacks, or swim
   rock(88, 25.2, -5, 4.6, 4, -9); rock(86.4, 26, -12, 4.4, 4, -9); rock(88, 26.8, -19, 4.6, 4, -9); rock(79.5, 24.6, -12.2, 3.6, 3.6, -9);
   // the rope bridge
-  { const z0 = -56.4, z1 = -84.6, n = 18, x = 90.5, y0 = H(x, -56.4) + 0.08, y1 = H(x, -84.6) + 0.08, at = t => lerp(y0, y1, t) - Math.sin(t * Math.PI) * 1.5; W.bridge = [];
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, y = at(t), z = lerp(z0, z1, t), l = Math.abs(z1 - z0) / n; block(x, y - 0.3, z, 3.4, 0.3, l + 0.02, null, {}).noCam = true; deco(boxGeo(3.4, 0.22, l * 0.8, 2), TX.wood, x, y - 0.11, z); }
+  { const z0 = -56.7, z1 = -84.3, n = 18, x = 90.5, y0 = H(x, z0) + 0.03, y1 = H(x, z1) + 0.03, at = t => lerp(y0, y1, t) - Math.sin(t * Math.PI) * 1.5; W.bridge = { x, z0, z1, y0, y1, next: 3, t: 0, dir: 0 };   // it lies level with the ground at both ends
+    for (let i = 0; i < n; i++) { if (LOST_BOARDS.includes(i)) continue; const t = (i + 0.5) / n, y = at(t), z = lerp(z0, z1, t), l = Math.abs(z1 - z0) / n; block(x, y - 0.3, z, 3.4, 0.3, l + 0.02, null, {}).noCam = true; deco(boxGeo(3.4, 0.22, l * 0.8, 2), TX.wood, x, y - 0.11, z); }
     for (const s of [-1, 1]) { for (let i = 0; i < n; i++) for (const h of [0, 1.15]) { const a = i / n, b = (i + 1) / n, A = new V3(x + s * 1.75, at(a) + h, lerp(z0, z1, a)), B = new V3(x + s * 1.75, at(b) + h, lerp(z0, z1, b)), g = new THREE.CylinderGeometry(0.07, 0.07, A.distanceTo(B), 5).rotateX(Math.PI / 2); g.rotateX(Math.atan2(B.y - A.y, Math.abs(B.z - A.z))); paint(g, 0xc8a870, A.x, (A.y + B.y) / 2, (A.z + B.z) / 2); if (!h && i % 2) paint(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 4), 0xc8a870, A.x, A.y + 0.55, A.z); }
       for (const [z, y] of [[z0 + 0.3, y0], [z1 - 0.3, y1]]) deco(new THREE.CylinderGeometry(0.24, 0.28, 3.4, 7), TX.bark, x + s * 1.75, y + 0.3, z); } }
   // the grotto under the bridge, and the cave in the west: a roof of rock over the water
-  for (const [x, z, w] of [[106, -70, 22], [-98, 42, 26]]) { const y = 6.5; rock(x, y + 7, z, w, 21, y); const e = Math.sign(x) * (Math.abs(x) + w / 2 - 6), f = -5; rock(e + Math.sign(x) * 1.5, 0.9, z, 6, 8, f - 5); seaGlow(e, 3, z, 13, 0x7a60ff, 0.5, W.group); }
+  for (const [x, z, w, d] of [[106, -70.5, 22, 27], [-98, 42, 26, 21]]) { const y = 6.5; rock(x, y + 7, z, w, d, y); const e = Math.sign(x) * (Math.abs(x) + w / 2 - 6), f = -5; rock(e + Math.sign(x) * 1.5, 0.9, z, 6, 8, f - 5); seaGlow(e, 3, z, 13, 0x7a60ff, 0.5, W.group); }
   // stepping stones out of the west shelf, up to the arch
   rock(-75.6, 1.8, -29, 5, 5); rock(-68, 2.6, -31, 6, 6); rock(-63.5, 4.8, -37.5, 5, 5); rock(-60, 7, -44.5, 4.6, 4.6, -27); rock(-58.5, 9.2, -51.8, 4.6, 4.6, -27); rock(-59.5, 11.4, -59.2, 4.6, 4.6, -27);
   { const x = -61, y = 13.2; rock(x, y, -78.5, 6, 27, y - 5.5); rock(x, y - 5.4, -68, 5.4, 6, -30); rock(x, y - 5.4, -90, 5.4, 6, -20); }
@@ -9667,7 +9719,7 @@ function bayRocks() {
     if (n % 3) { const h = Math.min(-y - 3, 4 + srand() * 10); for (let k = 0; k < 3; k++) paint(new THREE.ConeGeometry(0.28, h * (0.6 + srand() * 0.4), 3), [0x2c7a4a, 0x3c8c3c, 0x1c6a54][k], x + srand() * 1.8 - 0.9, y + h * 0.4, z + srand() * 1.8 - 0.9, srand() * 6, srand() * 0.24 - 0.12); }
     else { const c = [0xff6a80, 0xffa04a, 0xc070ff, 0xff70c0][n % 4]; for (let k = 0; k < 4; k++) paint(new THREE.CylinderGeometry(0.1, 0.24, 1.2 + srand() * 1.4, 5), c, x + srand() * 1.2 - 0.6, y + 0.7, z + srand() * 1.2 - 0.6, srand() * 6, srand() * 1.2 - 0.6); } }
   // bottlecaps show the way
-  for (let i = 1; i < RIDGE.length - 1; i++) { const A = RIDGE[i - 1], B = RIDGE[i]; if (i === 4 || i === 6 || i === 7 || i === 10) continue; for (const t of [0.25, 0.6, 0.95]) addCap(lerp(A[0], B[0], t), lerp(A[1], B[1], t)); }
+  for (let i = 1; i < RIDGE.length - 1; i++) { const A = RIDGE[i - 1], B = RIDGE[i]; if (i === 4 || i === 6 || i === 7 || i === 11) continue; for (const t of [0.25, 0.6, 0.95]) addCap(lerp(A[0], B[0], t), lerp(A[1], B[1], t)); }
   capLine(90.5, -61, 90.5, -79, 5, 36.8, 37.4); for (const [x, y, z] of [[101.5, 17.7, 27], [100, 20.6, 21.5], [88, 26, -5], [86.4, 26.8, -12], [88, 27.6, -19], [-75.6, 2.6, -29], [-68, 3.4, -31], [-63.5, 5.6, -37.5], [-60, 7.8, -44.5], [-58.5, 10, -51.8], [-59.5, 12.2, -59.2], [-8, 2.1, -116], [-8, 2.1, -122], [44, 4.2, 40], [-42, 2.8, 52]]) addCap(x, z, y);
   capRing(-61, -78.5, 1.8, 6, 14); capLine(-70, 42, -92, 42, 6, 0.4, 0.4); capLine(72, -70, 100, -70, 6, 0.4, 0.4); capRing(BAY.hole[0], BAY.hole[1], 9, 8, -34); capRing(BAY.hole[0], BAY.hole[1], 5, 8, -46); capLine(-22, -49, -27, -49, 3, -24, -24); capLine(-24, 82, 24, 82, 8);
   // the pearls
