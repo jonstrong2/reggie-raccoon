@@ -1048,6 +1048,15 @@ function goFullScreen() {
 }
 /* =========================== CAMERA ================================== */
 const Cam = { yaw: Math.PI, pitch: 0.33, dist: 9, cur: 9, look: new V3(), shake: 0, idle: 9 };
+// The camera looks after itself: always at a good height, always working its way round behind him.
+function easyCamera(dt, sp) {
+  const P = Player, busy = P.sk || P.state === 'swim' || P.state === 'fin' || P.state === 'flush' || P.jumpType === 'flush' || World.falling, stick = Math.hypot(Input.moveX, Input.moveY) > 0.1;
+  Cam.still = stick || sp > 1 ? 0 : (Cam.still || 0) + dt;
+  if (!busy) Cam.pitch += (0.38 - Cam.pitch) * Math.min(1, 1.8 * dt);
+  // sine: running straight at the lens leaves it be, or he would run in circles. Once he stops it comes all the way round
+  const d = angDiff(P.yaw, Cam.yaw), off = busy || Cam.idle < 0.5 || P.state === 'pole' || P.state === 'handstand' || (World.boss && World.boss.awake), want = off ? 0 : sp > 2 ? Math.sin(d) * 1.05 : Cam.still > 0.5 ? clamp(d * 1.6, -1.5, 1.5) : 0;
+  Cam.turn = (Cam.turn || 0) + (want - (Cam.turn || 0)) * Math.min(1, 5 * dt); if (off) Cam.turn = 0; Cam.yaw += Cam.turn * dt;
+}
 function updateCamera(dt, snap) {
   const P = Player;
   if (Game.state === 'star') {
@@ -1055,14 +1064,16 @@ function updateCamera(dt, snap) {
     const goal = new V3(P.pos.x + Math.sin(a) * 4, P.pos.y + 1.7, P.pos.z + Math.cos(a) * 4);
     camera.position.lerp(goal, k); Cam.look.lerp(new V3(P.pos.x, P.pos.y + 1.4, P.pos.z), k); camera.lookAt(Cam.look); return;
   }
+  const turn = [0, 0.55, 0.75, 1, 1.35, 1.75][Opt.speed], tilt = Opt.flip ? -turn : turn; if (Opt.easy) Input.mx = Input.my = 0;
   const manual = Math.abs(Input.camX) > 0.01 || Math.abs(Input.camY) > 0.01 || Input.mx || Input.my;
   Cam.idle = manual ? 0 : Cam.idle + dt;
-  Cam.yaw -= Input.camX * 2.6 * dt + Input.mx * 0.0032;
-  Cam.pitch = clamp(Cam.pitch + Input.camY * 1.6 * dt + Input.my * 0.0026, -0.15, 1.25);
+  Cam.yaw -= (Input.camX * 2.6 * dt + Input.mx * 0.0032) * turn;
+  Cam.pitch = clamp(Cam.pitch + (Input.camY * 1.6 * dt + Input.my * 0.0026) * tilt, -0.15, 1.25);
   Input.mx = Input.my = 0;
   // drift gently behind Reggie, never while running toward the lens
   const sp = Math.hypot(P.vel.x, P.vel.z);
-  if (Cam.idle > 1.5 && sp > 3 && P.state === 'ground') {
+  if (Opt.easy) easyCamera(dt, sp);
+  else if (Cam.idle > 1.5 && sp > 3 && P.state === 'ground') {
     const d = angDiff(P.yaw, Cam.yaw);
     if (Math.abs(d) < 2.3) Cam.yaw += d * 0.7 * dt;
   }
@@ -1142,14 +1153,9 @@ const Game = {
     HUD.toast('Something is glowing by the old rental', 4);
   },
   pause(on) {
-    this.state = on ? 'pause' : 'play'; $('pause').style.display = on ? 'flex' : 'none';
-    if (on) {
-      const row = i => `<li class="${stars[i] ? 'got' : ''}"><b><i class="lid"></i> ${STAR_NAMES[i]}</b><span>${STAR_HINTS[i]}</span></li>`, col = l => LEVEL_LIDS[l].map(row).join('');
-      $('starlist').className = World.level ? '' : 'all';       // on the street: one column for each level. The bay keeps its name to itself until he has been there
-      $('starlist').innerHTML = (World.level ? col(World.level) : LEVEL_ORDER.map(l => `<li class="head">${l === 6 && !starsIn(6) ? '? ? ?' : LEVEL_NAMES[l]}<br>${starsIn(l)} / 6</li>` + col(l)).join('')) + `<li class="secret"><b><i class="lid"></i> SECRET LIDS</b><b>${SECRET_LIDS.filter(i => stars[i]).length} / ${SECRET_LIDS.length}</b></li>`;
-      $('quit').style.display = this.where !== 'hub' ? '' : 'none';
-      if (document.pointerLockElement) document.exitPointerLock();
-    } else lockPointer();
+    this.state = on ? 'pause' : 'play';
+    if (on) { Menu.open(); if (document.pointerLockElement) document.exitPointerLock(); }
+    else { Menu.go(''); lockPointer(); }
   },
   toTitle() {
     this.pause(false); this.state = 'title'; this.load('hub');
@@ -1322,10 +1328,8 @@ function tick(dt) {
   if (Input.pressed.fps) $('fps').style.display = $('fps').style.display === 'block' ? 'none' : 'block';
   if (Input.pressed.mute) { Sound.muted = !Sound.muted; HUD.toast(Sound.muted ? 'Sound off' : 'Sound on', 1); }
   if (Game.state === 'title') Title.input();
-  else if (Input.pressed.pause && (Game.state === 'play' || Game.state === 'pause')) Game.pause(Game.state === 'play');
-  else if (Game.state === 'pause' && Input.pressed.jump) Game.pause(false);
-  else if (Game.state === 'pause' && Input.pressed.attack && Game.where !== 'hub') { const lv = World.level; Game.pause(false); Game.load('hub'); Game.arrive('walk', lv); }
-  else if (Game.state === 'pause' && Input.pressed.crouch) Game.toTitle();
+  else if (Input.pressed.pause && Game.state === 'play') Game.pause(true);
+  else if (Game.state === 'pause') Menu.input(dt);
 
   if (Game.state !== 'pause') {
     acc += dt;
@@ -1340,7 +1344,7 @@ function tick(dt) {
   } else Input.pressed = {};
 
   sun.position.set(Player.pos.x + (World.day ? 18 : 30), Player.pos.y + 42, Player.pos.z + (World.day ? 30 : 22)); sun.target.position.copy(Player.pos);
-  Sound.music(Game.state);
+  Sound.music(Game.state === 'pause' && Menu.page === 'options' ? 'play' : Game.state);
   sky.position.copy(camera.position); if (World.dome) sky.position.y = World.dome.position.y; sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
   renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);

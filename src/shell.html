@@ -17,7 +17,6 @@ canvas{display:block}
 #mood{height:100%;border-radius:2.6vh;border:.55vh solid #c9ced8;box-shadow:0 0 0 .4vh #141018,0 .7vh 0 .4vh #141018;background:#141018}
 .pips{display:flex;flex-direction:column-reverse;gap:.55vh}.pip{display:block;width:1.7vh;height:2.9vh;border-radius:.5vh;border:.35vh solid #141018}
 .lid{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;background:var(--lid) center/contain no-repeat;filter:drop-shadow(0 0 .25em #ffb020)}
-li .lid{filter:grayscale(1) brightness(.45)}li.got .lid{filter:drop-shadow(0 0 .3em #ffb020)}
 #dialwrap.pop{animation:pop .45s}
 @keyframes pop{20%{transform:scale(1.45) rotate(-9deg)}55%{transform:scale(.92) rotate(6deg)}}
 #tr{position:absolute;right:2vw;top:2vh;text-align:right;font-size:5vh;line-height:1.25}
@@ -49,14 +48,26 @@ button:focus-visible{outline:4px solid #ffd428}
 #banner.low{justify-content:flex-end;padding-bottom:14vh}
 #big{font-size:min(10vh,8vw);color:#ffd428}#sub{font-size:4.5vh}
 #pause{display:none;background:rgba(14,8,28,.86)}
-ul{list-style:none;margin:2vh 0;width:min(92vw,640px);text-align:left}
-li{padding:.8vh 1.6vh;margin:.6vh 0;background:#221a38;border-radius:8px;font-size:2.3vh;color:#aaa6c0}
-li span{display:block;font:bold 1.8vh Arial}
-li.got{color:#ffd428;background:#3a2c14}
-#starlist.all{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(7,auto) auto;grid-auto-flow:column;gap:.7vh;width:min(97vw,1280px);margin:1vh 0}
-#starlist.all li{font-size:1.8vh;padding:.5vh .9vh;margin:0}#starlist.all li span{font-size:1.7vh;line-height:1.15}
-#starlist.all li.head{text-align:center;background:none;color:#fff}
-#starlist li.secret{grid-column:1/-1;grid-row:8;display:flex;justify-content:space-between;color:#e8d8ff;background:#3a2460}
+#pause button{outline-offset:0}
+#mhead{font-size:7vh;color:#ffd428;margin-bottom:1.5vh}
+#mlist{display:flex;flex-direction:column;gap:1.1vh;width:min(90vw,72vh)}#mlist.options{width:min(94vw,124vh)}
+#mlist button{margin:0;font-size:min(4.6vh,5vw);padding:1.5vh 4vh;background:#35507c}
+#mlist button.sel{background:#d4302a;outline:5px solid #ffd428;transform:scale(1.03)}
+#mlist.options button{display:flex;justify-content:space-between;align-items:center;text-align:left}#mlist.options button:last-child{justify-content:center}
+.val{display:flex;align-items:center;justify-content:flex-end;gap:2vh;min-width:12vh;color:#c8c0e0}.val.on{color:#7dff8a}
+.val i{width:min(34vh,26vw);height:2.6vh;background:#141018;border-radius:1.3vh;overflow:hidden}.val u{display:block;height:100%;background:#ffd428}
+#mnote{min-height:4vh;margin-top:1.8vh;font:bold min(2.9vh,3.2vw) Arial;color:#e8e0ff}
+#mkeys{margin-top:1.2vh;font:bold 2.7vh Arial;color:#b8b0d0}
+#lidpage{display:none;flex-direction:column;align-items:center;width:min(96vw,150vh)}
+#lidtop{display:flex;align-items:center;justify-content:space-between;width:100%}#lidtop button{font-size:4vh;padding:.4vh 3vh;margin:0}
+#lidname{font-size:min(6vh,6vw);color:#ffd428}#lidcount{font-size:min(5vh,5vw);margin-left:3vh}
+#starlist{list-style:none;margin:1.4vh 0 1vh;width:100%;text-align:left;display:grid;gap:1vh}
+#starlist li{display:flex;align-items:center;gap:2.6vh;height:11vh;padding:0 2.6vh;background:#221a38;border-radius:1.6vh;color:#c4bedc}
+#starlist li.got{color:#ffd428;background:#4a3510}
+#starlist b{display:block;font-size:min(4vh,3.6vw);line-height:1.1}#starlist span{display:block;font:bold min(2.9vh,2.5vw) Arial;line-height:1.2;margin-top:.5vh}#starlist li.got span{color:#fff0c0}
+#starlist .lid{flex:none;width:8.4vh;height:8.4vh;filter:grayscale(1) brightness(.42) drop-shadow(0 0 .25vh #a094d0) drop-shadow(0 0 .15vh #a094d0)}#starlist li.got .lid{filter:drop-shadow(0 0 .9vh #ffb020)}
+#lidfoot{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:3vh}#lidfoot button{margin:0;font-size:2.6vh;padding:.6vh 3vh}#lidsecret{color:#d8c4ff}
+#dots{display:flex;gap:1.4vh}#dots i{width:1.8vh;height:1.8vh;border-radius:50%;background:#5a4e80}#dots i.on{background:#ffd428}
 #item{display:none;position:absolute;left:2vh;top:11vh;align-items:center;gap:1vh;font-size:2.8vh;color:#fff;text-shadow:0 .3vh 0 #141018,0 0 .5vh #141018}
 #item.jet,#item.wand{display:flex}#item.jet b::before{content:'JET'}#item.wand b::before{content:'✦ WAND';color:#8fdcff}
 #item i{display:none;width:18vh;height:2.2vh;border:.35vh solid #141018;border-radius:1.2vh;background:#2a2238;overflow:hidden}#item.jet i{display:block}#item u{display:block;height:100%}
@@ -124,10 +135,15 @@ small{font:bold 1.8vh Arial;opacity:.8}
 <button id="full" title="Full screen" aria-label="Full screen">⛶</button>
 <div id="banner" class="screen"><div class="o" id="big"></div><div class="o" id="sub"></div></div>
 <div id="pause" class="screen">
-  <div class="o" style="font-size:6vh;color:#ffd428">PAUSED</div>
-  <ul id="starlist"></ul>
-  <div><button id="resume">RESUME</button><button id="quit" class="alt">BACK TO THE STREET</button><button id="totitle" class="alt">CHANGE FILE</button></div>
-  <small>A / Space resume · X / E back to the street · B / Shift change file · M mute</small>
+  <div class="o" id="mhead"></div>
+  <div id="mlist"></div>
+  <div id="mnote"></div>
+  <div id="lidpage">
+    <div id="lidtop"><button id="lidprev" class="alt" aria-label="Previous level">◀</button><div class="o"><span id="lidname"></span><span id="lidcount"></span></div><button id="lidnext" class="alt" aria-label="Next level">▶</button></div>
+    <ul id="starlist"></ul>
+    <div id="lidfoot"><span class="o" id="lidtotal"></span><div id="dots"></div><span class="o" id="lidsecret"></span><button id="lidback" class="alt">BACK</button></div>
+  </div>
+  <div id="mkeys"></div>
 </div>
 <script>
 /* three.js (MIT license), packed in so the game runs offline */

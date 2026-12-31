@@ -10,6 +10,7 @@ Or download `index.html` and open it in a browser. It runs offline.
 |---|---|---|
 | Run | Left stick | WASD / arrows |
 | Camera | Right stick, LB / RB | Mouse, Q / R |
+| Pause: lids, options, easy camera | Start | Esc / P |
 | Jump (chain 3 while running) | A | Space |
 | Tail whip, dive in air | X | E / left click |
 | Long jump (while running) | hold B or LT, then A | Shift + Space |

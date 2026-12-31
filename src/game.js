@@ -83,15 +83,20 @@ const stars = new Array(STAR_NAMES.length).fill(false);
 const starsIn = level => LEVEL_LIDS[level].filter(i => stars[i]).length;
 const goalsIn = s => s.filter((v, i) => v && !SECRET_LIDS.includes(i)).length;
 let slot = 0;
+// options: the camera ones go with the file, the two volumes with the machine
+const OPT_FILE = { easy: false, speed: 3, flip: false }, OPT_ALL = { music: 10, sounds: 10 }, Opt = { ...OPT_FILE, ...OPT_ALL }, OPT_KEY = i => 'reggie64-options' + (i + 1);
+function readOpt(key, base) { let o = null; try { o = JSON.parse(localStorage.getItem(key)); } catch (e) {} for (const k in base) Opt[k] = o && typeof o[k] === typeof base[k] ? o[k] : base[k]; }
+function saveOpt() { const some = base => JSON.stringify(Object.fromEntries(Object.keys(base).map(k => [k, Opt[k]]))); try { localStorage.setItem(OPT_KEY(slot), some(OPT_FILE)); localStorage.setItem('reggie64-volume', some(OPT_ALL)); } catch (e) {} }
 function readSlot(i) { try { const s = JSON.parse(localStorage.getItem(SLOT_KEY(i))); return Array.isArray(s) ? s : null; } catch (e) { return null; } }
-function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); }
-function eraseSlot(i) { try { localStorage.removeItem(SLOT_KEY(i)); } catch (e) {} if (i === slot) stars.fill(false); }
+function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); readOpt(OPT_KEY(i), OPT_FILE); }
+function eraseSlot(i) { try { localStorage.removeItem(SLOT_KEY(i)); localStorage.removeItem(OPT_KEY(i)); } catch (e) {} if (i === slot) { stars.fill(false); readOpt(OPT_KEY(i), OPT_FILE); } }
 const saveStars = () => { try { localStorage.setItem(SLOT_KEY(slot), JSON.stringify(stars)); } catch (e) {} };
 try { // the old single save becomes File 1
   const old = localStorage.getItem('reggie64-save');
   if (old) { if (!localStorage.getItem(SLOT_KEY(0))) localStorage.setItem(SLOT_KEY(0), old); localStorage.removeItem('reggie64-save'); }
 } catch (e) {}
 { const s = readSlot(0); if (s) s.forEach((v, k) => { stars[k] = !!v; }); }
+readOpt(OPT_KEY(0), OPT_FILE); readOpt('reggie64-volume', OPT_ALL);
 
 /* =========================== INPUT =================================== */
 const Input = {
@@ -129,10 +134,11 @@ function pollInput() {
     const dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
     const b = gp.buttons.map(q => q.pressed || q.value > 0.4);
     const edge = i => b[i] && !Input.prevPad[i];
-    const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
+    const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0); let rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
     if (b.some(Boolean) || lx || ly || rx) Input.pad = true;
     x += lx + (b[15] ? 1 : 0) - (b[14] ? 1 : 0);
     y += -ly + (b[12] ? 1 : 0) - (b[13] ? 1 : 0);
+    if (Opt.easy) rx = ry = 0;                       // easy camera: the right stick is only for mashing
     camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; spin += (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camR = rx; grab = grab || b[1]; rail = rail || b[3];
     if (edge(1)) Input.pressed.grab = true; if (edge(3)) Input.pressed.grind = true; if (edge(6) || edge(7)) Input.pressed.slide = true;
     jump = jump || b[0]; crouch = crouch || b[1] || b[6] || b[7];
@@ -156,25 +162,28 @@ const Sound = {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       this.ctx = new AC(); this.out = this.ctx.createGain(); this.out.gain.value = 0.5; this.out.connect(this.ctx.destination);
+      this.fx = this.ctx.createGain(); this.fx.connect(this.out); this.tunes = this.ctx.createGain(); this.tunes.connect(this.out); this.mix();
       const n = this.ctx.sampleRate; this.noiseBuf = this.ctx.createBuffer(1, n, n);
       const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
       this.loadSongs();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   },
+  mix() { if (this.ctx) { this.fx.gain.value = (Opt.sounds / 10) ** 1.6; this.tunes.gain.value = (Opt.music / 10) ** 1.6; } },
+  tick() { this.tone(880, 1175, 0.06, 'triangle', 0.16); },
   tone(f0, f1, dur, type = 'square', vol = 0.18, delay = 0) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + dur + 0.02);
   },
   noise(dur, freq, vol = 0.25, delay = 0) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + delay, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
     s.buffer = this.noiseBuf; f.type = 'bandpass'; f.frequency.value = freq;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.out); s.start(t); s.stop(t + dur);
+    s.connect(f); f.connect(g); g.connect(this.fx); s.start(t); s.stop(t + dur);
   },
   jump() { this.tone(300, 620, 0.14); },
   double() { this.tone(380, 780, 0.16); },
@@ -219,7 +228,7 @@ const Sound = {
   songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795, diner: 144 * 60 / 115, bay: 192 * 60 / 150 },
   LOOP: { boss: [33.9336, 78.505] },   // the end of the boss song leads straight back into its middle
   loadSongs() {
-    this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.out);
+    this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.tunes);
     for (const k in MUSIC) {
       const raw = atob(MUSIC[k]), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
       delete MUSIC[k]; this.packed[k] = bytes.buffer;

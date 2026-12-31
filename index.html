@@ -17,7 +17,6 @@ canvas{display:block}
 #mood{height:100%;border-radius:2.6vh;border:.55vh solid #c9ced8;box-shadow:0 0 0 .4vh #141018,0 .7vh 0 .4vh #141018;background:#141018}
 .pips{display:flex;flex-direction:column-reverse;gap:.55vh}.pip{display:block;width:1.7vh;height:2.9vh;border-radius:.5vh;border:.35vh solid #141018}
 .lid{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;background:var(--lid) center/contain no-repeat;filter:drop-shadow(0 0 .25em #ffb020)}
-li .lid{filter:grayscale(1) brightness(.45)}li.got .lid{filter:drop-shadow(0 0 .3em #ffb020)}
 #dialwrap.pop{animation:pop .45s}
 @keyframes pop{20%{transform:scale(1.45) rotate(-9deg)}55%{transform:scale(.92) rotate(6deg)}}
 #tr{position:absolute;right:2vw;top:2vh;text-align:right;font-size:5vh;line-height:1.25}
@@ -49,14 +48,26 @@ button:focus-visible{outline:4px solid #ffd428}
 #banner.low{justify-content:flex-end;padding-bottom:14vh}
 #big{font-size:min(10vh,8vw);color:#ffd428}#sub{font-size:4.5vh}
 #pause{display:none;background:rgba(14,8,28,.86)}
-ul{list-style:none;margin:2vh 0;width:min(92vw,640px);text-align:left}
-li{padding:.8vh 1.6vh;margin:.6vh 0;background:#221a38;border-radius:8px;font-size:2.3vh;color:#aaa6c0}
-li span{display:block;font:bold 1.8vh Arial}
-li.got{color:#ffd428;background:#3a2c14}
-#starlist.all{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(7,auto) auto;grid-auto-flow:column;gap:.7vh;width:min(97vw,1280px);margin:1vh 0}
-#starlist.all li{font-size:1.8vh;padding:.5vh .9vh;margin:0}#starlist.all li span{font-size:1.7vh;line-height:1.15}
-#starlist.all li.head{text-align:center;background:none;color:#fff}
-#starlist li.secret{grid-column:1/-1;grid-row:8;display:flex;justify-content:space-between;color:#e8d8ff;background:#3a2460}
+#pause button{outline-offset:0}
+#mhead{font-size:7vh;color:#ffd428;margin-bottom:1.5vh}
+#mlist{display:flex;flex-direction:column;gap:1.1vh;width:min(90vw,72vh)}#mlist.options{width:min(94vw,124vh)}
+#mlist button{margin:0;font-size:min(4.6vh,5vw);padding:1.5vh 4vh;background:#35507c}
+#mlist button.sel{background:#d4302a;outline:5px solid #ffd428;transform:scale(1.03)}
+#mlist.options button{display:flex;justify-content:space-between;align-items:center;text-align:left}#mlist.options button:last-child{justify-content:center}
+.val{display:flex;align-items:center;justify-content:flex-end;gap:2vh;min-width:12vh;color:#c8c0e0}.val.on{color:#7dff8a}
+.val i{width:min(34vh,26vw);height:2.6vh;background:#141018;border-radius:1.3vh;overflow:hidden}.val u{display:block;height:100%;background:#ffd428}
+#mnote{min-height:4vh;margin-top:1.8vh;font:bold min(2.9vh,3.2vw) Arial;color:#e8e0ff}
+#mkeys{margin-top:1.2vh;font:bold 2.7vh Arial;color:#b8b0d0}
+#lidpage{display:none;flex-direction:column;align-items:center;width:min(96vw,150vh)}
+#lidtop{display:flex;align-items:center;justify-content:space-between;width:100%}#lidtop button{font-size:4vh;padding:.4vh 3vh;margin:0}
+#lidname{font-size:min(6vh,6vw);color:#ffd428}#lidcount{font-size:min(5vh,5vw);margin-left:3vh}
+#starlist{list-style:none;margin:1.4vh 0 1vh;width:100%;text-align:left;display:grid;gap:1vh}
+#starlist li{display:flex;align-items:center;gap:2.6vh;height:11vh;padding:0 2.6vh;background:#221a38;border-radius:1.6vh;color:#c4bedc}
+#starlist li.got{color:#ffd428;background:#4a3510}
+#starlist b{display:block;font-size:min(4vh,3.6vw);line-height:1.1}#starlist span{display:block;font:bold min(2.9vh,2.5vw) Arial;line-height:1.2;margin-top:.5vh}#starlist li.got span{color:#fff0c0}
+#starlist .lid{flex:none;width:8.4vh;height:8.4vh;filter:grayscale(1) brightness(.42) drop-shadow(0 0 .25vh #a094d0) drop-shadow(0 0 .15vh #a094d0)}#starlist li.got .lid{filter:drop-shadow(0 0 .9vh #ffb020)}
+#lidfoot{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:3vh}#lidfoot button{margin:0;font-size:2.6vh;padding:.6vh 3vh}#lidsecret{color:#d8c4ff}
+#dots{display:flex;gap:1.4vh}#dots i{width:1.8vh;height:1.8vh;border-radius:50%;background:#5a4e80}#dots i.on{background:#ffd428}
 #item{display:none;position:absolute;left:2vh;top:11vh;align-items:center;gap:1vh;font-size:2.8vh;color:#fff;text-shadow:0 .3vh 0 #141018,0 0 .5vh #141018}
 #item.jet,#item.wand{display:flex}#item.jet b::before{content:'JET'}#item.wand b::before{content:'✦ WAND';color:#8fdcff}
 #item i{display:none;width:18vh;height:2.2vh;border:.35vh solid #141018;border-radius:1.2vh;background:#2a2238;overflow:hidden}#item.jet i{display:block}#item u{display:block;height:100%}
@@ -124,10 +135,15 @@ small{font:bold 1.8vh Arial;opacity:.8}
 <button id="full" title="Full screen" aria-label="Full screen">⛶</button>
 <div id="banner" class="screen"><div class="o" id="big"></div><div class="o" id="sub"></div></div>
 <div id="pause" class="screen">
-  <div class="o" style="font-size:6vh;color:#ffd428">PAUSED</div>
-  <ul id="starlist"></ul>
-  <div><button id="resume">RESUME</button><button id="quit" class="alt">BACK TO THE STREET</button><button id="totitle" class="alt">CHANGE FILE</button></div>
-  <small>A / Space resume · X / E back to the street · B / Shift change file · M mute</small>
+  <div class="o" id="mhead"></div>
+  <div id="mlist"></div>
+  <div id="mnote"></div>
+  <div id="lidpage">
+    <div id="lidtop"><button id="lidprev" class="alt" aria-label="Previous level">◀</button><div class="o"><span id="lidname"></span><span id="lidcount"></span></div><button id="lidnext" class="alt" aria-label="Next level">▶</button></div>
+    <ul id="starlist"></ul>
+    <div id="lidfoot"><span class="o" id="lidtotal"></span><div id="dots"></div><span class="o" id="lidsecret"></span><button id="lidback" class="alt">BACK</button></div>
+  </div>
+  <div id="mkeys"></div>
 </div>
 <script>
 /* three.js (MIT license), packed in so the game runs offline */
@@ -4603,15 +4619,20 @@ const stars = new Array(STAR_NAMES.length).fill(false);
 const starsIn = level => LEVEL_LIDS[level].filter(i => stars[i]).length;
 const goalsIn = s => s.filter((v, i) => v && !SECRET_LIDS.includes(i)).length;
 let slot = 0;
+// options: the camera ones go with the file, the two volumes with the machine
+const OPT_FILE = { easy: false, speed: 3, flip: false }, OPT_ALL = { music: 10, sounds: 10 }, Opt = { ...OPT_FILE, ...OPT_ALL }, OPT_KEY = i => 'reggie64-options' + (i + 1);
+function readOpt(key, base) { let o = null; try { o = JSON.parse(localStorage.getItem(key)); } catch (e) {} for (const k in base) Opt[k] = o && typeof o[k] === typeof base[k] ? o[k] : base[k]; }
+function saveOpt() { const some = base => JSON.stringify(Object.fromEntries(Object.keys(base).map(k => [k, Opt[k]]))); try { localStorage.setItem(OPT_KEY(slot), some(OPT_FILE)); localStorage.setItem('reggie64-volume', some(OPT_ALL)); } catch (e) {} }
 function readSlot(i) { try { const s = JSON.parse(localStorage.getItem(SLOT_KEY(i))); return Array.isArray(s) ? s : null; } catch (e) { return null; } }
-function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); }
-function eraseSlot(i) { try { localStorage.removeItem(SLOT_KEY(i)); } catch (e) {} if (i === slot) stars.fill(false); }
+function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); readOpt(OPT_KEY(i), OPT_FILE); }
+function eraseSlot(i) { try { localStorage.removeItem(SLOT_KEY(i)); localStorage.removeItem(OPT_KEY(i)); } catch (e) {} if (i === slot) { stars.fill(false); readOpt(OPT_KEY(i), OPT_FILE); } }
 const saveStars = () => { try { localStorage.setItem(SLOT_KEY(slot), JSON.stringify(stars)); } catch (e) {} };
 try { // the old single save becomes File 1
   const old = localStorage.getItem('reggie64-save');
   if (old) { if (!localStorage.getItem(SLOT_KEY(0))) localStorage.setItem(SLOT_KEY(0), old); localStorage.removeItem('reggie64-save'); }
 } catch (e) {}
 { const s = readSlot(0); if (s) s.forEach((v, k) => { stars[k] = !!v; }); }
+readOpt(OPT_KEY(0), OPT_FILE); readOpt('reggie64-volume', OPT_ALL);
 
 /* =========================== INPUT =================================== */
 const Input = {
@@ -4649,10 +4670,11 @@ function pollInput() {
     const dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
     const b = gp.buttons.map(q => q.pressed || q.value > 0.4);
     const edge = i => b[i] && !Input.prevPad[i];
-    const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
+    const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0); let rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
     if (b.some(Boolean) || lx || ly || rx) Input.pad = true;
     x += lx + (b[15] ? 1 : 0) - (b[14] ? 1 : 0);
     y += -ly + (b[12] ? 1 : 0) - (b[13] ? 1 : 0);
+    if (Opt.easy) rx = ry = 0;                       // easy camera: the right stick is only for mashing
     camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; spin += (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camR = rx; grab = grab || b[1]; rail = rail || b[3];
     if (edge(1)) Input.pressed.grab = true; if (edge(3)) Input.pressed.grind = true; if (edge(6) || edge(7)) Input.pressed.slide = true;
     jump = jump || b[0]; crouch = crouch || b[1] || b[6] || b[7];
@@ -4676,25 +4698,28 @@ const Sound = {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       this.ctx = new AC(); this.out = this.ctx.createGain(); this.out.gain.value = 0.5; this.out.connect(this.ctx.destination);
+      this.fx = this.ctx.createGain(); this.fx.connect(this.out); this.tunes = this.ctx.createGain(); this.tunes.connect(this.out); this.mix();
       const n = this.ctx.sampleRate; this.noiseBuf = this.ctx.createBuffer(1, n, n);
       const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
       this.loadSongs();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   },
+  mix() { if (this.ctx) { this.fx.gain.value = (Opt.sounds / 10) ** 1.6; this.tunes.gain.value = (Opt.music / 10) ** 1.6; } },
+  tick() { this.tone(880, 1175, 0.06, 'triangle', 0.16); },
   tone(f0, f1, dur, type = 'square', vol = 0.18, delay = 0) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + dur + 0.02);
   },
   noise(dur, freq, vol = 0.25, delay = 0) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + delay, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
     s.buffer = this.noiseBuf; f.type = 'bandpass'; f.frequency.value = freq;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.out); s.start(t); s.stop(t + dur);
+    s.connect(f); f.connect(g); g.connect(this.fx); s.start(t); s.stop(t + dur);
   },
   jump() { this.tone(300, 620, 0.14); },
   double() { this.tone(380, 780, 0.16); },
@@ -4739,7 +4764,7 @@ const Sound = {
   songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795, diner: 144 * 60 / 115, bay: 192 * 60 / 150 },
   LOOP: { boss: [33.9336, 78.505] },   // the end of the boss song leads straight back into its middle
   loadSongs() {
-    this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.out);
+    this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.tunes);
     for (const k in MUSIC) {
       const raw = atob(MUSIC[k]), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
       delete MUSIC[k]; this.packed[k] = bytes.buffer;
@@ -7128,6 +7153,15 @@ function goFullScreen() {
 }
 /* =========================== CAMERA ================================== */
 const Cam = { yaw: Math.PI, pitch: 0.33, dist: 9, cur: 9, look: new V3(), shake: 0, idle: 9 };
+// The camera looks after itself: always at a good height, always working its way round behind him.
+function easyCamera(dt, sp) {
+  const P = Player, busy = P.sk || P.state === 'swim' || P.state === 'fin' || P.state === 'flush' || P.jumpType === 'flush' || World.falling, stick = Math.hypot(Input.moveX, Input.moveY) > 0.1;
+  Cam.still = stick || sp > 1 ? 0 : (Cam.still || 0) + dt;
+  if (!busy) Cam.pitch += (0.38 - Cam.pitch) * Math.min(1, 1.8 * dt);
+  // sine: running straight at the lens leaves it be, or he would run in circles. Once he stops it comes all the way round
+  const d = angDiff(P.yaw, Cam.yaw), off = busy || Cam.idle < 0.5 || P.state === 'pole' || P.state === 'handstand' || (World.boss && World.boss.awake), want = off ? 0 : sp > 2 ? Math.sin(d) * 1.05 : Cam.still > 0.5 ? clamp(d * 1.6, -1.5, 1.5) : 0;
+  Cam.turn = (Cam.turn || 0) + (want - (Cam.turn || 0)) * Math.min(1, 5 * dt); if (off) Cam.turn = 0; Cam.yaw += Cam.turn * dt;
+}
 function updateCamera(dt, snap) {
   const P = Player;
   if (Game.state === 'star') {
@@ -7135,14 +7169,16 @@ function updateCamera(dt, snap) {
     const goal = new V3(P.pos.x + Math.sin(a) * 4, P.pos.y + 1.7, P.pos.z + Math.cos(a) * 4);
     camera.position.lerp(goal, k); Cam.look.lerp(new V3(P.pos.x, P.pos.y + 1.4, P.pos.z), k); camera.lookAt(Cam.look); return;
   }
+  const turn = [0, 0.55, 0.75, 1, 1.35, 1.75][Opt.speed], tilt = Opt.flip ? -turn : turn; if (Opt.easy) Input.mx = Input.my = 0;
   const manual = Math.abs(Input.camX) > 0.01 || Math.abs(Input.camY) > 0.01 || Input.mx || Input.my;
   Cam.idle = manual ? 0 : Cam.idle + dt;
-  Cam.yaw -= Input.camX * 2.6 * dt + Input.mx * 0.0032;
-  Cam.pitch = clamp(Cam.pitch + Input.camY * 1.6 * dt + Input.my * 0.0026, -0.15, 1.25);
+  Cam.yaw -= (Input.camX * 2.6 * dt + Input.mx * 0.0032) * turn;
+  Cam.pitch = clamp(Cam.pitch + (Input.camY * 1.6 * dt + Input.my * 0.0026) * tilt, -0.15, 1.25);
   Input.mx = Input.my = 0;
   // drift gently behind Reggie, never while running toward the lens
   const sp = Math.hypot(P.vel.x, P.vel.z);
-  if (Cam.idle > 1.5 && sp > 3 && P.state === 'ground') {
+  if (Opt.easy) easyCamera(dt, sp);
+  else if (Cam.idle > 1.5 && sp > 3 && P.state === 'ground') {
     const d = angDiff(P.yaw, Cam.yaw);
     if (Math.abs(d) < 2.3) Cam.yaw += d * 0.7 * dt;
   }
@@ -7222,14 +7258,9 @@ const Game = {
     HUD.toast('Something is glowing by the old rental', 4);
   },
   pause(on) {
-    this.state = on ? 'pause' : 'play'; $('pause').style.display = on ? 'flex' : 'none';
-    if (on) {
-      const row = i => `<li class="${stars[i] ? 'got' : ''}"><b><i class="lid"></i> ${STAR_NAMES[i]}</b><span>${STAR_HINTS[i]}</span></li>`, col = l => LEVEL_LIDS[l].map(row).join('');
-      $('starlist').className = World.level ? '' : 'all';       // on the street: one column for each level. The bay keeps its name to itself until he has been there
-      $('starlist').innerHTML = (World.level ? col(World.level) : LEVEL_ORDER.map(l => `<li class="head">${l === 6 && !starsIn(6) ? '? ? ?' : LEVEL_NAMES[l]}<br>${starsIn(l)} / 6</li>` + col(l)).join('')) + `<li class="secret"><b><i class="lid"></i> SECRET LIDS</b><b>${SECRET_LIDS.filter(i => stars[i]).length} / ${SECRET_LIDS.length}</b></li>`;
-      $('quit').style.display = this.where !== 'hub' ? '' : 'none';
-      if (document.pointerLockElement) document.exitPointerLock();
-    } else lockPointer();
+    this.state = on ? 'pause' : 'play';
+    if (on) { Menu.open(); if (document.pointerLockElement) document.exitPointerLock(); }
+    else { Menu.go(''); lockPointer(); }
   },
   toTitle() {
     this.pause(false); this.state = 'title'; this.load('hub');
@@ -7402,10 +7433,8 @@ function tick(dt) {
   if (Input.pressed.fps) $('fps').style.display = $('fps').style.display === 'block' ? 'none' : 'block';
   if (Input.pressed.mute) { Sound.muted = !Sound.muted; HUD.toast(Sound.muted ? 'Sound off' : 'Sound on', 1); }
   if (Game.state === 'title') Title.input();
-  else if (Input.pressed.pause && (Game.state === 'play' || Game.state === 'pause')) Game.pause(Game.state === 'play');
-  else if (Game.state === 'pause' && Input.pressed.jump) Game.pause(false);
-  else if (Game.state === 'pause' && Input.pressed.attack && Game.where !== 'hub') { const lv = World.level; Game.pause(false); Game.load('hub'); Game.arrive('walk', lv); }
-  else if (Game.state === 'pause' && Input.pressed.crouch) Game.toTitle();
+  else if (Input.pressed.pause && Game.state === 'play') Game.pause(true);
+  else if (Game.state === 'pause') Menu.input(dt);
 
   if (Game.state !== 'pause') {
     acc += dt;
@@ -7420,7 +7449,7 @@ function tick(dt) {
   } else Input.pressed = {};
 
   sun.position.set(Player.pos.x + (World.day ? 18 : 30), Player.pos.y + 42, Player.pos.z + (World.day ? 30 : 22)); sun.target.position.copy(Player.pos);
-  Sound.music(Game.state);
+  Sound.music(Game.state === 'pause' && Menu.page === 'options' ? 'play' : Game.state);
   sky.position.copy(camera.position); if (World.dome) sky.position.y = World.dome.position.y; sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
   renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);
@@ -10543,6 +10572,67 @@ function showItem() { // on his back or in his paw, and the little gauge under t
   const P = Player, k = itemKind(), full = k === 'jet' ? Math.max(0, Math.round(P.fuel / JET.tank * 50) * 2) : 0, key = k + full; worn.jet.visible = k === 'jet'; worn.wand.visible = k === 'wand'; if (key === itemShown) return; itemShown = key;
   $('item').className = k; $('fuel').style.width = full + '%'; $('fuel').style.background = full > 50 ? '#58d8ff' : full > 22 ? '#ffd428' : '#ff4a30';
 }
+/* ========================= THE PAUSE MENU ============================ */
+// One thing on the screen at a time: the main list, the lids (six to a page), the options, or how to play.
+const Menu = {
+  page: '', row: 0, view: 0, px: 0, py: 0, ps: 0, hold: 0,
+  LISTS: {
+    main: () => [['RESUME', () => Menu.close()], ['LIDS', () => Menu.go('lids')], ['OPTIONS', () => Menu.go('options')], ['HOW TO PLAY', () => Menu.go('how')],
+      ...(Game.where === 'hub' ? [] : [['BACK TO THE STREET', () => { const lv = World.level || 1; Menu.close(); Game.load('hub'); Game.arrive('walk', lv); }]]), ['CHANGE FILE', () => Game.toTitle()]],
+    options: () => [
+      ['EASY CAMERA', 'easy', 0, 'The camera stays behind Reggie by itself. The right stick and the mouse do nothing.'],
+      ['CAMERA SPEED', 'speed', 5, 'How fast the camera turns when you move it.'],
+      ['FLIP CAMERA UP / DOWN', 'flip', 0, 'Swaps up and down when you tilt the camera.'],
+      ['MUSIC', 'music', 10, ''], ['SOUNDS', 'sounds', 10, ''], ['BACK', () => Menu.back()]]
+  },
+  open() { this.go('main'); this.px = this.dir(Input.moveX); this.py = this.dir(Input.moveY); this.ps = this.dir(Input.spin); this.hold = Infinity; },   // a stick that is already held does not count
+  close() { Input.pressed = {}; Game.pause(false); },
+  back() { this.page === 'main' ? this.close() : this.go('main'); },
+  go(page) {
+    const from = this.page; this.page = page; this.row = page === 'main' ? Math.max(0, { lids: 1, options: 2, how: 3 }[from] || 0) : 0;
+    $('hud').style.visibility = page ? 'hidden' : ''; $('pause').style.display = page && page !== 'how' ? 'flex' : 'none'; $('how').style.display = page === 'how' ? 'flex' : 'none'; this.draw();
+  },
+  draw() {
+    const p = this.page, list = $('mlist'), lids = p === 'lids'; if (!p || p === 'how') return;
+    $('mhead').textContent = p === 'main' ? 'PAUSED' : 'OPTIONS'; $('mhead').style.display = list.style.display = $('mnote').style.display = lids ? 'none' : ''; $('lidpage').style.display = lids ? 'flex' : 'none';
+    const pad = Input.pad; $('mkeys').textContent = (lids ? World.level ? '' : (pad ? 'LB / RB' : 'Q / R') + ' next level · ' : p === 'options' ? 'Left / right to change · ' : (pad ? 'A' : 'Space') + ' choose · ') + (pad ? 'B' : 'Esc') + ' back';
+    if (lids) return this.drawLids();
+    const rows = this.LISTS[p](); list.className = p; list.textContent = '';
+    rows.forEach(([name, act, max], i) => {
+      const b = document.createElement('button'); b.className = i === this.row ? 'sel' : ''; b.append(name);
+      if (typeof act === 'string') { const v = Opt[act], s = document.createElement('span'); s.className = 'val' + (max === 0 && v ? ' on' : ''); if (max) { const bar = document.createElement('i'), fill = document.createElement('u'); fill.style.width = v / max * 100 + '%'; bar.append(fill); s.append(bar, String(v)); } else s.append(v ? 'ON' : 'OFF'); b.append(s); }
+      b.onclick = e => { b.blur(); this.row = i; if (max) { const r = b.querySelector('i').getBoundingClientRect(); this.change(e.clientX > r.left + r.width / 2 ? 1 : -1); } else this.choose(); }; list.append(b);
+    });
+    $('mnote').textContent = rows[this.row][3] || '';
+  },
+  drawLids() {
+    const street = !World.level, l = street ? LEVEL_ORDER[this.view] : World.level, name = l === 6 && !starsIn(6) && street ? '? ? ?' : LEVEL_NAMES[l];   // the bay keeps its name to itself until he has been there
+    $('lidname').textContent = name; $('lidcount').textContent = starsIn(l) + ' / 6'; $('lidprev').style.visibility = $('lidnext').style.visibility = street ? '' : 'hidden';
+    $('starlist').innerHTML = LEVEL_LIDS[l].map(i => `<li class="${stars[i] ? 'got' : ''}"><i class="lid"></i><div><b>${STAR_NAMES[i]}</b><span>${STAR_HINTS[i]}</span></div></li>`).join('');
+    $('dots').innerHTML = street ? LEVEL_ORDER.map((_, i) => `<i class="${i === this.view ? 'on' : ''}"></i>`).join('') : '';
+    $('lidtotal').textContent = `ALL LIDS ${goalsIn(stars)} / ${GOALS}`; $('lidsecret').textContent = `SECRET LIDS ${SECRET_LIDS.filter(i => stars[i]).length} / ${SECRET_LIDS.length}`;
+  },
+  flip(d) { if (World.level) return; this.view = (this.view + d + LEVEL_ORDER.length) % LEVEL_ORDER.length; Sound.tick(); this.draw(); },
+  change(d) {
+    const [, key, max] = this.LISTS.options()[this.row]; if (typeof key !== 'string') return;
+    const v = max ? clamp(Opt[key] + d, key === 'speed' ? 1 : 0, max) : d === 0 ? !Opt[key] : d > 0; if (v === Opt[key]) return;
+    Opt[key] = v; if (max === 10) Sound.muted = false; if (key === 'easy') Cam.idle = 9; saveOpt(); Sound.mix(); Sound.tick(); this.draw();
+  },
+  choose() { const r = this.LISTS[this.page]()[this.row]; if (typeof r[1] === 'string') this.change(r[2] ? 1 : 0); else { Sound.tick(); r[1](); } },
+  dir: v => Math.abs(v) > 0.5 ? Math.sign(v) : 0,
+  input(dt) {
+    const I = Input.pressed, x = this.dir(Input.moveX), y = this.dir(Input.moveY), s = this.dir(Input.spin), p = this.page;
+    if (I.pause) return I.start ? this.close() : this.back();         // Start always goes straight back to the game, Esc goes back one page
+    if (I.crouch) return this.back();
+    const fresh = x !== this.px || y !== this.py; this.hold = fresh ? 0.4 : this.hold - dt; const go = fresh || this.hold <= 0; if (go && !fresh) this.hold = 0.12;
+    const mx = go && x && (fresh ? x !== this.px : p === 'options') ? x : 0, my = go && (fresh ? y !== this.py : true) ? y : 0, ms = s !== this.ps ? s : 0; this.px = x; this.py = y; this.ps = s;
+    if (p === 'how') { if (I.jump || I.start) this.back(); return; }
+    if (p === 'lids') { if (mx || ms) this.flip(mx || ms); else if (I.jump || I.start) this.back(); return; }
+    if (my) { const n = this.LISTS[p]().length; this.row = (this.row - my + n) % n; Sound.tick(); this.draw(); }
+    else if (mx && p === 'options') this.change(mx);
+    else if (I.jump || I.start) this.choose();
+  }
+};
 
 /* ---------- everything is loaded: go ---------- */
 HUD.init();
@@ -10557,14 +10647,14 @@ for (let i = 0; i < 3; i++) {
   $('erase' + i).addEventListener('click', e => { e.currentTarget.blur(); Title.row = i; Title.col = 1; Title.erase(i); });
 }
 $('filesback').addEventListener('click', e => { e.currentTarget.blur(); Title.files(false); });
-$('totitle').addEventListener('click', e => { e.currentTarget.blur(); Game.toTitle(); });
-$('resume').addEventListener('click', () => Game.pause(false));
-$('quit').addEventListener('click', () => { const lv = World.level || 1; Game.pause(false); Game.load('hub'); Game.arrive('walk', lv); });
+$('lidprev').addEventListener('click', e => { e.currentTarget.blur(); Menu.flip(-1); });
+$('lidnext').addEventListener('click', e => { e.currentTarget.blur(); Menu.flip(1); });
+$('lidback').addEventListener('click', e => { e.currentTarget.blur(); Menu.back(); });
 addEventListener('pointerdown', () => Sound.init());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && Game.state === 'play' && !Input.pad && Game.hadLock) Game.pause(true); Game.hadLock = !!document.pointerLockElement; });
 $('full').addEventListener('click', e => { e.currentTarget.blur(); goFullScreen(); });
 $('howbtn').addEventListener('click', e => { e.currentTarget.blur(); Title.how(true); });
-$('howback').addEventListener('click', e => { e.currentTarget.blur(); Title.how(false); });
+$('howback').addEventListener('click', e => { e.currentTarget.blur(); Game.state === 'pause' ? Menu.back() : Title.how(false); });
 window.RR = { Game, Player, Input, Cam, renderer, tick, get World() { return World; }, stars };
 requestAnimationFrame(frame);
 
