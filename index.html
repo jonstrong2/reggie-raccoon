@@ -7982,7 +7982,7 @@ Object.assign(TX, {
   trail: canvasTex(64, 64, g => { speckle(g, 64, 64, '#d9cfe6', ['#c9bcdc', '#e6def0', '#bdaed2', '#d2c4d8'], 460, 4); g.fillStyle = 'rgba(120,100,160,.25)'; for (let i = 0; i < 12; i++) g.fillRect(srand() * 60, srand() * 60, 3, 5); }),
   ice: canvasTex(64, 64, g => { speckle(g, 64, 64, '#8fd8ee', ['#a8e6f8', '#79c6e2', '#9adcf0'], 170, 5); g.strokeStyle = 'rgba(255,255,255,.75)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(srand() * 64, srand() * 64); g.lineTo(srand() * 64, srand() * 64); g.stroke(); } }),
   iceCrack: canvasTex(64, 64, g => { speckle(g, 64, 64, '#a9e2f0', ['#c2f0fa', '#8fcfe2'], 120, 4); g.strokeStyle = '#2f6f96'; g.lineWidth = 2; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + srand() * 0.4; g.beginPath(); g.moveTo(32, 32); g.lineTo(32 + Math.cos(a) * 14, 32 + Math.sin(a) * 14); g.lineTo(32 + Math.cos(a + 0.35) * 34, 32 + Math.sin(a + 0.35) * 34); g.stroke(); } }),
-  crag: canvasTex(64, 64, g => { speckle(g, 64, 64, '#a3a6d6', ['#8e92c6', '#b8bce6', '#8286ba', '#b0a4d8'], 360, 6); g.fillStyle = 'rgba(245,248,255,.8)'; for (let i = 0; i < 24; i++) g.fillRect(srand() * 60, srand() * 64, 4 + srand() * 12, 2 + srand() * 2); }),
+  crag: canvasTex(64, 64, g => { speckle(g, 64, 64, '#a6a9d8', ['#9799ca', '#b2b5e2', '#a0a3d4'], 260, 5); for (let i = 0; i < 46; i++) { const x = srand() * 64, y = srand() * 64, w = 8 + srand() * 18, c = ['#8285bc', '#c6caf0', '#7478ae', '#bcb4e2'][i % 4]; g.globalAlpha = 0.7; g.fillStyle = c; for (const ox of [-64, 0]) { g.beginPath(); g.moveTo(x + ox, y); g.lineTo(x + ox + w, y - w * 0.3); g.lineTo(x + ox + w * 0.9, y - w * 0.3 + 2.5); g.lineTo(x + ox + 2, y + 2.5); g.fill(); } } g.globalAlpha = 1; }),
   igloo: canvasTex(32, 32, g => { speckle(g, 32, 32, '#dcecfa', ['#cbdff2', '#eef6ff'], 80, 3); g.fillStyle = '#93b4d6'; for (let y = 0; y < 32; y += 8) { g.fillRect(0, y, 32, 1); for (let x = (y % 16) / 2; x < 32; x += 16) g.fillRect(x, y, 1, 8); } }),
   litWin: canvasTex(32, 32, g => { speckle(g, 32, 32, '#ffd264', ['#ffe08a', '#ffc040'], 60, 4); g.fillStyle = '#7a3f2a'; g.fillRect(0, 0, 32, 3); g.fillRect(0, 29, 32, 3); g.fillRect(0, 0, 3, 32); g.fillRect(29, 0, 3, 32); g.fillRect(14, 0, 3, 32); g.fillRect(0, 14, 32, 3); }, false),
   candy: stripes('#fff6fa', '#ff5d86'), candyBlue: stripes('#f6fbff', '#4fa8f0'),
@@ -7994,7 +7994,7 @@ Object.assign(TX, {
   wallCream: clapboard('#f4dcae', '#cfae78'), wallBlue: clapboard('#a8d8ea', '#76aac2'), wallRose: clapboard('#f0b4c8', '#c88098'), wallLime: clapboard('#d4e4a4', '#a2b874')
 });
 
-const GL = { R: 196, x: 0, z: -45, top: 100, T: 2.5, base: 0.5, lake: { x: 112, z: 80, rx: 46, rz: 36 }, hole: [84, 92, 3.6], den: [140, 72, 3.2], S: 2.5, N: 160, grid: null };
+const GL = { R: 196, x: 0, z: -45, top: 100, T: 2.5, base: 0.5, foot: 126, lake: { x: 112, z: 80, rx: 46, rz: 36 }, hole: [84, 92, 3.6], den: [140, 72, 3.2], S: 2.5, N: 160, grid: null };
 const curve = (t, s) => { if (s <= t[0][0]) return t[0][1]; for (let i = 1; i < t.length; i++) if (s <= t[i][0]) { const a = t[i - 1], b = t[i]; return lerp(a[1], b[1], (s - a[0]) / (b[0] - a[0])); } return t[t.length - 1][1]; };
 const RISE = [[0, 0], [0.08, 1.5], [0.25, 10], [0.33, 10.5], [0.5, 20], [0.56, 20.5], [0.75, 30], [0.95, 38], [1.03, 38.5], [1.25, 49], [1.5, 59], [1.56, 59.5], [1.75, 70], [2, 80], [2.06, 80.5], [2.3, 94], [2.5, 100]];
 const WIDE = [[0, 8], [0.04, 6], [0.22, 6], [0.27, 10], [0.33, 10], [0.37, 6], [0.47, 6], [0.5, 10], [0.56, 10], [0.59, 4], [0.69, 4], [0.72, 6], [0.9, 6], [0.95, 10], [1.03, 10], [1.07, 6], [1.25, 5.5], [1.4, 5.5], [1.5, 10], [1.56, 10], [1.62, 5], [1.7, 4], [1.85, 4], [1.9, 6], [2, 9], [2.07, 9], [2.12, 5.5], [2.5, 6]];
@@ -8009,44 +8009,105 @@ function pathAt(x, y, z) {
   return null;
 }
 const lakeE = (x, z) => Math.hypot((x - GL.lake.x) / GL.lake.rx, (z - GL.lake.z) / GL.lake.rz);
-function globeRaw(x, z) {
-  const dx = x - GL.x, dz = z - GL.z, d = Math.hypot(dx, dz), f = ((Math.atan2(dx, dz) / (Math.PI * 2)) % 1 + 1) % 1, rim = Math.hypot(x, z), e = lakeE(x, z);
-  let wild = smooth((d - 122) / 24) * smooth((e - 1.05) / 0.4) * smooth((Math.hypot(x + 34, z - 104) - 46) / 20) * smooth((Math.abs(x) - 12) / 12);
+// the plain round the mountain: a square grid of heights
+function plainAt(x, z) {
+  const d = Math.hypot(x - GL.x, z - GL.z), rim = Math.hypot(x, z), e = lakeE(x, z);
+  const wild = smooth((d - GL.foot) / 24) * smooth((e - 1.05) / 0.4) * smooth((Math.hypot(x + 34, z - 104) - 46) / 20) * smooth((Math.abs(x) - 12) / 12);
   let h = GL.base + wild * (2.2 + Math.sin(x * 0.07 + 1) * 1.6 + Math.sin(z * 0.06 + x * 0.03) * 1.8);
   if (rim > 172) h += (rim - 172) ** 2 * 0.022;
-  if (e < 1) return lerp(0.3, -20, smooth((1 - e) / 0.17));
-  if (d > 131) return h;
-  let rOut = 104 - 32 * (f - 1) - 6, yOut = h;
-  for (let n = 0; n < 4; n++) {
-    const s = f + n, flatTop = s >= GL.T; const r = pathR(s), w = flatTop ? 6 : pathW(s), edge = r + w, torn = !flatTop && GAPS.some(([a, b]) => s > a && s < b);
-    const y = torn ? Math.max(yOut, pathY(s) - 14 - (Math.min(d, edge) - r) * 1.6) : pathY(s);   // a gap is a chute that spits you out over the edge
-    if (d >= edge) { const t = clamp((rOut - d) / Math.max(0.1, rOut - edge), 0, 1); return lerp(yOut, y, t); }
-    if (flatTop || d >= r - w) return y;
-    rOut = r - w; yOut = torn ? Math.max(yOut, pathY(s) - 14 + w * 1.6) : y;
-  }
-  return GL.base + GL.top;
+  return e < 1 ? lerp(0.3, -20, smooth((1 - e) / 0.17)) : h;
 }
+// The mountain is made of strips that follow the path: cliff, path, cliff, path... up to the flat top.
+// ring() lists where one strip meets the next along a line from the foot (f laps round) to the middle, as r, y pairs.
+// Both the picture and the ground Reggie stands on come from it, so they always agree.
+const LINE = new Float64Array(40);
+const laps = f => f < GL.T % 1 ? 3 : 2;                           // how many times the path passes this side
+const tear = s => { let t = 0; for (const [a, b] of GAPS) t = Math.max(t, clamp(Math.min(s - a, b - s) * Math.PI * 2 * pathR(s) / 1.4, 0, 1)); return t; };
+function ring(f, N = laps(f)) {
+  let k = 0, y0 = GL.base, r0 = Math.min(GL.foot - 0.1, 128 - 32 * f); const put = (r, y) => { LINE[k++] = r; LINE[k++] = y; };
+  put(GL.foot, y0); put(r0, y0);
+  for (let n = 0; n < N; n++) {
+    const s = f + n, r = pathR(s), w = pathW(s), y = pathY(s), t = tear(s), low = y - 14, u = clamp((low - y0) / 1.6, 0.1 - w, w - 0.1), dip = v => lerp(y, Math.max(y0, low - v * 1.6), t);   // a gap is a chute that spits you out over the edge
+    put(r + w, dip(w)); put(r + u, dip(u)); r0 = r - w; put(r0, y0 = dip(-w));
+  }
+  const top = GL.base + GL.top; put(Math.min(30, r0 - (top - y0) * 0.25), top); put(0, top);
+  return k;
+}
+function hillAt(d, f) {
+  const k = ring(f); let i = 2; while (i < k - 2 && LINE[i] > d) i += 2;
+  return lerp(LINE[i + 1], LINE[i - 1], clamp((d - LINE[i]) / Math.max(1e-6, LINE[i - 2] - LINE[i]), 0, 1));
+}
+const lapOf = (dx, dz) => ((Math.atan2(dx, dz) / (Math.PI * 2)) % 1 + 1) % 1;
 function globeHeight(x, z) {
+  const dx = x - GL.x, dz = z - GL.z, d = Math.hypot(dx, dz); if (d < GL.foot) return hillAt(d, lapOf(dx, dz));
   const { S, N, grid } = GL, fx = clamp(x / S + N / 2, 0, N - 0.001), fz = clamp(z / S + N / 2, 0, N - 0.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, W = N + 1;
-  const a = grid[j * W + i], b = grid[j * W + i + 1], c = grid[(j + 1) * W + i], d = grid[(j + 1) * W + i + 1];
-  return v > u ? a + (c - a) * v + (d - c) * u : a + (b - a) * u + (d - b) * v;
+  const a = grid[j * W + i], b = grid[j * W + i + 1], c = grid[(j + 1) * W + i], e = grid[(j + 1) * W + i + 1];
+  return v > u ? a + (c - a) * v + (e - c) * u : a + (b - a) * u + (e - b) * v;
+}
+const groundMeshes = chunks => { for (const c of chunks.values()) { const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', c.pos, 3], ['normal', c.nor, 3], ['uv', c.uv, 2], ['color', c.col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); const m = new THREE.Mesh(g, vmat(c.tex)); m.receiveShadow = true; World.group.add(m); } };
+const chunkOf = (chunks, tex, where) => { const key = tex.uuid + where; if (!chunks.has(key)) chunks.set(key, { tex, pos: [], uv: [], col: [], nor: [] }); return chunks.get(key); };
+const dusk = (y, s) => { const k = smooth((y - 45) / 50); return [s, s * lerp(1, 0.9, k), s * lerp(1, 0.96, k)]; };
+const ROAD = 0.0082;                                             // the village road runs up to the foot of the path, this far round either side
+function mountainMesh() {
+  const chunks = new Map(), cuts = new Set([0, 1, GL.T % 1, ROAD, 1 - ROAD]), M = 280, top = GL.base + GL.top; for (let i = 1; i < M; i++) cuts.add(i / M);
+  for (const [a, b] of GAPS) { const d = 1.4 / (Math.PI * 2 * pathR(a)); for (const s of [a, a + d, b - d, b]) cuts.add(s % 1); } for (const [a, b] of SLICK) { cuts.add(a % 1); cuts.add(b % 1); }
+  const fs = [...cuts].sort((a, b) => a - b).filter((f, i, l) => !i || f - l[i - 1] > 1e-5);
+  const along = s => Math.PI * 2 * (s < GL.T ? 104 * s - 16 * s * s : 104 * GL.T - 16 * GL.T ** 2 + 26 * (s - GL.T));   // how far you have walked by s
+  const wave = (l, a, b) => (Math.sin(l * a) + Math.sin(l * a * 0.43 + b)) / 2;
+  const column = (f, N) => {                                      // the same line, with the extra rows that carry the snow and the rock
+    const k = ring(f, N), L = LINE.slice(0, k), rows = []; let i = 2;
+    const row = (kind, s, r, y, m) => rows.push({ kind, s, r, y, m });
+    row('snow', f, GL.foot + 1.5, GL.base - 0.6, 0); row('snow', f, GL.foot, GL.base, 0);
+    for (let n = 0; n <= N; n++) {
+      const s = f + n, [r0, y0, r1, y1] = L.slice(i, i + 4), h = Math.max(0, y1 - y0), l = along(s), m = h / Math.max(0.3, r0 - r1);
+      const low = Math.max(0, 7 - h), lip = Math.min(h / 2, low + 1.9 + wave(l, 0.5, 1) + 7 * Math.max(0, wave(l, 0.13, 2.2)) ** 2), bank = Math.min(h / 2, low + 1.3 + 0.8 * wave(l, 0.4, 4) + 4 * Math.max(0, wave(l, 0.17, 0.6)) ** 3), at = (kind, up) => row(kind, s, lerp(r0, r1, h ? up / h : 0), y0 + up, m);
+      row('snow', s, r0, y0, 0); at('drift', 0); at('drift', bank); for (let q = 0; q <= 4; q++) at('rock', lerp(bank, h - lip, q / 4)); at('drift', h - lip); at('drift', h); if (!h) { rows[rows.length - 1].r = r1; } i += 2;
+      if (n === N) { for (const q of [1, 0.55, 0]) row('snow', s, r1 * q, top, 0); break; }
+      const r = pathR(s), w = pathW(s), y = q => q >= L[i + 2] ? lerp(L[i + 3], L[i + 1], (q - L[i + 2]) / (L[i] - L[i + 2])) : lerp(L[i + 5], L[i + 3], (q - L[i + 4]) / (L[i + 2] - L[i + 4])), mid = clamp(L[i + 2], r - w + 1, r + w - 1);
+      for (const [kind, q] of [['edge', r + w], ['edge', r + w - 1], ['path', r + w - 1], ['path', mid], ['path', r - w + 1], ['edge', r - w + 1], ['edge', r - w]]) row(kind, s, q, y(q), 0);
+      i += 4;
+    }
+    const a = f * Math.PI * 2; for (const p of rows) { p.x = GL.x + Math.sin(a) * p.r; p.z = GL.z + Math.cos(a) * p.r; } return { f, a, rows };
+  };
+  const slope = (p, a) => { const e = 0.25, f = a / (Math.PI * 2), hr = (hillAt(p.r + e, f) - hillAt(p.r - e, f)) / (2 * e), df = e / (Math.PI * 2 * p.r), hs = (hillAt(p.r, (f + df) % 1) - hillAt(p.r, (f - df + 1) % 1)) / (2 * e); return [hr, hs]; };
+  for (let c = 0; c < fs.length - 1; c++) {
+    const N = laps((fs[c] + fs[c + 1]) / 2), A = column(fs[c], N), B = column(fs[c + 1], N), where = fs[c] * 8 | 0, fm = (fs[c] + fs[c + 1]) / 2;
+    for (let i = 0; i < A.rows.length - 1; i++) {
+      const a = A.rows[i], b = A.rows[i + 1], d = B.rows[i], e = B.rows[i + 1]; if (a.kind !== b.kind) continue;
+      const s = (a.s + d.s) / 2, wall = a.kind !== 'rock' && a.kind !== 'snow' && Math.abs(tear(a.s) - tear(d.s)) > 0.5, torn = wall || ((a.kind === 'path' || a.kind === 'edge') && GAPS.some(g => s > g[0] && s < g[1])), rock = a.kind === 'rock', steep = !torn && (rock || (a.kind === 'drift' && a.m > 0.8));
+      const road = !torn && i > 0 && s < 1 && a.kind !== 'path' && a.r > 97 && a.y < 1.6 && (fm < ROAD || fm > 1 - ROAD);
+      const tex = rock || torn ? TX.crag : road ? TX.trail : a.kind === 'path' ? SLICK.some(g => s > g[0] && s < g[1]) ? TX.ice : TX.trail : TX.snow, o = chunkOf(chunks, tex, where);
+      const v = (p, an) => {
+        const l = along(p.s), sn = Math.sin(an), cs = Math.cos(an); let hr = rock || a.kind === 'drift' ? -p.m : 0, hs = 0, k = 0.93 + clamp(p.y * 0.001, 0, 0.1);
+        if (torn) { [hr, hs] = slope(p, an); k *= 0.9; }
+        if (rock) { const n = wave(l + p.y * 0.5, 0.33, 1.3); hs = n * 2; k *= 0.97 + 0.2 * wave(l - p.y * 0.9, 0.21, 3); }   // folds in the rock, drawn with light
+        const nx = -hr * sn - hs * cs, nz = -hr * cs + hs * sn, q = Math.hypot(nx, 1, nz);
+        o.pos.push(p.x, p.y, p.z); o.nor.push(nx / q, 1 / q, nz / q); o.col.push(...dusk(p.y, k));
+        if (steep) o.uv.push(l / 13, p.y / 11); else if (torn) o.uv.push(wall ? p.r / 13 : l / 13, wall ? p.y / 11 : p.r / 7); else o.uv.push(p.x / 8, -p.z / 8);
+      };
+      v(a, A.a); v(d, B.a); v(e, B.a); v(a, A.a); v(e, B.a); v(b, A.a);
+    }
+  }
+  groundMeshes(chunks);
 }
 function globeGround() {
-  const { S, N } = GL, W = N + 1; if (!GL.grid) { GL.grid = new Float32Array(W * W); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) GL.grid[j * W + i] = globeRaw((i - N / 2) * S, (j - N / 2) * S); }
+  const { S, N } = GL, W = N + 1; if (!GL.grid) { GL.grid = new Float32Array(W * W); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) GL.grid[j * W + i] = plainAt((i - N / 2) * S, (j - N / 2) * S); }
   const G = (i, j) => GL.grid[clamp(j, 0, N) * W + clamp(i, 0, N)], chunks = new Map();
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = (i - N / 2) * S, z = (j - N / 2) * S, cx = x + S / 2, cz = z + S / 2; if (Math.hypot(cx, cz) > GL.R + 5) continue;
-    const h = (G(i, j) + G(i + 1, j) + G(i, j + 1) + G(i + 1, j + 1)) / 4, sl = Math.max(Math.abs(G(i, j) - G(i + 1, j + 1)), Math.abs(G(i + 1, j) - G(i, j + 1))) / (S * 1.41);
-    const q = sl < 0.7 && Math.hypot(cx - GL.x, cz - GL.z) < 118 && h > 0.2 ? pathAt(cx, h, cz) : null, lane = h > 0 && h < 3 && ((Math.abs(cx) < 6 && cz > 56 && cz < 172) || (cz > 96 && cz < 108 && cx < 62 && cx > -42));
-    const tex = h < -0.5 ? TX.crag : q && SLICK.some(([a, b]) => q.s > a && q.s < b) ? TX.ice : sl > 1.05 && Math.hypot(cx - GL.x, cz - GL.z) < 125 && Math.sin(cx * 0.31) + Math.cos(cz * 0.27 + h * 0.16) + Math.sin(h * 0.42) < 1.05 ? TX.crag : (q && Math.abs(q.u) < pathW(q.s) - 1) || lane ? TX.trail : TX.snow;
-    const key = tex.uuid + (i / 26 | 0) + ',' + (j / 26 | 0); if (!chunks.has(key)) chunks.set(key, { tex, pos: [], uv: [], col: [], nor: [] });
-    const c = chunks.get(key), cliff = sl > 1.05;
-    for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
-      const y = G(i + a, j + b), gx = (G(i + a + 1, j + b) - G(i + a - 1, j + b)) / (2 * S), gz = (G(i + a, j + b + 1) - G(i + a, j + b - 1)) / (2 * S), l = Math.hypot(gx, 1, gz), s = y < 0 ? clamp(1 + y * 0.03, 0.45, 1) : 0.93 + clamp(y * 0.001, 0, 0.1), k = smooth((y - 45) / 50);
-      c.pos.push(x + a * S, y, z + b * S); c.uv.push((x + a * S) / 8 + (cliff ? y / 11 : 0), -(z + b * S) / 8 + (cliff ? y / 11 : 0)); c.nor.push(-gx / l, 1 / l, -gz / l); c.col.push(s, s * lerp(1, 0.9, k), s * lerp(1, 0.96, k));
+    const far = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => Math.hypot(x + a * S - GL.x, z + b * S - GL.z)); if (Math.max(...far) < GL.foot) continue;
+    const h = (G(i, j) + G(i + 1, j) + G(i, j + 1) + G(i + 1, j + 1)) / 4, lane = h > 0 && h < 3 && ((Math.abs(cx) < 6 && cz > 56 && cz < 172) || (cz > 96 && cz < 108 && cx < 62 && cx > -42));
+    const c = chunkOf(chunks, h < -0.5 ? TX.crag : lane ? TX.trail : TX.snow, (i / 26 | 0) + ',' + (j / 26 | 0)), cliff = h < -0.5;
+    const v = (a, b, y) => {
+      const p = i + Math.round(a), q = j + Math.round(b), gx = (G(p + 1, q) - G(p - 1, q)) / (2 * S), gz = (G(p, q + 1) - G(p, q - 1)) / (2 * S), l = Math.hypot(gx, 1, gz), s = y < 0 ? clamp(1 + y * 0.03, 0.45, 1) : 0.93 + clamp(y * 0.001, 0, 0.1);
+      c.pos.push(x + a * S, y, z + b * S); c.uv.push((x + a * S) / 8 + (cliff ? y / 11 : 0), -(z + b * S) / 8 + (cliff ? y / 11 : 0)); c.nor.push(-gx / l, 1 / l, -gz / l); c.col.push(...dusk(y, s));
+    };
+    for (const tri of [[[0, 0], [0, 1], [1, 1]], [[0, 0], [1, 1], [1, 0]]]) {   // cut off where the mountain begins
+      const poly = []; for (let k = 0; k < 3; k++) { const p = tri[k], q = tri[(k + 1) % 3], [m, n] = [p, q].map(([a, b]) => Math.hypot(x + a * S - GL.x, z + b * S - GL.z) - GL.foot), yp = G(i + p[0], j + p[1]), yq = G(i + q[0], j + q[1]); if (m >= 0) poly.push([...p, yp]); if (m * n < 0) { const t = m / (m - n); poly.push([lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(yp, yq, t)]); } }
+      for (let k = 2; k < poly.length; k++) for (const p of [poly[0], poly[k - 1], poly[k]]) v(...p);
     }
   }
-  for (const c of chunks.values()) { const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', c.pos, 3], ['normal', c.nor, 3], ['uv', c.uv, 2], ['color', c.col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); const m = new THREE.Mesh(g, vmat(c.tex)); m.receiveShadow = true; World.group.add(m); }
+  groundMeshes(chunks); mountainMesh();
 }
 
 /* ---------- the tea tray run: a bobsled chute wound once round the mountain ---------- */
@@ -8398,7 +8459,7 @@ function rib(cx, q, dir, y, h, face, out, spread) {                     // rock 
   const hit = (a, b, r) => { World.solids.push({ x0: Math.min(x0 + q * a, x0 + q * b), x1: Math.max(x0 + q * a, x0 + q * b), z0: Math.min(zOf(back), zOf(r)), z1: Math.max(zOf(back), zOf(r)), y0: y, y1: y + h, noCam: true, can: true }); };
   const line = [[0, out], [T, out]]; for (let i = 1; i <= n; i++) line.push([T + spread * i / n, lerp(out, face - 5, (i / n) ** 0.8) + (i < n ? Math.sin(i * 2.3 + y) * 0.25 : 0)]);
   hit(0, T, out); for (let i = 1; i < line.length - 1; i++) hit(line[i][0], line[i + 1][0], (line[i][1] + line[i + 1][1]) / 2);
-  const wall = (a, b, hint, w) => addStatic(quadGeo([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], y + h, b[1]], [a[0], y + h, a[1]]], hint, [[0, 0], [w / 5, 0], [w / 5, h / 5], [0, h / 5]]), vmat(TX.crag)), at = p => [x0 + q * p[0], zOf(p[1])];
+  const wall = (a, b, hint, w) => addStatic(quadGeo([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], y + h, b[1]], [a[0], y + h, a[1]]], hint, [[0, 0], [w / 11, 0], [w / 11, h / 11], [0, h / 11]]), vmat(TX.crag)), at = p => [x0 + q * p[0], zOf(p[1])];
   wall(at([0, back]), at([0, out]), [-q, 0, 0], out - back);
   for (let i = 0; i < line.length - 1; i++) { const [a, b] = [line[i], line[i + 1]], A = at(a), B = at(b), w = Math.hypot(A[0] - B[0], A[1] - B[1]); wall(A, B, [q * 0.4, 0, dir], w); for (const [yy, up, t] of [[y + h, 1, TX.snow], [y, -1, TX.crag]]) addStatic(quadGeo([[A[0], yy, A[1]], [B[0], yy, B[1]], [B[0], yy, zOf(back)], [A[0], yy, zOf(back)]], [0, up, 0], [[0, 0], [w / 4, 0], [w / 4, 2], [0, 2]]), vmat(t)); }
 }
@@ -8406,7 +8467,7 @@ function rib(cx, q, dir, y, h, face, out, spread) {                     // rock 
 // open: the side (-1, 1) you long jump in from, where the rib hangs clear of the floor. away: the side you leave by, a short runway level with the ledge
 function pitch(kind, cx, dir, y, up, face, open = 0, away = 0) {
   const { half: W, deep: D } = CRACK, kick = kind === 'kick', out = kick ? face + D + 0.5 : face, mid = GL.z + dir * (face - 3.25);
-  const st = block(cx, y - 0.5, mid, W * 2, up + 0.5, 6.5, TX.crag, { tile: 5 }); st.noCam = true; block(cx, y + up - 0.3, mid, W * 2, 0.31, 6.6, TX.snow, { tile: 4, ghost: true });
+  const st = block(cx, y - 0.5, mid, W * 2, up + 0.5, 6.5, TX.crag, { tile: 11 }); st.noCam = true; block(cx, y + up - 0.3, mid, W * 2, 0.31, 6.6, TX.snow, { tile: 4, ghost: true });
   for (const q of [-1, 1]) {
     const from = kick && q === open ? y + 4.6 : y - 1.5, to = y + up + (away || !kick ? 0 : q > 0 ? 1.5 : 0.8); rib(cx, q, dir, from, to - from, face, out, q === away ? 1.5 : 5.5);
     if (kick) for (let i = 0; i < 3; i++) for (let c = 0; c < 3; c++) if (y + 2.4 + i * 3.4 > from + 0.5) paint(boxGeo(0.06, 0.8, 0.08, 0), 0x5a5a92, cx + q * (W - 0.02), y + 2.6 + i * 3.4 + (q > 0 ? 1.7 : 0), GL.z + dir * (face + 1.6 + c * 0.27));   // old claw marks
@@ -8415,13 +8476,13 @@ function pitch(kind, cx, dir, y, up, face, open = 0, away = 0) {
   for (const h of [0.4, 0.75]) addCap(cx + (h < 0.5 ? -0.9 : 0.9), GL.z + dir * (face + (kick ? 1.8 : 3.3)), y + up * h);
 }
 // how far out from the middle the rock face of pitch k - 1 (and so the ledge above it) stands
-const climbFace = (s, xs, k) => { const r0 = pathR(s) - pathW(s), r1 = s + 1 >= GL.T ? pathR(GL.T) + 6 : pathR(s + 1) + pathW(s + 1), r = lerp(r0, r1, k / xs.length); return Math.sqrt(r * r - xs[k - 1] ** 2) + CRACK.deep - 0.4 + (k === 1 ? 1.9 : 0); };   // the first one stands clear of the snow banked against the cliff
+const climbFace = (s, xs, k) => { const r0 = pathR(s) - pathW(s), r1 = s + 1 >= GL.T ? pathR(GL.T) + 6 : pathR(s + 1) + pathW(s + 1), r = lerp(r0, r1, k / xs.length); return Math.sqrt(r * r - xs[k - 1] ** 2) + CRACK.deep - 0.4 + (k === 1 ? 2.2 : 0); };   // the first one stands clear of the foot of the cliff
 function climb(s, dir, xs, kinds) {                              // xs: where each pitch stands. A change of x is a long jump
   const y0 = pathY(s), N = xs.length, up = (pathY(s + 1) - y0) / N;
   xs.forEach((cx, k) => {
     const y = y0 + k * up, f = climbFace(s, xs, k + 1), hop = k && xs[k - 1] !== cx ? Math.sign(xs[k - 1] - cx) : 0, on = k < N - 1 && xs[k + 1] !== cx ? Math.sign(xs[k + 1] - cx) : 0;
     pitch(kinds[k], cx, dir, y, up, f, hop, on);
-    if (hop) { const z = GL.z + dir * (f + 1); block(cx, y - 1.6, z, CRACK.half * 2 + 3.4, 1.6, 8.6, TX.crag, { tile: 5 }); block(cx, y - 0.3, z, CRACK.half * 2 + 3.5, 0.31, 8.7, TX.snow, { tile: 4, ghost: true }); }   // the shelf you land on
+    if (hop) { const z = GL.z + dir * (f + 1); block(cx, y - 1.6, z, CRACK.half * 2 + 3.4, 1.6, 8.6, TX.crag, { tile: 11 }); block(cx, y - 0.3, z, CRACK.half * 2 + 3.5, 0.31, 8.7, TX.snow, { tile: 4, ghost: true }); }   // the shelf you land on
     if (kinds[k] === 'kick') World.cracks.push({ x: cx, z: GL.z + dir * (f + 2), y, t: 0 });
   });
 }
@@ -8494,7 +8555,7 @@ function buildSnow() {
   const caps = (s0, s1, n, u = 0) => { for (let i = 0; i < n; i++) { const p = onPath(lerp(s0, s1, n < 2 ? 0 : i / (n - 1)), u); addCap(p.x, p.z, Math.max(p.y, terrainAt(p.x, p.z)) + 0.8); } };
   const chuck = (s, u) => { const p = onPath(s, u); W.enemies.push(new Chucker(p.x, terrainAt(p.x, p.z), p.z)); };
   const can = (s, u) => { const p = onPath(s, u); addCan(p.x, p.z, terrainAt(p.x, p.z)); };
-  const gun = (s0, s1, every) => { const p = onPath(s1, -0.5), g = new THREE.Group(); part(SPH(2.6, 12, 8), TX.snow, 0, 1, 0, g); part(CYL(1.5, 1.2, 2.6, 12), TX.tin, 0, 2, 1.7, g).rotation.x = Math.PI / 2; part(CYL(1.2, 1.2, 0.2, 12), TX.coal, 0, 2, 3, g).rotation.x = Math.PI / 2; const f = pivot(0, 3.4, 1, g); angryFace(f, 0, 0.6, 2.2); bake(g); const w = pathW(s1); g.position.set(p.x - p.out[0] * (w - 2), p.y, p.z - p.out[1] * (w - 2)); g.rotation.y = Math.atan2(-p.up[0], -p.up[1]); W.group.add(g); W.solids.push({ x0: g.position.x - 1.8, x1: g.position.x + 1.8, z0: g.position.z - 1.8, z1: g.position.z + 1.8, y0: p.y - 1, y1: p.y + 3.2, noCam: true, can: true }); W.rollGuns.push({ s0, s1, every, t: 0.6, face: f }); };
+  const gun = (s0, s1, every) => { const p = onPath(s1, -0.5), g = new THREE.Group(); part(SPH(2.6, 12, 8), TX.snow, 0, 1, 0, g); part(CYL(1.5, 1.2, 2.6, 12), TX.tin, 0, 2, 1.7, g).rotation.x = Math.PI / 2; part(CYL(1.2, 1.2, 0.2, 12), TX.coal, 0, 2, 3, g).rotation.x = Math.PI / 2; const f = pivot(0, 3.4, 1, g); angryFace(f, 0, 0.6, 2.2); bake(g); const w = pathW(s1); g.position.set(p.x - p.out[0] * (w - 0.5), p.y, p.z - p.out[1] * (w - 0.5)); g.rotation.y = Math.atan2(-p.up[0], -p.up[1]); W.group.add(g); W.solids.push({ x0: g.position.x - 1.8, x1: g.position.x + 1.8, z0: g.position.z - 1.8, z1: g.position.z + 1.8, y0: p.y - 1, y1: p.y + 3.2, noCam: true, can: true }); W.rollGuns.push({ s0, s1, every, t: 0.6, face: f }); };
   const arch = (s, n) => { // a stone arch across the path with a row of grumps
     const p = onPath(s), w = pathW(s), a = Math.atan2(p.out[0], p.out[1]), g = boxGeo(3, 2.4, w * 2 + 8, 4); g.rotateY(a); g.translate(p.x, p.y + 10.6, p.z); addStatic(g, vmat(TX.crag)); const t = boxGeo(3.6, 0.8, w * 2 + 8.6, 4); t.rotateY(a); t.translate(p.x, p.y + 12, p.z); addStatic(t, vmat(TX.snow)); const q = onPath(s, w + 2.4); for (const [k, r] of [[0, 1.7], [4, 1.4], [8, 1.5]]) deco(new THREE.CylinderGeometry(r, r * 1.15, 5, 7), TX.crag, q.x, p.y - 1 + k, q.z, k); W.solids.push({ x0: q.x - 1.3, x1: q.x + 1.3, z0: q.z - 1.3, z1: q.z + 1.3, y0: p.y - 8, y1: p.y + 10, noCam: true, can: true });
     for (let i = 0; i < n; i++) { const o = onPath(s, lerp(-w + 1.4, w - 1.4, n < 2 ? 0.5 : i / (n - 1))); addIcicle(o.x, p.y + 9.5, o.z, 0.9 + (i % 2) * 0.2); } };
@@ -8509,7 +8570,7 @@ function buildSnow() {
   arch(1.38, 4); arch(1.41, 3); arch(1.44, 4); caps(1.37, 1.45, 6); chuck(1.47, 6); chuck(1.545, 6); can(1.535, 7.5); can(1.55, -7.5);
   caps(1.58, 1.68, 6); for (const s of [1.71, 1.745, 1.78, 1.82]) addMitten(s, s > 1.76 ? TX.scarf : TX.mitten); caps(1.7, 1.84, 6, 1.5); arch(1.9, 4);
   can(2.02, -6); can(2.05, -6); chuck(2.03, 5); caps(2, 2.06, 4); caps(2.1, 2.17, 4, 2);
-  for (const s of [2.2125, 2.2295, 2.2475]) { const p = onPath(s, s === 2.2295 ? 1.6 : -1); brittle(p.x, p.y, p.z, 3.2, 1.6, 0.6, 3, TX.ice); }
+  for (const s of [2.216, 2.23, 2.244]) { const p = onPath(s, s === 2.23 ? 1.6 : -1); brittle(p.x, p.y, p.z, 3.2, 1.6, 0.6, 3, TX.ice); }
   caps(2.29, 2.44, 6); chuck(2.36, 3); arch(2.42, 3);
   climb(1, 1, [-18, 0, 0], ['pole', 'kick', 'pole']); climb(1.5, -1, [0, -18, 0], ['kick', 'pole', 'kick']);
   // ice stairs: a shortcut for good climbers, from low on the first lap to the second
