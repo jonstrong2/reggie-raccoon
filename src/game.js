@@ -63,7 +63,7 @@ const STAR_HINTS = [
   'A rat in the Junction bets you are slow. Beat him round the pipes.',
   ...Array(4).fill('Bonus! Grab 100 bottlecaps in one visit.'),
   'Jump the stones on the bottom floor to the island under the falls.',
-  'There is a very deep pool on the bottom floor. Bring lungs.',
+  'Something huge sits at the bottom of the lake. See what it is holding.',
   'One room has no door. Come in through the ceiling.',
   'Ride the buckets over the void and jump at the right moment.',
   'Stomp your way down to the cave beast. Get his club stuck in a pillar.',

@@ -1,7 +1,7 @@
 /* ================== THE UNDERCROFT ==================
    Three floors of maze round one big hole. Light grey is what breaks: walls by whip, dive or drink, cracked floors by a stomp.
    Each letter below is a square of 8 metres. # rock  . floor  B brick wall  X cracked floor  T round tunnel  ~ stream
-   O deep water  U pole up to the floor above  j jumping off place  b buckets  A W the void  c can  m mole  S start  1 to 4 lids */
+   O deep water  L the great lake (drownedHall)  U pole up to the floor above  j jumping off place  b buckets  A W the void  c can  m mole  S start  1 to 4 lids */
 const CV = { S: 8, H: 16, top: 9, R: 4.9, ax: 3, at: { x: -132, z: -244, yaw: 0.93, y: 3.4 }, den: { x: 40, z: -8, y: -23, r: 18 }, dead: -46,
   maps: [`###############
 #O....TTTTT..c#
@@ -16,8 +16,8 @@ const CV = { S: 8, H: 16, top: 9, R: 4.9, ax: 3, at: { x: -132, z: -244, yaw: 0.
 #.#.B..~~~..#.#
 #.#.###.###.B.#
 #...TTTTTTT.#c#
-#.c#2OOOOO#..U#
-###############`, `###############
+#.c#2LLLLL#..U#
+###LLLLLLLLL###`, `###############
 #O..TTTTT..cU.#
 #O#.#.###.###.#
 #O#.B.#c#.#...#
@@ -57,7 +57,9 @@ const CV = { S: 8, H: 16, top: 9, R: 4.9, ax: 3, at: { x: -132, z: -244, yaw: 0.
   TX.cvStone = rows(false, '#454e63', '#3b4457', '#191e2b'); TX.cvPale = canvasTex(64, 64, g => { speckle(g, 64, 64, '#a4aec4', ['#939eb6', '#b4bdd0', '#8a94ac'], 260, 4); g.strokeStyle = '#626d8a'; g.lineWidth = 5; g.strokeRect(0, 0, 64, 64); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(4, 4, 56, 4); }); TX.cvCrack = rows(true, '#a4aec4', '#939eb6', '#4a5470');
   TX.cvFur = canvasTex(32, 32, g => { speckle(g, 32, 32, '#3a2a22', ['#2a1d16', '#4c382c', '#1e1510'], 190, 3); g.fillStyle = '#17100b'; for (let i = 0; i < 28; i++) g.fillRect(srand() * 32, srand() * 32, 1, 5); }); TX.cvSkin = canvasTex(16, 16, g => speckle(g, 16, 16, '#6a5648', ['#5a483c', '#7a6656'], 40, 2));
   TX.cvFall = canvasTex(64, 128, g => { g.fillStyle = '#4a8fd0'; g.fillRect(0, 0, 64, 128); for (let i = 0; i < 90; i++) { g.fillStyle = ['rgba(225,244,255,.65)', 'rgba(150,205,250,.55)', 'rgba(40,90,170,.5)'][i % 3]; const x = srand() * 64, y = srand() * 128, w = R(1, 4), h = R(20, 70); g.fillRect(x, y, w, h); g.fillRect(x, y - 128, w, h); } });
-  TX.cvWater = canvasTex(64, 64, g => speckle(g, 64, 64, '#2a6ab0', ['#357cc6', '#225a9a', '#6ab4ea'], 120, 4)); TX.hillRock = canvasTex(128, 128, q => speckle(q, 128, 128, '#59606c', ['#4a515d', '#6c7482', '#3c424e', '#7d8794'], 900, 5)); }
+  const wavy = (g, W, H, col, n, w, len) => { g.strokeStyle = col; g.lineCap = 'round'; for (let i = 0; i < n; i++) { const x = srand() * W, y = srand() * H, l = R(len * 0.5, len), q = srand() * 6, a = R(2, 5); g.lineWidth = R(w * 0.5, w); for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) { g.beginPath(); for (let k = 0; k <= 10; k++) g[k ? 'lineTo' : 'moveTo'](x + ox + Math.sin(q + k * 0.55) * a, y + oy + k / 10 * l); g.stroke(); } } };
+  TX.cvWater = canvasTex(128, 128, g => { g.fillStyle = '#1f5796'; g.fillRect(0, 0, 128, 128); g.lineJoin = 'round'; for (const [c, w, o] of [['rgba(60,130,200,.55)', 7, 0], ['rgba(150,215,250,.5)', 2.2, 0]]) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]) { g.strokeStyle = c; g.lineWidth = w; const x = i * 32 + 16 + Math.sin(i * 5 + j * 3) * 7 + ox, y = j * 32 + 16 + Math.cos(i * 4 + j * 7) * 7 + oy; g.beginPath(); for (let k = 0; k <= 14; k++) { const q = k / 14 * 6.283, d = 17 + 4 * Math.sin(q * 3 + i + j * 2); g[k ? 'lineTo' : 'moveTo'](x + Math.cos(q) * d, y + Math.sin(q) * d); } g.stroke(); } });
+  TX.cvStream = canvasTex(128, 256, g => { g.fillStyle = '#2566ab'; g.fillRect(0, 0, 128, 256); wavy(g, 128, 256, 'rgba(24,74,140,.6)', 26, 9, 110); wavy(g, 128, 256, 'rgba(96,170,226,.55)', 34, 5, 100); wavy(g, 128, 256, 'rgba(226,246,255,.75)', 20, 2.4, 60); }); TX.hillRock = canvasTex(128, 128, q => speckle(q, 128, 128, '#59606c', ['#4a515d', '#6c7482', '#3c424e', '#7d8794'], 900, 5)); }
 
 const cellX = i => (i - 7) * CV.S, cellOf = v => Math.floor(v / CV.S + 7.5);
 const cvAt = (k, i, j) => k >= 0 && k < 3 && j >= 0 && j < 15 && i >= 0 && i < 15 ? CV.maps[k][j][i] : '#';
@@ -100,12 +102,12 @@ function cvBuilder() {
     // a sheet given by where(u, v). face: which way it looks, or a function of the point
     sheet(ck, tex, where, nu, nv, face, o = {}) {
       const id = ck + '|' + tex.uuid; if (!chunks.has(id)) chunks.set(id, { ck, tex, p: [], n: [], t: [], c: [] }); const C = chunks.get(id), V = [], W = (nu + 1);
-      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = where(i / nu, j / nv), d = o.flat ? [0, 0, 0] : B.lump(...q), m = o.by ? o.by(i / nu, j / nv) : 1; V.push([q[0] + d[0] * m, q[1] + d[1] * m, q[2] + d[2] * m, q, B.light(q[0], q[1], q[2], o.fade)]); }
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = where(i / nu, j / nv), d = o.flat ? [0, 0, 0] : B.lump(...q), m = o.by ? o.by(i / nu, j / nv) : 1; V.push([q[0] + d[0] * m, q[1] + d[1] * m, q[2] + d[2] * m, q, B.light(q[0], q[1], q[2], o.fade), o.uvAt && o.uvAt(i / nu, j / nv)]); }
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { if (o.skip && o.skip(i, j)) continue; const a = V[j * W + i], b = V[j * W + i + 1], c = V[j * W + W + i + 1], d = V[j * W + W + i];
         for (const T of [[a, b, c], [a, c, d]]) {
           const [A, E, F] = T, ux = E[0] - A[0], uy = E[1] - A[1], uz = E[2] - A[2], vx = F[0] - A[0], vy = F[1] - A[1], vz = F[2] - A[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz); if (l < 1e-6) continue; nx /= l; ny /= l; nz /= l;
           const f = typeof face === 'function' ? face(A) : face, turn = nx * f[0] + ny * f[1] + nz * f[2] < 0, s = turn ? -1 : 1, ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), t = o.tile || 4;
-          for (const v of turn ? [A, F, E] : T) { const q = v[3]; C.p.push(v[0], v[1], v[2]); C.n.push(nx * s, ny * s, nz * s); C.c.push(...v[4]); if (o.uv) C.t.push(...o.uv(q)); else if (ay > ax && ay > az) C.t.push(q[0] / t, q[2] / t); else C.t.push((ax > az ? q[2] : q[0]) / t, q[1] / t); }
+          for (const v of turn ? [A, F, E] : T) { const q = v[3]; C.p.push(v[0], v[1], v[2]); C.n.push(nx * s, ny * s, nz * s); C.c.push(...v[4]); if (v[5]) C.t.push(...v[5]); else if (o.uv) C.t.push(...o.uv(q)); else if (ay > ax && ay > az) C.t.push(q[0] / t, q[2] / t); else C.t.push((ax > az ? q[2] : q[0]) / t, q[1] / t); }
         } }
     },
     quad(ck, tex, a, b, c, d, nu, nv, face, o) { B.sheet(ck, tex, (u, v) => [0, 1, 2].map(k => lerp(lerp(a[k], b[k], u), lerp(d[k], c[k], u), v)), nu, nv, face, o); },
@@ -128,12 +130,13 @@ function shrooms(list) { // [x, y, z, size, colour]: one mesh and one cloud of g
 function buildCave() {
   seed = 6464; World = newWorld(); const W = World, S = CV.S, H = CV.H, TOP = CV.top, B = cvBuilder(), P = Player; W.solids = filedSolids();
   Object.assign(W, { level: 7, mood: 'cave', cell: 400, spawnYaw: Math.PI / 2, kill: p => p.y < CV.dead + 4, capFloor: CV.dead + 6, walls: [], plates: [], crumbs: [], fallers: [], moving: [] }); W.spawn.set(cellX(1), 2 * H + 0.05, cellX(1));
-  W.awake = e => Math.abs(e.pos.y - P.pos.y) < 13 && e.distToPlayer() < 46;
-  for (let k = 0; k < 3; k++) W.waters.push({ inside: (x, z) => cvAt(k, cellOf(x), cellOf(z)) === 'O', y: k * H - 0.6, lo: k ? k * H - 6.95 : -30, hi: k * H + TOP, deep: true, fog: 0x0c3468, far: 44 });
+  W.awake = e => e.deepOne ? P.pos.y < 6 && e.pos.distanceTo(P.pos) < 75 : Math.abs(e.pos.y - P.pos.y) < 13 && e.distToPlayer() < 46;
+  for (let k = 0; k < 3; k++) W.waters.push({ inside: (x, z) => cvAt(k, cellOf(x), cellOf(z)) === 'O' || (!k && inLake(x, z)), y: k * H - 0.6, lo: k ? k * H - 6.95 : -40, hi: k * H + TOP, deep: true, fog: k ? 0x0c3468 : 0x0a2c54, far: k ? 44 : 78 });
+  W.waters.push({ inside: (x, z) => inRect(x, z, LAKE.pipe), y: -0.6, lo: -40, hi: -8, deep: true, fog: 0x0a2c54, far: 78 });      // the drowned tunnel, under dry floor
   /* lamps first: the rock is painted by their light */
   const caps = [[], [], []], CY = 0x48d8ff, VI = 0x9a78ff;
   for (let k = 0; k < 3; k++) for (let j = 1; j < 14; j++) for (let i = 1; i < 14; i++) {
-    const c = cvAt(k, i, j); if (c === '#' || isVoid(k, i, j) || 'OB'.includes(c)) continue; const far = !'SX1234UjT'.includes(c) && srand() > 0.42; if (far) continue;
+    const c = cvAt(k, i, j); if (c === '#' || isVoid(k, i, j) || 'OBL'.includes(c)) continue; const far = !'SX1234UjT'.includes(c) && srand() > 0.42; if (far) continue;
     const side = NESW.filter(([a, b]) => isRock(k, i + a, j + b)); if (!side.length) continue; const [a, b] = side[srand() * side.length | 0], w = isArch(k, i, j) ? 3.3 : 3.1, u = bend(k, i, j) ? 0.3 : srand() * 4 - 2, m = bend(k, i, j) ? midOf(k, i, j) : { x: cellX(i), z: cellX(j) }, r = bend(k, i, j) ? 2 : w, x = m.x + a * r + (a ? 0 : u), z = m.z + b * r + (b ? 0 : u), hex = (i + j + k) % 3 === 1 ? VI : CY, s = 0.8 + srand() * 0.8;
     caps[k].push([x, k * H, z, s, hex]); B.lamp(x, k * H + 1.5, z, hex);
   }
@@ -142,16 +145,18 @@ function buildCave() {
 
   /* rock, floors and roofs */
   for (let k = 0; k < 3; k++) {
-    const F = k * H, used = new Set(), kind = (i, j) => { if (i < 0 || j < 0 || i > 14 || j > 14) return ''; if (isVoid(k, i, j)) return ''; const c = cvAt(k, i, j); return c === '#' ? '#' : c === 'O' ? 'O' : holed(k, i, j) ? '' : '.'; };
+    const F = k * H, used = new Set(), kind = (i, j) => { if (i < 0 || j < 0 || i > 14 || j > 14) return ''; if (isVoid(k, i, j)) return ''; const c = cvAt(k, i, j); return c === 'L' ? '' : c === '#' ? '#' : c === 'O' ? 'O' : holed(k, i, j) ? '' : '.'; };
     for (let j = 0; j < 15; j++) for (let i = 0; i < 15; i++) { // merge the squares into as few boxes as will do
       const q = kind(i, j); if (!q || used.has(i + j * 15)) continue; let w = 1, d = 1; while (kind(i + w, j) === q && !used.has(i + w + j * 15)) w++; for (; ; d++) { let ok = true; for (let a = 0; a < w && ok; a++) ok = kind(i + a, j + d) === q && !used.has(i + a + (j + d) * 15); if (!ok) break; } for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) used.add(i + a + (j + b) * 15);
-      const deep = k ? -6 : j > 11 ? -12 : -8; cvSolid(cellX(i) - 4, cellX(i + w - 1) + 4, F + (q === 'O' ? deep - 0.9 : -7), q === '#' ? F + TOP : q === 'O' ? F + deep : F, cellX(j) - 4, cellX(j + d - 1) + 4);
+      const deep = k ? -6 : LAKE.west; cvSolid(cellX(i) - 4, cellX(i + w - 1) + 4, F + (q === 'O' ? (k ? deep - 0.9 : LAKE.y - 1) : -7), q === '#' ? F + TOP : q === 'O' ? F + deep : F, cellX(j) - 4, cellX(j + d - 1) + 4);
     }
     for (let j = 0; j < 15; j++) for (let i = 0; i < 15; i++) {
-      const c = cvAt(k, i, j), x = cellX(i), z = cellX(j), hole = isVoid(k, i, j), ck = cvChunk(k, i, j), arch = isArch(k, i, j), up = openTop(k, i, j), gap = !hole && holed(k, i, j), mid4 = (a, b) => a > 0 && a < 3 && b > 0 && b < 3; if (c === '#') continue;
+      const c = cvAt(k, i, j), x = cellX(i), z = cellX(j), hole = isVoid(k, i, j), ck = cvChunk(k, i, j), arch = isArch(k, i, j), up = openTop(k, i, j), gap = !hole && holed(k, i, j), mid4 = (a, b) => a > 0 && a < 3 && b > 0 && b < 3; if (c === '#' || c === 'L') continue;
       if (!hole) {
-        const deep = c === 'O' ? k ? -6 : j > 11 ? -12 : -8 : 0; B.quad(ck, c === 'O' ? TX.cvRock : TX.cvStone, [x - 4, F + deep, z - 4], [x + 4, F + deep, z - 4], [x + 4, F + deep, z + 4], [x - 4, F + deep, z + 4], 4, 4, [0, 1, 0], { flat: true, skip: gap && mid4 });
-        if (deep) NESW.forEach(([a, b]) => { const n = cvAt(k, i + a, j + b); if (n === 'O') return; if (!k) cvSolid(x + a * 8 - 4, x + a * 8 + 4, -15, -7, z + b * 8 - 4, z + b * 8 + 4); B.quad(ck, TX.cvRock, [x + a * 4 - b * 4, F + deep, z + b * 4 - a * 4], [x + a * 4 + b * 4, F + deep, z + b * 4 + a * 4], [x + a * 4 + b * 4, F, z + b * 4 + a * 4], [x + a * 4 - b * 4, F, z + b * 4 - a * 4], 4, 4, [-a, 0, -b], { flat: true }); });
+        const deep = c === 'O' ? k ? -6 : LAKE.west : 0; B.quad(ck, c === 'O' ? TX.cvRock : TX.cvStone, [x - 4, F + deep, z - 4], [x + 4, F + deep, z - 4], [x + 4, F + deep, z + 4], [x - 4, F + deep, z + 4], 4, 4, [0, 1, 0], { flat: true, skip: gap && mid4 });
+        if (deep) NESW.forEach(([a, b]) => { const n = cvAt(k, i + a, j + b); if (n === 'O') return; const pipe = !k && i === 2 && j === 8 && b === 1; if (!k && !pipe) cvSolid(x + a * 8 - 4, x + a * 8 + 4, LAKE.y - 1, -7, z + b * 8 - 4, z + b * 8 + 4);
+          if (pipe) { B.quad(ck, TX.cvRock, [x - 4, LAKE.y1, z + 4], [x + 4, LAKE.y1, z + 4], [x + 4, 0, z + 4], [x - 4, 0, z + 4], 4, 5, [0, 0, -1], { flat: true }); return; }
+          B.quad(ck, TX.cvRock, [x + a * 4 - b * 4, F + deep, z + b * 4 - a * 4], [x + a * 4 + b * 4, F + deep, z + b * 4 + a * 4], [x + a * 4 + b * 4, F, z + b * 4 + a * 4], [x + a * 4 - b * 4, F, z + b * 4 - a * 4], 4, 4, [-a, 0, -b], { flat: true }); });
         if (gap) { // the way through: a square shaft in the thickness of the floor
           for (const [a, b] of NESW) { B.quad(ck, TX.cvRock, [x + a * 2 - b * 2, F - 7, z + b * 2 - a * 2], [x + a * 2 + b * 2, F - 7, z + b * 2 + a * 2], [x + a * 2 + b * 2, F, z + b * 2 + a * 2], [x + a * 2 - b * 2, F, z + b * 2 - a * 2], 2, 3, [-a, 0, -b]); }
           cvSolid(x - 4, x - 2, F - 7, F, z - 4, z + 4); cvSolid(x + 2, x + 4, F - 7, F, z - 4, z + 4); cvSolid(x - 2, x + 2, F - 7, F, z - 4, z - 2); cvSolid(x - 2, x + 2, F - 7, F, z + 2, z + 4);
@@ -198,28 +203,30 @@ function buildCave() {
 
   /* ---- running water, the falls, the pools ---- */
   const strip = (list, op, tex = TX.cvWater) => { const p = [], t = []; for (const q of list) for (const i of [0, 1, 2, 0, 2, 3]) { p.push(...q[i].slice(0, 3)); t.push(q[i][3], q[i][4]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, color: 0xb8d4ff })); m.renderOrder = 1; W.group.add(m); return m; };
-  const run = [], pool = [], spill = [];
+  const pool = [];
   for (let k = 0; k < 3; k++) for (let j = 1; j < 14; j++) for (let i = 1; i < 14; i++) { const c = cvAt(k, i, j), x = cellX(i), z = cellX(j), y = k * H;
     if (c === 'O') pool.push([[-4, -4], [-4, 4], [4, 4], [4, -4]].map(([a, b]) => [x + a, y - 0.6, z + b, (x + a) / 6, (z + b) / 6]));
-    if (c === '~') { run.push([[-4, -4], [-4, 4], [4, 4], [4, -4]].map(([a, b]) => { const f = flowAt(k, i, j), px = x + a * 0.92, pz = z + b * 0.92; return [px, y + 0.09, pz, (px * f[1] - pz * f[0]) / 5, (px * f[0] + pz * f[1]) / 5]; }));
-      for (const [a, b] of NESW) if (isVoid(k, i + a, j + b)) { const e = x + a * 4.8, h = z + b * 4.8, e0 = x + a * 3.95, h0 = z + b * 3.95; spill.push([[e0 - b * 2.6, y + 0.09, h0 - a * 2.6, 0, -0.1], [e0 + b * 2.6, y + 0.09, h0 + a * 2.6, 1, -0.1], [e + b * 2.6, y - 0.15, h + a * 2.6, 1, 0], [e - b * 2.6, y - 0.15, h - a * 2.6, 0, 0]], [[e - b * 2.6, y - 0.15, h - a * 2.6, 0, 0], [e + b * 2.6, y - 0.15, h + a * 2.6, 1, 0], [e + b * 2.6, y - 14, h + a * 2.6, 1, 1.6], [e - b * 2.6, y - 14, h - a * 2.6, 0, 1.6]]); } } }
-  strip(pool, 0.72); const runM = strip(run, 0.6), spillM = strip(spill, 0.7, TX.cvFall); runM.material.map = TX.cvWater.clone(); runM.material.map.needsUpdate = true;
+  }
+  for (const [x0, x1, z0, z1] of [[-20, 20, 44, 52], [-36, 36, 52, 92]]) for (let x = x0; x < x1; x += 8) for (let z = z0; z < z1; z += 8) pool.push([[0, 0], [0, 8], [8, 8], [8, 0]].map(([a, b]) => [x + a, -0.6, z + b, (x + a) / 9, (z + b) / 9]));
+  strip(pool, 0.62); const brook = streams();
   const fall = [3, 2.2].map((r, i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, 41, 12, 1, true), new THREE.MeshBasicMaterial({ map: i ? TX.cvFall : TX.cvFall.clone(), transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide })); m.material.map.repeat.set(3, 2); m.material.map.needsUpdate = true; m.position.set(0, 20.6, 0); m.renderOrder = 2; W.group.add(m); return m; });
-  spillM.material.map = TX.cvFall.clone(); spillM.material.map.needsUpdate = true; halo(0, 1, 0, 13, 0xa8d8ff, 0.5); halo(0, 40, 0, 16, 0xa8d8ff, 0.45);
-  W.movers.push({ update: t => { fall[0].material.map.offset.y = t * 1.1; fall[1].material.map.offset.y = t * 1.5; spillM.material.map.offset.y = -t * 0.9; runM.material.map.offset.y = -t * 0.55; TX.cvWater.offset.set(Math.sin(t * 0.3) * 0.1, t * 0.02); if (Math.abs(P.pos.y) < 20 && Math.random() < 0.3) puff(rand(-3, 3), 0.3, rand(-3, 3), 0xcfeaff, 1, 3); } });
+  halo(0, 1, 0, 13, 0xa8d8ff, 0.5); halo(0, 40, 0, 16, 0xa8d8ff, 0.45);
+  W.movers.push({ update: t => { fall[0].material.map.offset.y = t * 1.1; fall[1].material.map.offset.y = t * 1.5; brook[0].offset.y = t * 0.55; brook[1].offset.set(0.37, t * 0.85); brook[2].offset.y = t * 1.1; TX.cvWater.offset.set(Math.sin(t * 0.3) * 0.06, t * 0.015); if (Math.abs(P.pos.y) < 20 && Math.random() < 0.3) puff(rand(-3, 3), 0.3, rand(-3, 3), 0xcfeaff, 1, 3); } });
 
   /* ---- the island under the falls and the stones to jump ---- */
   const column = (x, z, r, top, tex) => { B.sheet('9,hole', TX.cvStone, (u, v) => [x + Math.cos(u * 6.283) * r * lerp(0.8, 1, v), lerp(CV.dead, top, v), z + Math.sin(u * 6.283) * r * lerp(0.8, 1, v)], 9, 16, p => [p[0] - x, 0, p[2] - z], { flat: true, fade: [top - 34, top] }); if (tex) B.sheet('9,hole', tex, (u, v) => [x + Math.cos(u * 6.283) * r * v, top, z + Math.sin(u * 6.283) * r * v], 9, 1, [0, 1, 0], { flat: true }); };
   column(0, 0, 4.6, 0, TX.cvStone); for (const a of [0, Math.PI / 4]) cvTurned(0, 0, a, 4, 4, CV.dead, 0);
-  const stone = (x, z, y, loose) => { const r = 1.95, h = 1.65; column(x, z, r, loose ? y - 1.6 : y, TX.cvStone); if (!loose) { cvSolid(x - h, x + h, CV.dead, y, z - h, z + h); return; } cvSolid(x - 1.2, x + 1.2, CV.dead, y - 1.6, z - 1.2, z + 1.2); const m = new THREE.Mesh(boxGeo(3.6, 0.9, 3.6, 4), vmat(TX.cvCrack)); m.position.set(x, y - 0.45, z); W.group.add(m); W.crumbs.push({ m, x, y, z, st: 'ok', t: 0, solid: cvSolid(x - 1.8, x + 1.8, y - 0.9, y, z - 1.8, z + 1.8) }); };
+  const stone = (x, z, y, loose) => { const r = 1.95, h = 1.65, S = cvSolid(x - h, x + h, CV.dead, y, z - h, z + h); if (!loose) return column(x, z, r, y, TX.cvStone);
+    const side = new THREE.CylinderGeometry(r, r * 0.8, 40, 9, 14, true), top = new THREE.CircleGeometry(r, 9).rotateX(-Math.PI / 2), g = nest(x, y, z); side.translate(0, -20, 0); for (const q of [side, top]) { const p = q.attributes.position, t = q.attributes.uv, c = []; for (let i = 0; i < p.count; i++) { const f = clamp((p.getY(i) + 34) / 34, 0, 1) ** 1.6; c.push(f, f, f * 1.05); if (q === side) t.setXY(i, t.getX(i) * 3, t.getY(i) * 10); } q.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.add(new THREE.Mesh(q, vmat(TX.cvCrack))); }
+    W.crumbs.push({ m: g, x, y, z, st: 'ok', t: 0, v: 0, solid: S }); };
   stone(-14.6, 8, 32); stone(-7.4, 8, 32.6, true); stone(0, 9, 33.4); stone(7.4, 8, 32.6, true); stone(14.6, 8, 32);
   stone(-15.2, -7.6, 0); stone(-9.6, -4.6, 0.7); stone(15.2, -7.6, 0, true); stone(9.6, -4.6, 0.7, true);
   buckets();
 
   /* ---- lids, cans, caps ---- */
-  addStar(36, 0, 1.5, 0); addStar(37, cellX(9), -10.3, cellX(13)); addStar(38, cellX(7) + 2.9, H + 1.5, cellX(12)); addStar(39, 5, H + 4.2, -3.4);
+  addStar(36, 0, 1.5, 0); addStar(37, 0, LAKE.y - -6.6, 62.5); addStar(38, cellX(7) + 2.9, H + 1.5, cellX(12)); addStar(39, 5, H + 4.2, -3.4);
   for (let k = 0; k < 3; k++) for (let j = 1; j < 14; j++) for (let i = 1; i < 14; i++) if (cvAt(k, i, j) === 'c') { const m = midOf(k, i, j), o = holed(k, i, j) ? 3 : 0; addCan(m.x + o, m.z + o, k * H); }
-  for (let k = 0; k < 3; k++) for (let j = 1; j < 14; j++) for (let i = 1; i < 14; i++) { const c = cvAt(k, i, j), m = midOf(k, i, j), F = k * H; if (isVoid(k, i, j)) continue; if (c === 'T' && !openTop(k, i, j)) capLine(m.x - 2, m.z, m.x + 2, m.z, 2, F + 0.7); else if (c === 'O') addCap(m.x, m.z, F - (k ? 4.5 : j > 11 ? 10.4 : 6)); else if ((c === '.' || c === '~') && !holed(k, i, j) && (i * 5 + j * 3 + k) % 4 === 0) addCap(m.x, m.z, F + 0.7); }
+  for (let k = 0; k < 3; k++) for (let j = 1; j < 14; j++) for (let i = 1; i < 14; i++) { const c = cvAt(k, i, j), m = midOf(k, i, j), F = k * H; if (isVoid(k, i, j)) continue; if (c === 'T' && !openTop(k, i, j)) capLine(m.x - 2, m.z, m.x + 2, m.z, 2, F + 0.7); else if (c === 'O') addCap(m.x, m.z, F - (k ? 4.5 : 8 + j)); else if ((c === '.' || c === '~') && !holed(k, i, j) && (i * 5 + j * 3 + k) % 4 === 0) addCap(m.x, m.z, F + 0.7); }
   for (const [x, z, y] of [[-14.6, 8, 32], [-7.4, 8, 32.6], [0, 9, 33.4], [7.4, 8, 32.6], [14.6, 8, 32], [-15.2, -7.6, 0], [-9.6, -4.6, 0.7], [15.2, -7.6, 0], [9.6, -4.6, 0.7]]) addCap(x, z, y + 1);
 
   /* ---- who lives here ---- */
@@ -233,8 +240,90 @@ function buildCave() {
   const D = den, wallTop = -7; B.sheet('9,den', TX.cvRock, (u, v) => [D.x + Math.sin(u * 6.283) * D.r, lerp(CV.dead, wallTop + 0.5, v), D.z + Math.cos(u * 6.283) * D.r], 36, 14, p => [D.x - p[0], 0, D.z - p[2]], { fade: [-46, -20] }); B.quad('9,den', TX.cvRock, [D.x - 20, wallTop, D.z - 20], [D.x + 20, wallTop, D.z - 20], [D.x + 20, wallTop, D.z + 20], [D.x - 20, wallTop, D.z + 20], 20, 20, [0, -1, 0], { skip: (a, b) => a > 8 && a < 11 && b > 8 && b < 11 });
   for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283, r = D.r + 0.9; cvTurned(D.x + Math.sin(a) * r, D.z + Math.cos(a) * r, a + Math.PI / 2, 1.2, 3.1, CV.dead, -7); }
   for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.2, r = D.r - 1.2, x = D.x + Math.sin(a) * r, z = D.z + Math.cos(a) * r; caps[0].push([x, D.y - 1.5 + (i % 3), z, 2, i % 2 ? VI : CY]); }
-  denFloor(); W.boss = new Grunk(); E.push(W.boss);
+  drownedHall(B); denFloor(); W.boss = new Grunk(); E.push(W.boss);
   W.shroomMesh = caps.map(shrooms); B.done(); flushStatics();
+}
+/* ---------- running water ----------
+   One sheet for each floor: it runs down towards the big hole, laps at a ragged shore and goes over the edge in full curtains. */
+function streams() {
+  const V = [{ p: [], t: [], c: [] }, { p: [], t: [], c: [] }], put = (L, l) => { for (const q of [l[0], l[1], l[2], l[0], l[2], l[3]]) { L.p.push(q[0], q[1], q[2]); L.t.push(q[3], q[4]); L.c.push(...q[5]); } }, wet = (k, i, j) => cvAt(k, i, j) === '~', gap = (x, z, i, j) => Math.hypot(Math.max(0, Math.abs(x - cellX(i)) - 4), Math.max(0, Math.abs(z - cellX(j)) - 4));
+  for (let k = 0; k < 3; k++) {
+    const y = k * CV.H, dry = (i, j) => !isRock(k, i, j) && !isVoid(k, i, j) && !wet(k, i, j), shore = (x, z) => { const i = cellOf(x), j = cellOf(z); let d = 9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (wet(k, i, j) ? dry(i + a, j + b) : wet(k, i + a, j + b)) d = Math.min(d, gap(x, z, i + a, j + b)); return (wet(k, i, j) ? d : -d) + 1.5 + Math.sin(x * 0.9 + z * 0.5) * 0.55 + Math.sin(z * 1.3 - x * 0.7) * 0.45; };
+    const at = (x, z) => { const f = shore(x, z), R = Math.hypot(x, z), foam = Math.max(0, 1 - Math.abs(f - 0.35) / 0.6), a = clamp(f / 0.5, 0, 1); return [x, y + 0.07, z, (Math.atan2(x, z) / 6.283 + 1) * 30, -R / 9, [0.62 + foam * 0.6, 0.8 + foam * 0.45, 1 + foam * 0.3, a * 0.86]]; };
+    for (let j = 1; j < 14; j++) for (let i = 1; i < 14; i++) { if (isRock(k, i, j) || (isVoid(k, i, j)) || !(wet(k, i, j) || NESW.some(([a, b]) => wet(k, i + a, j + b)))) continue;
+      for (let a = 0; a < 10; a++) for (let b = 0; b < 10; b++) { const x = cellX(i) - 4 + a * 0.8, z = cellX(j) - 4 + b * 0.8, q = [at(x, z), at(x, z + 0.8), at(x + 0.8, z + 0.8), at(x + 0.8, z)]; if (q.every(v => v[5][3] <= 0)) continue; for (const v of q) if (v[3] - q[0][3] > 15) v[3] -= 30; else if (v[3] - q[0][3] < -15) v[3] += 30; put(V[0], q); }
+      if (wet(k, i, j)) for (const [a, b] of NESW) if (isVoid(k, i + a, j + b)) { // over the edge
+        const more = s => wet(k, i + (b ? s : 0), j + (a ? s : 0)) && isVoid(k, i + a + (b ? s : 0), j + b + (a ? s : 0)), rim = [[3.7, 0.08, 1], [4.45, 0.05, 1.2], [4.85, -0.3, 1.25], [5.02, -1, 1], [5.1, -6, 0.9], [5.1, -14, 0.85], [5.1, -24, 0.8]], ends = [-4, -3.2, 3.2, 4], P = (s, n) => { const [o, h, w] = rim[n], u = s * (n > 1 ? 1 : 1), fade = (Math.abs(s) > 3.5 && !more(Math.sign(s)) ? 0 : 1) * (n === 6 ? 0 : n === 5 ? 0.6 : 0.9); return [cellX(i) + a * o + (b ? u : 0), y + h, cellX(j) + b * o + (a ? u : 0), ((b ? cellX(i) : cellX(j)) + s) / 4, -h / 9 + 0.1 * n, [w * 0.9, w, w * 1.05, fade]]; };
+        for (let n = 0; n < 6; n++) for (let e = 0; e < 3; e++) put(V[1], [P(ends[e], n), P(ends[e], n + 1), P(ends[e + 1], n + 1), P(ends[e + 1], n)]); } }
+  }
+  const make = (L, tex, op, up = 0) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(L.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 4)); const map = tex.clone(); map.needsUpdate = true; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide })); m.position.y = up; m.renderOrder = 1 + up; World.group.add(m); return map; };
+  return [make(V[0], TX.cvStream, 0.95), make(V[0], TX.cvStream, 0.35, 0.03), make(V[1], TX.cvFall, 0.95)];
+}
+
+/* ---------- the drowned hall ----------
+   A lake as wide as the maze is deep. Someone, long ago, carved a Grunk the size of a house: his brow breaks the surface and he holds a lid in his lap, thirty metres down.
+   A flooded tunnel under the west corridor joins it to the other pool. */
+const LAKE = { y: -32, west: -24, y0: -22, y1: -14, pipe: [-44, -36, 12, 68] };
+const inLake = (x, z) => inRect(x, z, [-20, 20, 44, 52]) || inRect(x, z, [-36, 36, 52, 92]);
+function drownedHall(B) {
+  const W = World, Y = LAKE.y, ck = '9,lake', T = TX.cvRock, dim = { fade: [-75, -4] }, { y0, y1 } = LAKE, CY = 0x48d8ff, VI = 0x9a78ff, box = cvSolid;
+  // what he bumps into
+  box(-44, 44, Y - 4, Y, 36, 100); box(-36, -20, Y, -7, 36, 52); box(20, 44, Y, -7, 36, 52); box(-20, 20, Y, -7, 36, 44); box(36, 44, Y, 26, 52, 96); box(-44, -36, Y, 26, 68, 96); box(-44, -36, Y, y0, 12, 68); box(-44, -36, y1, -7, 12, 68); box(-44, -36, -7, 26, 60, 68); box(-44, 44, Y, 26, 92, 100); box(-44, 44, 22, 27, 60, 96); box(-52, -44, y0 - 4, -7, 12, 72); box(-36, -28, y0 - 4, -7, 12, 40);
+  // lamps, then rock
+  const M = [], glow = (x, y, z, k, hex) => { M.push([x, y, z, k, hex]); B.lamp(x, y + k * 1.4, z, hex, 0.6 + k * 0.3); };
+  for (const [x, z, k, v] of [[-30, 57, 3.4, 0], [-26, 84, 4.6, 1], [31, 60, 4, 1], [27, 72, 2.6, 0], [-14, 56, 2.4, 0], [15, 57, 3, 0], [-17, 86, 3, 0], [32, 86, 3.6, 0], [-32, 70, 2.4, 1], [8, 88, 3, 1]]) glow(x, Y, z, k, v ? VI : CY); for (const [x, y, z, k, v] of [[-42.6, y0, 24, 1.2, 0], [-37.6, y0, 38, 1.4, 1], [-42.4, y0, 52, 1.3, 0], [22, 0.4, 89, 1.8, 0], [31, 0.4, 84, 1.4, 1], [-22, 0, 46.5, 1, 0], [33.5, 0, 46, 1.2, 0]]) glow(x, y, z, k, v ? VI : CY);
+  const wx = (x, z0, z1, a, b, s, o = dim) => B.quad(ck, T, [x, a, z0], [x, a, z1], [x, b, z1], [x, b, z0], Math.round((z1 - z0) / 2.7), Math.round((b - a) / 2.7) || 1, [s, 0, 0], o), wz = (z, x0, x1, a, b, s, o = dim) => B.quad(ck, T, [x0, a, z], [x1, a, z], [x1, b, z], [x0, b, z], Math.round((x1 - x0) / 2.7), Math.round((b - a) / 2.7) || 1, [0, 0, s], o), flat = (y, x0, x1, z0, z1, s, tex = T, o = dim) => B.quad(ck, tex, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], Math.round((x1 - x0) / 3), Math.round((z1 - z0) / 3), [0, s, 0], o);
+  flat(Y, -36, 36, 44, 92, 1, TX.cvStone); wz(44, -20, 20, Y, 0, 1); wz(52, -36, -20, Y, 0, 1); wz(52, 20, 36, Y, 0, 1); wx(-20, 44, 52, Y, 0, 1); wx(20, 44, 52, Y, 0, -1); wz(52, -36, -28, 0, 9, 1); wz(52, 20, 28, 0, 9, 1); wx(20, 44, 52, 0, 9, -1);
+  wx(36, 52, 92, Y, 22, -1); wx(-36, 68, 92, Y, 22, 1); wx(-36, 52, 68, Y, y0, 1); wx(-36, 52, 68, y1, 22, 1); wz(92, -36, 36, Y, 22, -1); flat(9, -20, 20, 44, 52, -1); flat(9, -36, 36, 52, 60, -1); wz(60, -36, 36, 9, 22, 1); B.sheet(ck, T, (u, v) => [-36 + u * 72, 22 - 6 * (u * 2 - 1) ** 2 - 2 * v, 60 + v * 32], 20, 10, [0, -1, 0], {});
+  { const n = 18, m = 8; B.sheet(ck, TX.cvStone, (u, v) => { const a = v * Math.PI * 2; return [-40 + Math.cos(a) * 4, (y0 + y1) / 2 + Math.sin(a) * 4, 12 + u * 40]; }, n, 14, p => [-40 - p[0], -18 - p[1], 0], { flat: true, uvAt: (u, v) => [u * 10, v * 6] }); }
+  wx(-44, 52, 68, y0, y1, 1); flat(y0, -44, -36, 52, 68, 1); flat(y1, -44, -36, 52, 68, -1); wz(68, -44, -36, y0, y1, -1); wz(52, -44, -36, y0, y0 + 0.1, 1);
+  // a shelf on the far side
+  box(16, 36, Y, 0.4, 82, 92); B.quad(ck, TX.cvStone, [16, 0.4, 82], [36, 0.4, 82], [36, 0.4, 92], [16, 0.4, 92], 6, 3, [0, 1, 0], { flat: true }); wz(82, 16, 36, Y, 0.4, -1, { ...dim, flat: true }); wx(16, 82, 92, Y, 0.4, -1, { ...dim, flat: true }); addCan(26, 88, 0.4); for (let i = 0; i < 4; i++) addCap(20 + i * 4, 84.5, 1.1);
+  // broken columns
+  for (const [x, z, h, l] of [[-22, 62, 17, 0], [23, 65, 24, 0], [-24, 77, 26, 0], [22, 78, 12, 0], [-9, 53, 7, 0]]) { const r = 1.9; B.sheet(ck, TX.cvStone, (u, v) => [x + Math.cos(u * 6.283) * r * (v > 0.95 ? 0.7 : 1), Y + h * v, z + Math.sin(u * 6.283) * r * (v > 0.95 ? 0.7 : 1)], 10, Math.round(h / 2), p => [p[0] - x, 0.01, p[2] - z], { flat: true }); B.box(ck, TX.cvStone, x - 2.7, x + 2.7, Y, Y + 1.4, z - 2.7, z + 2.7); box(x - 1.7, x + 1.7, Y, Y + h, z - 1.7, z + 1.7); box(x - 2.7, x + 2.7, Y, Y + 1.4, z - 2.7, z + 2.7); }
+  B.sheet(ck, TX.cvStone, (u, v) => [-31 + v * 13, Y + 1.7 + Math.sin(u * 6.283) * 1.8, 65 + v * 4 + Math.cos(u * 6.283) * 1.8], 10, 6, p => [0, p[1] - Y - 1.7, 0.01], { flat: true });
+  // the idol
+  const X = 0, Z = 76, stone = (g, x, y, z, k = 5) => { const t = g.attributes.uv; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * k, t.getY(i) * k * 0.6); deco(g, TX.hillRock, X + x, y, Z + z); }, ball = (r, a, b, c) => new THREE.SphereGeometry(r, 14, 10).scale(a, b, c), cone = (r, h, rx, rz) => { const g = new THREE.ConeGeometry(r, h, 7); g.rotateX(rx); g.rotateZ(rz); return g; };
+  stone(ball(9.5, 1.1, 1.08, 0.85), 0, -19, 1, 7); stone(ball(6, 1, 1.1, 0.5), 0, -21, -6, 5); stone(ball(6, 1.7, 0.8, 1), 0, -11.5, 2, 6); stone(ball(5.4, 1.12, 1.02, 1), 0, -4.4, -2.6, 5); stone(new THREE.BoxGeometry(8, 3.8, 4), 0, -6.6, -6.6, 3); stone(new THREE.BoxGeometry(8.6, 1.5, 3), 0, -2.6, -7.4, 3);
+  for (const s of [-1, 1]) { stone(cone(1.5, 5, 0, -s * 0.5), s * 5.2, 0, -1.6, 2); stone(cone(0.7, 2.4, 0, 0), s * 2.7, -4.6, -8.7, 1); stone(ball(3.8, 1, 1, 1), s * 9.8, -12.5, 0, 4); stone(new THREE.CylinderGeometry(2.7, 2.3, 11, 9).rotateX(0.35).rotateZ(-s * 0.05), s * 10.2, -18.4, -2.2, 4); stone(new THREE.CylinderGeometry(2.3, 2, 10, 9).rotateX(1.32).rotateZ(s * 0.55), s * 7.2, -24.6, -8.4, 4); stone(ball(2.4, 1.1, 0.6, 1.25), s * 2.9, -26.6, -13, 3); stone(new THREE.CylinderGeometry(3, 3.4, 11, 9).rotateX(1.5).rotateZ(-s * 0.3), s * 6.6, -29.4, -8, 4); stone(ball(3, 1, 1.15, 1), s * 7.6, -29.4, -14, 3); }
+  box(-8.5, 8.5, Y, -9, Z - 5, Z + 9); box(-13, 13, -24, -9.5, Z - 3, Z + 3.5); box(-5, 5, -9, 0.6, Z - 8, Z + 2.6); box(-10.5, 10.5, Y, -27.4, Z - 15.5, Z - 5);
+  for (const s of [-1, 1]) { { const e = new THREE.Mesh(SPH(0.95, 9, 7), new THREE.MeshBasicMaterial({ color: 0x9cf0ff, fog: false })); e.position.set(X + s * 2.3, -4, Z - 8.1); W.group.add(e); } halo(X + s * 2.3, -4, Z - 8.8, 7, CY, 0.75); }
+  // light falling through the water on to his hands
+  W.shafts = new THREE.Group(); W.group.add(W.shafts); for (const [x, z, r, o] of [[0, 62.5, 2.6, 0.05], [-19, 70, 2.4, 0.03], [20, 60, 2.6, 0.03], [-8, 88, 2, 0.03]]) for (const w of [0.45, 0.7, 0.88, 1]) { const g = new THREE.CylinderGeometry(r * w * 0.6, r * w * 1.5, 31, 14, 6, true), c = [], p = g.attributes.position; for (let i = 0; i < p.count; i++) { const h = p.getY(i) / 31 + 0.5; c.push(1, 1, 1, Math.min(1, (1 - h) * 7) * (0.12 + 0.88 * h)); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: x ? 0x7ac8ff : 0xffe49a, vertexColors: true, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.position.set(x, -16.2, z); m.renderOrder = 2; W.shafts.add(m); } halo(0, -25, 62.5, 11, 0xffd860, 0.6);
+  // caps wind down round him, and through the tunnel
+  for (let i = 0; i < 14; i++) { const a = Math.PI + i * 0.62, R = 15.5; addCap(X + Math.sin(a) * R, Math.min(91, Z - 4 + Math.cos(a) * R), -3 - i * 1.7); } for (let i = 0; i < 6; i++) addCap(-40, 18 + i * 7, -18);
+  // air
+  for (const [x, z, y] of [[12.5, 60, Y], [-13, 80, Y], [-40, 34, y0], [26, 74, Y]]) { W.vents.push({ x, y, z }); paint(new THREE.CylinderGeometry(0.6, 1.1, 0.7, 8), 0x56627c, x, y + 0.3, z); halo(x, y + 1.4, z, 5, 0xbdf6ff, 0.5); W.movers.push({ update: () => { const p = Player.pos; if (p.y < -1 && Math.abs(p.x - x) + Math.abs(p.z - z) < 60 && Math.random() < 0.35) { const m = new THREE.Mesh(bubbleGeo, bubbleMat); m.scale.setScalar(rand(1, 2.2)); m.position.set(x + rand(-0.5, 0.5), y + 0.8, z + rand(-0.5, 0.5)); W.group.add(m); W.effects.push({ m, v: new V3(rand(-0.3, 0.3), rand(3, 5), rand(-0.3, 0.3)), life: 2, gravity: 0 }); } } }); }
+  // a fall in the far corner, blind white fish, and what eats them
+  { const g = new THREE.PlaneGeometry(13, 23, 6, 1), map = TX.cvFall.clone(); map.needsUpdate = true; map.repeat.set(3, 1.4); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); for (let i = 0; i < g.attributes.position.count; i++) g.attributes.position.setZ(i, Math.cos(g.attributes.position.getX(i) * 0.24) * 1.5); m.position.set(-20, 10.4, 90.4); m.rotation.y = Math.PI; m.renderOrder = 2; W.group.add(m); W.movers.push({ update: t => { map.offset.y = t * 0.9; if (Player.pos.z > 30 && Player.pos.y < 12 && Math.random() < 0.4) puff(-20 + rand(-6, 6), -0.3, 88.6, 0xcfeaff, 1, 3); } }); halo(-20, 0, 88, 14, 0xa8d8ff, 0.4); }
+  const f = new THREE.ConeGeometry(0.22, 0.95, 5).rotateX(Math.PI / 2).scale(0.55, 1, 1); W.shoal = new THREE.InstancedMesh(f, new THREE.MeshBasicMaterial({ color: 0xbfeaff }), 70); W.shoal.frustumCulled = false; W.group.add(W.shoal); W.shoal.o = new THREE.Object3D();
+  for (const [x, y, z, R] of [[0, -17, 74, 19], [-20, -26, 68, 8], [20, -13, 70, 9]]) W.enemies.push(new Lurker(x, y, z, R));
+  W.lakeShrooms = shrooms(M);
+}
+function stepLake(dt) {
+  const W = World, low = Player.pos.y < 14; W.lakeShrooms.visible = low; W.shafts.visible = !!Mood.under; W.shoal.visible = low && Player.pos.y < 1; if (!W.shoal.visible) return; const o = W.shoal.o, t = Game.time;
+  for (let i = 0; i < 70; i++) { const n = i % 3, a = t * [0.35, -0.5, 0.42][n] + n * 2 + (i / 3 | 0) * 0.075, R = [16, 11, 24][n] + Math.sin(i * 7.7) * 1.8, at = q => [Math.sin(q) * R * (n === 2 ? 1.2 : 1) + [0, 16, 0][n], [-12, -22, -7][n] + Math.sin(q * 3 + i) * 1.3 + Math.sin(i * 3.1) * 1.4, clamp(73 + Math.cos(q) * R * 0.8, 54.5, 90)], p = at(a), q = at(a + ([1, -1, 1][n]) * 0.05); o.position.set(...p); o.lookAt(...q); o.rotateY(Math.sin(t * 9 + i) * 0.25); o.updateMatrix(); W.shoal.setMatrixAt(i, o.matrix); } W.shoal.instanceMatrix.needsUpdate = true;
+}
+/* A big blind fish with a lamp. It goes its rounds; swim too near and the lamp turns red, then it rushes. Two whips. */
+class Lurker extends Enemy {
+  constructor(x, y, z, R) {
+    super(x, y, z); this.R = R; this.a = srand() * 6; this.hp = 2; this.r = 1.3; this.h = 2; this.deepOne = true; this.invuln = 0; this.dir = new V3(0, 0, 1); this.set('round'); const T = this.model = new THREE.Group(), b = this.body = pivot(0, 1, 0, T); World.group.add(T);
+    bit(SPH(1.3, 11, 8).scale(0.8, 1, 1.25), 0x3c4668, 0, 0, 0, b); bit(new THREE.SphereGeometry(1.15, 11, 5, 0, 6.3, 1.7, 1.4).scale(0.85, 0.8, 1.2), 0x8a94ac, 0, -0.35, 0.3, b); bit(SPH(0.95, 9, 6).scale(0.85, 0.35, 0.8), 0x240a14, 0, -0.25, 0.85, b); for (let i = 0; i < 9; i++) { const q = (i - 4) * 0.27; bit(CONE(0.09, 0.5, 4), 0xf4f0dc, Math.sin(q) * 0.85, i % 2 ? -0.05 : -0.5, 0.75 + Math.cos(q) * 0.75, b, i % 2 ? Math.PI : 0); } for (const s of [-1, 1]) { bit(SPH(0.17, 7, 5), 0xdfe8f4, s * 0.72, 0.42, 0.95, b); bit(CONE(0.5, 1.1, 4).scale(1, 1, 0.2), 0x2c3452, s * 1.15, -0.1, -0.1, b, 0, 0, s * 1.9); } bit(CONE(0.5, 1.2, 4).scale(0.25, 1, 1), 0x2c3452, 0, 1.35, -0.3, b, -0.5); bit(CYL(0.05, 0.07, 1.6, 5), 0x3c4668, 0, 1.7, 0.95, b, 0.75); fuse(b);
+    this.tail = pivot(0, 0, -1.3, b); bit(CONE(0.55, 1.3, 6).scale(0.6, 1, 1), 0x3c4668, 0, 0, -0.3, this.tail, -Math.PI / 2); bit(CONE(0.95, 1.2, 4).scale(0.15, 1, 1), 0x2c3452, 0, 0, -1.25, this.tail, Math.PI / 2); fuse(this.tail); this.bulb = lit(SPH(0.26, 8, 6), 0xfff0a0, 0, 2.2, 1.6, b); this.bulb.material = new THREE.MeshBasicMaterial({ color: 0xfff0a0 }); this.glow = shine(0, 2.2, 1.6, 5, 0xffe070, 0.9, b);
+  }
+  gap() { const P = Player; return Math.hypot(P.pos.x - this.pos.x, P.pos.y + 0.7 - this.pos.y - 1, P.pos.z - this.pos.z); }
+  think(dt) {
+    const P = Player, H = this.home, d = this.gap(), wet = P.state === 'swim', aim = new V3(P.pos.x - this.pos.x, P.pos.y - 0.3 - this.pos.y, P.pos.z - this.pos.z).normalize(), s = this.state; let v = 3.4, to = null, turn = 1.8; this.invuln -= dt;
+    if (s === 'round') { this.a += dt * 3.4 / this.R; to = new V3(H.x + Math.sin(this.a) * this.R - this.pos.x, H.y + Math.sin(this.a * 2) * 2.5 - this.pos.y, H.z + Math.cos(this.a) * this.R * 0.72 - this.pos.z).normalize(); if (wet && d < 10 && this.t > 2.5 && rayBlocked(this.pos.clone().add(new V3(0, 1, 0)), new V3(P.pos.x, P.pos.y + 0.8, P.pos.z)) >= 1) { this.set('telegraph'); Sound.aim(); } }
+    else if (s === 'telegraph') { v = 0.4; to = aim; turn = 6; if (this.t > 0.75) { this.set('attack'); Sound.gargle(); } }
+    else if (s === 'attack') { v = 15 * (1 - this.t / 1.3); to = aim; turn = 0.9; if (this.t > 1.1) this.set('round'); }
+    else { v = -3; if (this.t > 0.8) this.set('round'); }
+    if (to) { this.dir.lerp(to, Math.min(1, turn * dt)).normalize(); } const n = this.pos.clone().addScaledVector(this.dir, v * dt); n.y = clamp(n.y, LAKE.y + 0.5, -4); if (inLake(n.x, n.z)) { const q = n.clone(); q.y += 0.2; pushOut(q, 1.2, 1.6); this.pos.x = q.x; this.pos.z = q.z; this.pos.y = n.y; } else if (s === 'attack') this.set('round');
+    this.yaw = Math.atan2(this.dir.x, this.dir.z); this.body.rotation.x = -Math.asin(clamp(this.dir.y, -1, 1)); this.tail.rotation.y = Math.sin(Game.time * (s === 'attack' ? 22 : 6)) * 0.5; const hot = s === 'telegraph' || s === 'attack'; this.bulb.material.color.set(hot ? 0xff3020 : 0xfff0a0); this.glow.material.color.set(hot ? 0xff3020 : 0xffe070); this.model.visible = !(this.invuln > 0 && Math.floor(Game.time * 16) % 2);
+  }
+  contact() { const P = Player, d = this.gap(); if (P.state !== 'swim') return; if (P.whipT > 0.06 && d < 3.4) return this.hit('whip'); if (d < 1.75 && this.state !== 'back') { if (P.rabid > 0) return this.kill(); if (hurtPlayer(1, this.pos.x, this.pos.z)) this.set('back'); } }
+  hit() { if (this.dead || this.invuln > 0) return; this.hp--; this.invuln = 0.7; Sound.stomp(); puff(this.pos.x, this.pos.y + 1, this.pos.z, 0xbfeaff, 8, 5); if (this.hp <= 0) this.kill(); else this.set('back'); }
+  shadow() { super.shadow(); this.blob.visible = false; }
 }
 function flowAt(k, i, j) { const a = 7 - i, b = 7 - j; return Math.abs(a) > Math.abs(b) || (k === 0 && false) ? [Math.sign(a), 0] : [0, Math.sign(b)]; }
 /* ---------- a loop of buckets over the void ---------- */
@@ -259,7 +348,7 @@ function smashWall(w, x, y, z, r) { // every brick this close to the blow goes
 function breakPlate(p) { p.live = false; p.m.visible = false; wallOff(p.solid); Sound.crash(); Sound.pound(); Cam.shake = 0.4; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) puff(p.x + a, p.y - 0.4, p.z + b, 0xa4aec4, 6, 6); }
 function stepCave(dt, playing) {
   const W = World, P = Player, k = P.pos.y < -9 ? -1 : storey(P.pos.y);
-  for (const c of W.chunks) c.m.visible = c.ck === '9,den' ? P.pos.y < 4 && P.pos.x > 14 : c.k === 9 || Math.abs(c.k * 16 + 4 - P.pos.y) < 17; W.shroomMesh.forEach((m, i) => { m.visible = Math.abs(i * 16 + 4 - P.pos.y) < (i ? 17 : 34); });
+  for (const c of W.chunks) c.m.visible = c.ck === '9,den' ? P.pos.y < 4 && P.pos.x > 14 : c.ck === '9,lake' ? P.pos.y < 14 : c.k === 9 || Math.abs(c.k * 16 + 4 - P.pos.y) < 17; W.shroomMesh.forEach((m, i) => { m.visible = Math.abs(i * 16 + 4 - P.pos.y) < (i ? 17 : 34); });
   W.brickMesh.visible = k >= 0;
   if (playing) {
     const roll = ['dive', 'slide', 'rollout'].includes(P.state), fast = (P.rabid > 0 || (P.sk && !P.sk.down)) && Math.hypot(P.vel.x, P.vel.z) > 5, whip = P.whipT > 0.06; if (roll || fast || whip) {
@@ -267,14 +356,20 @@ function stepCave(dt, playing) {
     if (P.state === 'pound' && P.vel.y < -20) for (const p of W.plates) if (p.live && Math.abs(P.pos.x - p.x) < 2.3 && Math.abs(P.pos.z - p.z) < 2.3 && P.pos.y - p.y < 0.9 && P.pos.y > p.y - 0.5) { breakPlate(p); P.set('air'); P.jumpType = 'fall'; P.airT = 0; P.ground = null; P.vel.set(0, -3, 0); P.peak = p.y; P.pos.x = clamp(P.pos.x, p.x - 1.5, p.x + 1.5); P.pos.z = clamp(P.pos.z, p.z - 1.5, p.z + 1.5); }
     if (k >= 0 && P.state === 'ground' && P.pos.y - k * 16 < 0.3) { const i = cellOf(P.pos.x), j = cellOf(P.pos.z); if (cvAt(k, i, j) === '~') { const f = flowAt(k, i, j); P.pos.x += f[0] * 2 * dt; P.pos.z += f[1] * 2 * dt; if (Math.hypot(P.vel.x, P.vel.z) > 3 && Math.random() < 0.35) puff(P.pos.x, P.pos.y + 0.2, P.pos.z, 0xbfe4ff, 1, 3); } }
   }
-  for (const c of W.crumbs) { // stones that will not carry him for long
-    const on = playing && P.ground === c.solid; if (c.st === 'ok') { if (on) { c.st = 'crack'; c.t = 0.95; Sound.plink(); } } else if (c.st === 'crack') { c.t -= dt; c.m.position.x = c.x + Math.sin(c.t * 60) * 0.06; if (c.t <= 0) { c.st = 'gone'; c.t = 4; wallOff(c.solid); c.m.visible = false; Sound.crash(); puff(c.x, c.y, c.z, 0xa4aec4, 14, 5); } }
-    else { c.t -= dt; if (c.t <= 0) { c.st = 'ok'; c.m.position.x = c.x; c.m.visible = true; W.solids.push(c.solid); } } }
+  for (const c of W.crumbs) { // cracked pillars: he has a moment, then the whole thing goes down into the dark. Another grinds up in its place
+    const p = c.m.position; c.t -= dt;
+    if (c.st === 'ok') { if (playing && P.ground === c.solid) { c.st = 'crack'; c.t = 1.15; Sound.plink(); Sound.rumble(); } }
+    else if (c.st === 'crack') { p.x = c.x + Math.sin(c.t * 60) * 0.07; if (Math.random() < 0.3) puff(c.x + rand(-1.8, 1.8), c.y - 0.6, c.z + rand(-1.8, 1.8), 0xa4aec4, 1, 2); if (c.t <= 0) { c.st = 'fall'; c.t = 3.6; c.v = 2; wallOff(c.solid); Sound.crash(); puff(c.x, c.y, c.z, 0xa4aec4, 14, 5); } }
+    else if (c.st === 'fall') { c.v += 26 * dt; p.y = Math.max(c.y - 60, p.y - c.v * dt); c.m.rotation.z = Math.min(0.12, c.m.rotation.z + dt * 0.08); if (c.t <= 0) { c.st = 'rise'; c.t = 1.4; p.x = c.x; c.m.rotation.z = 0; } }
+    else { p.y = c.y - 45 * smooth(Math.max(0, c.t) / 1.4); if (c.t <= 0) { if (Math.abs(P.pos.x - c.x) < 2.2 && Math.abs(P.pos.z - c.z) < 2.2 && P.pos.y < c.y) c.t = 0.05; else { c.st = 'ok'; p.y = c.y; W.solids.push(c.solid); Sound.land(); } } }
+  }
+  stepLake(dt, playing);
   stepBalls(dt, playing); stepDen(dt);
 }
 
 /* ---------- bats ----------
-   They hang about in a crowd, then one or two come in low and flat. */
+   They hang about in a crowd, then one comes in low and flat. Never while he is out over the void: the jumps are hard enough. */
+const overVoid = () => { const p = Player.pos; return p.y > -9 && isVoid(storey(p.y + 1), cellOf(p.x), cellOf(p.z)); };
 class Bat extends Enemy {
   constructor(x, y, z, reach, a, pack) {
     super(x, y, z); this.reach = reach; this.a = a; this.pack = pack; this.r = 0.6; this.h = 1; this.set('fly'); const root = this.model = new THREE.Group(), b = this.body = pivot(0, 0.5, 0, root); World.group.add(root); root.scale.setScalar(1.15);
@@ -285,16 +380,17 @@ class Bat extends Enemy {
     const P = Player, H = this.home, K = this.pack; let flap = 11, amp = 0.55, tilt = 0; if (K.at !== Game.time) { K.at = Game.time; K.t -= dt; }
     if (this.state === 'fly') {
       this.a += dt * 1.1; const tx = H.x + Math.cos(this.a) * this.reach, tz = H.z + Math.sin(this.a * 1.3) * this.reach, k = Math.min(1, 2.4 * dt); this.face(tx, tz, dt, 5); this.pos.x += (tx - this.pos.x) * k; this.pos.z += (tz - this.pos.z) * k; this.pos.y += (H.y + Math.sin(this.a * 3) * 0.6 - this.pos.y) * k;
-      if (K.t <= 0 && K.out < 2 && this.distToPlayer() < 16 && Math.abs(P.pos.y - H.y) < 11 && rayBlocked(this.pos, new V3(P.pos.x, P.pos.y + 1, P.pos.z)) >= 1) { K.out++; K.t = 1.1; this.set('telegraph'); Sound.tone(2600, 3400, 0.09, 'square', 0.07); Sound.tone(3000, 2200, 0.12, 'square', 0.07, 0.1); }
-    } else if (this.state === 'telegraph') { this.face(P.pos.x, P.pos.z, dt, 14); flap = 34; amp = 0.8; if (this.t > 0.5) { const dx = P.pos.x + P.vel.x * 0.35 - this.pos.x, dz = P.pos.z + P.vel.z * 0.35 - this.pos.z, d = Math.hypot(dx, dz) || 1; this.dir = [dx / d, dz / d]; this.far = d; this.low = P.pos.y + 0.35; this.from = this.pos.clone(); this.yaw = Math.atan2(dx, dz); this.set('attack'); Sound.whip(); } }
+      if (K.t <= 0 && !K.out && !overVoid() && this.distToPlayer() < 16 && Math.abs(P.pos.y - H.y) < 11 && rayBlocked(this.pos, new V3(P.pos.x, P.pos.y + 1, P.pos.z)) >= 1) { K.out++; K.t = 2.8; this.set('telegraph'); Sound.tone(2600, 3400, 0.09, 'square', 0.07); Sound.tone(3000, 2200, 0.12, 'square', 0.07, 0.1); }
+    } else if (this.state === 'telegraph' && overVoid()) { K.out--; K.t = 2.8; this.set('fly'); }
+    else if (this.state === 'telegraph') { this.face(P.pos.x, P.pos.z, dt, 14); flap = 34; amp = 0.8; if (this.t > 0.5) { const dx = P.pos.x + P.vel.x * 0.35 - this.pos.x, dz = P.pos.z + P.vel.z * 0.35 - this.pos.z, d = Math.hypot(dx, dz) || 1; this.dir = [dx / d, dz / d]; this.far = d; this.low = P.pos.y + 0.35; this.from = this.pos.clone(); this.yaw = Math.atan2(dx, dz); this.set('attack'); Sound.whip(); } }
     else if (this.state === 'attack') { // drops in the first half, then flat and fast past him
       tilt = 0.45; flap = 5; amp = 0.2; const v = 15, q = clamp(this.t * v / Math.max(3, this.far * 0.65), 0, 1), next = new V3(this.pos.x + this.dir[0] * v * dt, lerp(this.from.y, this.low, smooth(q)), this.pos.z + this.dir[1] * v * dt), c = this.pos.clone(); c.y += 0.4; const n = next.clone(); n.y += 0.4;
-      if (rayBlocked(c, n) < 1 || this.t * v > this.far + 7) { this.set('back'); this.away = this.pos.clone(); } else this.pos.copy(next);
+      if (rayBlocked(c, n) < 1 || overVoid() || this.t * v > this.far + 7) { this.set('back'); this.away = this.pos.clone(); } else this.pos.copy(next);
     } else if (this.state === 'back') { const q = Math.min(1, this.t / 1.5); this.pos.lerpVectors(this.away, this.from, smooth(q)); this.pos.y = lerp(this.away.y, this.from.y, Math.min(1, q * 1.6)); this.face(this.from.x, this.from.z, dt, 6); if (q >= 1) { K.out--; this.set('fly'); } }
     this.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (Math.sin(Game.time * flap + this.home.x + this.a) * amp + 0.15); }); this.body.rotation.x += (tilt - this.body.rotation.x) * Math.min(1, 12 * dt);
   }
   kill() { if (this.dead) return; if (this.state !== 'fly') this.pack.out--; super.kill(); Sound.tone(3200, 700, 0.18, 'square', 0.09); }
-  bump() { if (this.state !== 'fly') hurtPlayer(1, this.pos.x, this.pos.z); }
+  bump() { if (this.state === 'attack' && !overVoid()) hurtPlayer(1, this.pos.x, this.pos.z); }
 }
 Bat.skin = new THREE.MeshLambertMaterial({ color: 0x8a66bc, side: THREE.DoubleSide }); Bat.skin.userData.keep = true;
 class CaveRat extends SewerRat { constructor(x, z, y) { super(x, z, y); this.model.scale.setScalar(1.6); this.r = 0.6; for (const s of [-1, 1]) lit(SPH(0.075, 5, 4), 0xff3828, s * 0.09, 0.05, 0.17, this.parts.head); } }
