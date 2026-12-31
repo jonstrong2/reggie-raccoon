@@ -32,6 +32,7 @@ Five stars each. Walk into the gate in the hub to enter.
 - **Trailer park** (the trash can): open from the start
 - **Snow globe** (the fridge in the garage): open from the start
 - **City dump** (the garbage truck in the cul-de-sac): open from the start
+- **Dante's Diner** (the smoking grill in the backyard: hop up the crates and jump in): open from the start. Ride the truck roofs around a lake of lava
 - **Sewer** (the manhole): needs 5 stars
 
 ## Editing

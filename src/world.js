@@ -572,7 +572,7 @@ function buildHub() {
   block(20, 0.9, -126, 13, 0.4, 2.6, TX.plain, { tile: 3 }); for (const x of [19, 24]) paint(boxGeo(0.5, 0.9, 2, 0), 0x9aa3a6, x, 0.45, -126);      // diving board
   for (const x of [-16, -8, 4]) { block(x, 0.05, -112.6, 2.8, 1.3, 6, TX.plain, { tile: 3 }); paint(boxGeo(2.8, 0.3, 3, 0), 0x3aa0d8, x, 2, -110.6); paint(boxGeo(2.9, 0.1, 6.1, 0), 0x3aa0d8, x, 1.4, -112.6); }
   addPole(-12, -111, 0, 11, TX.plain, 0.18); paint(new THREE.ConeGeometry(5.6, 2.2, 8, 1), 0xff6a4a, -12, 10, -111);
-  { const g = new THREE.SphereGeometry(1.5, 10, 6); paint(g, 0x26262c, 28, 3.4, -112); for (const s of [0, 2.1, 4.2]) paint(boxGeo(0.2, 2.6, 0.2, 0), 0x8a9296, 28 + Math.cos(s), 1.3, -112 + Math.sin(s)); World.solids.push({ x0: 26.8, x1: 29.2, z0: -113.2, z1: -110.8, y0: 0, y1: 4.6 }); }
+  grillGate(45, -122, -0.75);
   // back fence with one loose board
   const fence = (x0, x1) => { World.solids.push({ x0, x1, z0: -140.4, z1: -139.6, y0: -2, y1: 7.6, noCam: false }); for (let x = x0; x < x1 - 0.1; x += 10) { const w = Math.min(10, x1 - x), g = boxGeo(w, 7.6, 0.5, 7.6); deco(g, TX.fence, x + w / 2, 3.8, -140); } };
   fence(-160, 31.4); fence(36.2, 160); paint(boxGeo(1.8, 7.4, 0.35, 0), 0x8c663c, 37.6, 3.7, -139.4, 0, -0.42); paint(boxGeo(5.6, 0.7, 0.4, 0), 0x7a5530, 33.8, 7.2, -140);

@@ -23,7 +23,8 @@ const CFG = {
 };
 const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOWN', 'STOP, THIEF!', 'TURN IT UP', 'BIG STINKY', 'THE DEEP DIVE', 'THE BIG FLUSH', '100 BOTTLECAPS',
   'BRAIN FREEZE', 'SHAKE IT UP', 'SOME ASSEMBLY REQUIRED', 'UNDER THE ICE', 'TEA TRAY DOWNHILL',
-  'PIZZA NIGHT', 'KING OF TRASHMORE', 'PLOWED', 'MAGNET RIDE', 'CRUSHED IT'];
+  'PIZZA NIGHT', 'KING OF TRASHMORE', 'PLOWED', 'MAGNET RIDE', 'CRUSHED IT',
+  'HELL PEPPERS', 'LONG HAUL', 'SIGN OF THE BEAST', 'KITCHEN NIGHTMARE', 'HIGHWAY TO HELL'];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
   'Grab 100 bottlecaps in one visit.',
@@ -44,10 +45,15 @@ const STAR_HINTS = [
   'Get to the very top of Mt. Trashmore.',
   'The Rat King stole a plow. Stomp the button on its roof.',
   'Bounce up Tire Hill and catch the crane to the tower.',
-  'Run the compactor by the front gate. Do not stop underneath.'
+  'Run the compactor by the front gate. Do not stop underneath.',
+  'Find all 8 habanero hell peppers in one visit. Some of them are moving.',
+  'Ride the trucks one full lap without touching the ground.',
+  'Climb the giant neon sign on the diner roof.',
+  'Get through the diner kitchen. Mind the fryers.',
+  'Honk the horn in the truck graveyard, then stomp the engine of the Devil\'s rig.'
 ];
 // Where each level's five stars sit in the save. New levels go on the end, so old saves still line up.
-const FIRST_STAR = { 1: 0, 2: 5, 3: 10, 4: 15 }, LEVEL_ORDER = [1, 3, 4, 2];
+const FIRST_STAR = { 1: 0, 2: 5, 3: 10, 4: 15, 5: 20 }, LEVEL_ORDER = [1, 3, 4, 5, 2];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -188,7 +194,7 @@ const Sound = {
   },
   /* Three songs, packed in as mp3: "hub" for the cul-de-sac, "level" for the trailer park, "sewer" below.
      Each ends on a ringing chord, so the next lap starts on its last beat while the old one fades: beats * 60 / bpm. */
-  songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795 },
+  songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795, diner: 144 * 60 / 115 },
   loadSongs() {
     this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.out);
     for (const k in MUSIC) {
@@ -203,7 +209,7 @@ const Sound = {
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
-    const now = this.ctx.currentTime, want = World.day ? 'hub' : ['sewer', 'snow', 'dump'].includes(World.mood) ? World.mood : 'level';
+    const now = this.ctx.currentTime, want = World.day ? 'hub' : ['sewer', 'snow', 'dump', 'diner'].includes(World.mood) ? World.mood : 'level';
     // unpacked, a song is 30 MB: only the one that is playing stays open
     if (!this.songs[want] && !this.opening && this.packed[want]) { this.opening = want; const done = b => { this.opening = ''; if (b) this.songs = { [want]: b }; else delete this.packed[want]; }; this.ctx.decodeAudioData(this.packed[want].slice(0), done, () => done(null)); }
     if (want !== this.song && this.songs[want]) {
@@ -408,6 +414,7 @@ function setMood(day) {
   Mood.fog.set(day ? 0xc2e4f8 : 0xf0a878); Mood.near = day ? 190 : 65; Mood.far = day ? 560 : 175; Mood.under = null;
   if (sewer) { hemi.color.set(0xe4f0c0); hemi.groundColor.set(0x5c6a34); hemi.intensity = 1.7; sun.color.set(0xfff0c8); sun.intensity = 0.9; Mood.fog.set(0x1a2412); Mood.near = 34; Mood.far = 135; }
   if (World.mood === 'dump') { sky.material.map = nightSky; hemi.color.set(0xd2d2ee); hemi.groundColor.set(0x6a5a48); hemi.intensity = 1.55; sun.color.set(0xffeccc); sun.intensity = 1.35; Mood.fog.set(0x3c4066); Mood.near = 90; Mood.far = 430; }
+  if (World.mood === 'diner') { sky.material.map = hellSky; hemi.color.set(0xffc8a8); hemi.groundColor.set(0xe0501c); hemi.intensity = 1.7; sun.color.set(0xffc890); sun.intensity = 1.35; Mood.fog.set(0x8a2414); Mood.near = 110; Mood.far = 460; }
   if (World.mood === 'snow') { sky.material.map = snowSky; hemi.color.set(0xeceaff); hemi.groundColor.set(0xb8a0d0); hemi.intensity = 1.65; sun.color.set(0xffe0c0); sun.intensity = 1.35; Mood.fog.set(0xcdb4e6); Mood.near = 90; Mood.far = 430; }
 }
 // thick blue-green haze while the lens is below the surface
@@ -488,6 +495,17 @@ function tireStack(x, z, n) {
 }
 
 /* ---------- collision queries ---------- */
+// A solid is a box square to the map, or (rot) a box turned by some angle: middle cx,cz, half width hw, from l0 to l1 along its own nose.
+const NEAR = { x: 0, z: 0 };
+function nearOn(s, x, z) { // the spot on the box closest to x,z
+  if (!s.rot) { NEAR.x = clamp(x, s.x0, s.x1); NEAR.z = clamp(z, s.z0, s.z1); return NEAR; }
+  const dx = x - s.cx, dz = z - s.cz, a = clamp(dx * s.c - dz * s.s, -s.hw, s.hw), b = clamp(dx * s.s + dz * s.c, s.l0, s.l1);
+  NEAR.x = s.cx + a * s.c + b * s.s; NEAR.z = s.cz - a * s.s + b * s.c; return NEAR;
+}
+function turnSolid(s, cx, cz, yaw) { // put a turned box somewhere; x0..z1 stay the square around it
+  const c = s.c = Math.cos(yaw), n = s.s = Math.sin(yaw), m = (s.l0 + s.l1) / 2, l = (s.l1 - s.l0) / 2, ex = Math.abs(c) * s.hw + Math.abs(n) * l, ez = Math.abs(n) * s.hw + Math.abs(c) * l; s.cx = cx; s.cz = cz;
+  s.x0 = cx + n * m - ex; s.x1 = cx + n * m + ex; s.z0 = cz + c * m - ez; s.z1 = cz + c * m + ez; return s;
+}
 function topAt(s, x, z) {
   if (!s.ramp) return s.tilt ? s.y1 + (x - (s.x0 + s.x1) / 2) * s.tilt.x + (z - (s.z0 + s.z1) / 2) * s.tilt.z : s.y1;
   const a = s.ramp;
@@ -498,7 +516,7 @@ function topAt(s, x, z) {
 function groundAt(x, y, z, r = CFG.radius * 0.7) {
   let h = -Infinity, hit = null;
   for (const s of World.solids) {
-    const cx = clamp(x, s.x0, s.x1), cz = clamp(z, s.z0, s.z1);
+    const q = nearOn(s, x, z), cx = q.x, cz = q.z;
     if ((x - cx) ** 2 + (z - cz) ** 2 > r * r) continue;
     const t = topAt(s, cx, cz);
     if (t <= y + CFG.step && t > h) { h = t; hit = s; }
@@ -526,12 +544,17 @@ function pushOut(p, r, h) {
   let n = null;
   for (const s of World.solids) {
     if (s.y0 >= p.y + h || s.y1 <= p.y + CFG.step) continue;
-    const cx = clamp(p.x, s.x0, s.x1), cz = clamp(p.z, s.z0, s.z1);
+    const q = nearOn(s, p.x, p.z), cx = q.x, cz = q.z;
     const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
     if (d2 >= r * r || topAt(s, cx, cz) <= p.y + CFG.step) continue;
+    World.touch = s;
     if (d2 > 1e-8) {
       const d = Math.sqrt(d2); n = { x: dx / d, z: dz / d };
       p.x = cx + n.x * r; p.z = cz + n.z * r;
+    } else if (s.rot) {
+      const ex = p.x - s.cx, ez = p.z - s.cz, a = ex * s.c - ez * s.s, b = ex * s.s + ez * s.c;
+      const f = [[a + s.hw, -s.c, s.s], [s.hw - a, s.c, -s.s], [b - s.l0, -s.s, -s.c], [s.l1 - b, s.s, s.c]].sort((u, v) => u[0] - v[0])[0];
+      p.x += f[1] * (f[0] + r); p.z += f[2] * (f[0] + r); n = { x: f[1], z: f[2] };
     } else {
       const f = [[p.x - s.x0, -1, 0], [s.x1 - p.x, 1, 0], [p.z - s.z0, 0, -1], [s.z1 - p.z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
       p.x += f[1] * (f[0] + r); p.z += f[2] * (f[0] + r); n = { x: f[1], z: f[2] };
@@ -552,11 +575,15 @@ function rayBlocked(a, b, forCamera) { // fraction along a->b of the first hit (
   }
   for (const s of World.solids) {
     if (s.ramp || (forCamera && s.noCam)) continue;
-    const lo = [s.x0, s.y0, s.z0], hi = [s.x1, s.y1, s.z1];
+    let lo = [s.x0, s.y0, s.z0], hi = [s.x1, s.y1, s.z1], O = o, D = d;
+    if (s.rot) { // look at it along its own sides
+      const x = o[0] - s.cx, z = o[2] - s.cz; lo = [-s.hw, s.y0, s.l0]; hi = [s.hw, s.y1, s.l1];
+      O = [x * s.c - z * s.s, o[1], x * s.s + z * s.c]; D = [d[0] * s.c - d[2] * s.s, d[1], d[0] * s.s + d[2] * s.c];
+    }
     let t0 = 0, t1 = best, ok = true;
     for (let i = 0; i < 3 && ok; i++) {
-      if (Math.abs(d[i]) < 1e-9) { if (o[i] < lo[i] || o[i] > hi[i]) ok = false; continue; }
-      let u = (lo[i] - o[i]) / d[i], v = (hi[i] - o[i]) / d[i];
+      if (Math.abs(D[i]) < 1e-9) { if (O[i] < lo[i] || O[i] > hi[i]) ok = false; continue; }
+      let u = (lo[i] - O[i]) / D[i], v = (hi[i] - O[i]) / D[i];
       if (u > v) [u, v] = [v, u];
       t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) ok = false;
     }
