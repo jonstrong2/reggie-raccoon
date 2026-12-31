@@ -230,7 +230,7 @@ function washer(x, y, z, a, tilt) { const g = boxGeo(2, 2.4, 2, 0); g.rotateX(ti
 
 /* ---------- moving parts ---------- */
 function floodlight(x, z, h, tx, tz) {
-  addPole(x, z, terrainAt(x, z), h, TX.tin, 0.3, false); const a = Math.atan2(tx - x, tz - z); for (const s of [-1.5, 0, 1.5]) paint(boxGeo(1.2, 1.3, 0.5, 0), 0xfff6d0, x + Math.cos(a) * s, h, z - Math.sin(a) * s, a); halo(x, h, z, 13, 0xffe6a0, 0.6); glowPool(lerp(x, tx, 0.6), 0.25, lerp(z, tz, 0.6), 38, 38, 0xffd890, 0.28);
+  addPole(x, z, terrainAt(x, z), h + 0.65, TX.tin, 0.3); const a = Math.atan2(tx - x, tz - z); for (const s of [-1.5, 0, 1.5]) paint(boxGeo(1.2, 1.3, 0.5, 0), 0xfff6d0, x + Math.cos(a) * s, h, z - Math.sin(a) * s, a); halo(x, h, z, 13, 0xffe6a0, 0.6); glowPool(lerp(x, tx, 0.6), 0.25, lerp(z, tz, 0.6), 38, 38, 0xffd890, 0.28);
   const L = Math.hypot(h, 26), m = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 9, L, 16, 1, true).translate(0, -L / 2, 0), new THREE.MeshBasicMaterial({ map: beamTex, color: 0xffe8b0, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.position.set(x, h, z);
   m.quaternion.setFromUnitVectors(new V3(0, -1, 0), new V3(tx - x, 0, tz - z).normalize().multiplyScalar(22).add(new V3(0, -h, 0)).normalize()); World.group.add(m);
 }

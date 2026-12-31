@@ -109,6 +109,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <tr><td>Swim</td><td colspan="2">tap jump to stroke, hold to kick; stick up dives, down climbs</td></tr>
     <tr><td>Leap out of water</td><td colspan="2">at the surface, pull down and jump</td></tr>
     <tr><td>Ride the lid: ollie, flip, grab, grind</td><td>A, X, B, Y (add the stick)</td><td>Space, J, K, L</td></tr>
+    <tr><td>Ride the lid: lip trick, manual</td><td>Hold Y at a ramp top, flick stick up down</td><td>Hold L, flick W S</td></tr>
     <tr><td>Ride the lid: spin, hop off</td><td>LB / RB, LT</td><td>Q / R, Shift</td></tr>
     <tr><td>Rollout</td><td colspan="2">jump as your dive lands</td></tr>
   </table>
@@ -4624,7 +4625,7 @@ function pollInput() {
   let x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
   let y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
   let camX = (k.KeyR ? 1 : 0) - (k.KeyQ ? 1 : 0), camY = 0;
-  let spin = camX, grab = !!k.KeyK, camR = 0;
+  let spin = camX, grab = !!k.KeyK, rail = !!k.KeyL, camR = 0;
   let jump = !!k.Space, crouch = !!(k.ShiftLeft || k.ShiftRight || k.KeyC);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = [...pads].find(p => p && p.connected);
@@ -4636,7 +4637,7 @@ function pollInput() {
     if (b.some(Boolean) || lx || ly || rx) Input.pad = true;
     x += lx + (b[15] ? 1 : 0) - (b[14] ? 1 : 0);
     y += -ly + (b[12] ? 1 : 0) - (b[13] ? 1 : 0);
-    camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; spin += (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camR = rx; grab = grab || b[1];
+    camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; spin += (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camR = rx; grab = grab || b[1]; rail = rail || b[3];
     if (edge(1)) Input.pressed.grab = true; if (edge(3)) Input.pressed.grind = true; if (edge(6) || edge(7)) Input.pressed.drop = true;
     jump = jump || b[0]; crouch = crouch || b[1] || b[6] || b[7];
     if (edge(0)) Input.pressed.jump = true;
@@ -4648,7 +4649,7 @@ function pollInput() {
     Input.prevPad = b;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
-  Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab;
+  Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab; Input.grindHeld = rail;
   Input.jumpHeld = jump; Input.crouchHeld = crouch;
 }
 
@@ -6277,7 +6278,7 @@ function updatePole(dt, inX, inZ) {
   P.climbAnim = (P.climbAnim || 0) + Math.abs(up) * dt * 11;
   placeOnPole();
   if (P.poleH >= top - 0.01 && up > 0.6) {
-    if (p.open) { P.set('handstand'); Sound.jump(); }
+    if (!p.roof) { P.set('handstand'); Sound.jump(); }        // nothing up there to climb onto: balance on top
     else {                                                // pull up over the gutter
       P.ledge = { s: p.roof, n: p.n, x: p.ex, z: p.ez, floor: 0 };
       P.climbTime = 0.45; P.climbFrom = P.pos.y; P.pole = null; P.set('climb'); Sound.jump();
@@ -8919,7 +8920,7 @@ function washer(x, y, z, a, tilt) { const g = boxGeo(2, 2.4, 2, 0); g.rotateX(ti
 
 /* ---------- moving parts ---------- */
 function floodlight(x, z, h, tx, tz) {
-  addPole(x, z, terrainAt(x, z), h, TX.tin, 0.3, false); const a = Math.atan2(tx - x, tz - z); for (const s of [-1.5, 0, 1.5]) paint(boxGeo(1.2, 1.3, 0.5, 0), 0xfff6d0, x + Math.cos(a) * s, h, z - Math.sin(a) * s, a); halo(x, h, z, 13, 0xffe6a0, 0.6); glowPool(lerp(x, tx, 0.6), 0.25, lerp(z, tz, 0.6), 38, 38, 0xffd890, 0.28);
+  addPole(x, z, terrainAt(x, z), h + 0.65, TX.tin, 0.3); const a = Math.atan2(tx - x, tz - z); for (const s of [-1.5, 0, 1.5]) paint(boxGeo(1.2, 1.3, 0.5, 0), 0xfff6d0, x + Math.cos(a) * s, h, z - Math.sin(a) * s, a); halo(x, h, z, 13, 0xffe6a0, 0.6); glowPool(lerp(x, tx, 0.6), 0.25, lerp(z, tz, 0.6), 38, 38, 0xffd890, 0.28);
   const L = Math.hypot(h, 26), m = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 9, L, 16, 1, true).translate(0, -L / 2, 0), new THREE.MeshBasicMaterial({ map: beamTex, color: 0xffe8b0, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.position.set(x, h, z);
   m.quaternion.setFromUnitVectors(new V3(0, -1, 0), new V3(tx - x, 0, tz - z).normalize().multiplyScalar(22).add(new V3(0, -h, 0)).normalize()); World.group.add(m);
 }
@@ -10022,7 +10023,8 @@ const Mood8 = {
 const SK = { g: 24, pipeG: 15, cruise: 11, push: 15.5, max: 21, refill: 20, capLimit: 50 };
 const MOVES = {   // by stick: none, left, right, up, down. [name, seconds, rolls, turns, tumbles]
   flip: [['LID FLIP', 0.42, 1, 0, 0], ['BIN SPIN', 0.42, 0, 1, 0], ['DUMPSTER FLIP', 0.6, 2, 0, 0], ['TRASH TUMBLE', 0.52, 0, 0, 1], ['RACCOON ROLL', 0.58, 1, 1, 0]],
-  grab: ['RIM GRAB', 'STINK GRAB', 'TAIL TUG', 'SUPER LID', 'BELLY SCRATCH'], grind: ['RAIL SCRAPE', 'GARBAGE GRIND', 'LID SLIDE', 'NOSE PICK', 'TAIL DRAG']
+  grab: ['RIM GRAB', 'STINK GRAB', 'TAIL TUG', 'SUPER LID', 'BELLY SCRATCH'], grind: ['RAIL SCRAPE', 'GARBAGE GRIND', 'LID SLIDE', 'NOSE PICK', 'TAIL DRAG'],
+  lip: ['LID STALL', 'LID STALL', 'LID STALL', 'DUMPSTER STAND', 'TAIL HANG']
 };
 const stickWay = () => { const x = Input.moveX, y = Input.moveY; return Math.hypot(x, y) < 0.5 ? 0 : Math.abs(x) > Math.abs(y) ? (x < 0 ? 1 : 2) : y > 0 ? 3 : 4; };
 const PAYOUT = [0, 1, 4, 8, 13, 20];
@@ -10060,7 +10062,7 @@ function mount() {
   P.sk.dead = deadCount(); Sound.appear(); Sound.double();
   HUD.toast(Input.pad ? 'A ollie, X flip, B grab, Y grind, LB / RB spin, LT hop off' : 'SPACE ollie, J flip, K grab, L grind, Q / R spin, SHIFT hop off', 7);
 }
-function unmount() { const P = Player; P.sk = null; lidBoard.visible = false; $('bal').style.display = 'none'; HUD.last = ''; }
+function unmount() { const P = Player; P.sk = null; reggie.legs[0].rotation.z = reggie.legs[1].rotation.z = 0; lidBoard.visible = false; $('bal').style.display = 'none'; HUD.last = ''; }
 function hopOff() { const P = Player, S = P.sk, it = World.board; if (S.combo.length) payOut(); World.board = null; unmount(); if (it) { const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > P.pos.y - 6 && !waterAt(P.pos.x, P.pos.z)) { dropBoard(it, P.pos.x, g, P.pos.z); it.drop.userData.wait = 1.2; } } P.set('air'); P.jumpType = 'single'; P.airT = 0; P.vel.y = 8; P.vel.x *= 0.5; P.vel.z *= 0.5; Sound.jump(); }
 function bail(why, dmg = 1) {
   const P = Player; if (!P.sk) return; const it = World.board; World.board = null; const c = P.sk.combo.length; unmount(); Sound.crash(); Sound.hurt(); HUD.hurt(); Cam.shake = 0.35; puff(P.pos.x, P.pos.y + 0.4, P.pos.z, 0xffd040, 22, 9); puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xc87818, 10, 6);
@@ -10105,22 +10107,22 @@ function rideSkate(dt) {
   const P = Player, S = P.sk, I = Input, W = World; if (I.pressed.drop || (!I.pad && I.pressed.crouch)) { hopOff(); return; }
   const water = W.waters.length && waterAt(P.pos.x, P.pos.z); if (water && water.y - P.pos.y > 0.7) { W.board = null; unmount(); P.set('air'); P.jumpType = 'fall'; P.airT = 1; return; }
   for (const k of ['flip', 'grab', 'grind', 'up', 'down', 'man']) S[k] += dt; if (I.pressed.attack && !I.pressed.grind) S.flip = 0; if (I.pressed.grab) S.grab = 0; if (I.pressed.grind) S.grind = 0;
-  if (I.moveY > 0.6) S.up = 0; if (I.moveY < -0.6) S.down = 0; if (S.up < 0.25 && S.down < 0.25 && S.up !== S.down) S.man = 0;   // flick up and down: balance on the edge
-  S.atk -= dt; if (I.pressed.jump) S.charge = 0.001; let pop = 0; if (S.charge > 0) { if (I.jumpHeld) S.charge += dt; else { pop = 9.2 + 4.6 * clamp(S.charge / 0.45, 0, 1); S.charge = 0; } }
+  if (I.moveY > 0.6) S.up = 0; if (I.moveY < -0.6) S.down = 0; if (S.up < 0.25 && S.down < 0.25 && S.up !== S.down) { S.man = 0; S.nose = S.up < S.down; }   // flick up and down: balance on the edge
+  S.atk -= dt; if (I.pressed.jump) S.charge = 0.001; let pop = 0; if (S.charge > 0) { if (I.jumpHeld) { S.charge += dt; if (S.charge >= 0.45 && S.charge - dt < 0.45) { S.full = 0.25; Sound.tone(1100, 1500, 0.07, 'triangle', 0.14); } } else { S.snap = 0.2; pop = 9.2 + 4.6 * clamp(S.charge / 0.45, 0, 1); S.charge = 0; } }
   const d = deadCount(); if (d > S.dead) { for (let i = S.dead; i < d; i++) addTrick('BONK'); if (S.mode === 'air' || S.mode === 'vert') P.vel.y = Math.max(P.vel.y, 7); } S.dead = d;
   S.lean += (I.moveX - S.lean) * Math.min(1, 9 * dt);
-  if (S.mode === 'ground') skateGround(dt, pop); else if (S.mode === 'pipe') skatePipe(dt, pop); else if (S.mode === 'grind') skateGrind(dt, pop); else skateAir(dt);
+  if (S.mode === 'ground') skateGround(dt, pop); else if (S.mode === 'pipe') skatePipe(dt, pop); else if (S.mode === 'grind') skateGrind(dt, pop); else if (S.mode === 'lip') skateLip(dt, pop); else skateAir(dt);
   if (P.state !== 'skate' || !P.sk) return;
-  if (S.trick || S.mode === 'grind' || S.manual || S.atk > 0 || (S.spin && I.spin)) P.whipT = 0.12; else P.whipT = 0;   // any trick hits like a tail whip
-  $('bal').style.display = S.mode === 'grind' || S.manual ? 'block' : 'none'; if (S.mode === 'grind' || S.manual) $('needle').style.left = 50 + S.bal * 46 + '%';
+  const wobbly = S.mode === 'grind' || S.mode === 'lip' || S.manual; if (S.trick || wobbly || S.atk > 0 || (S.spin && I.spin)) P.whipT = 0.12; else P.whipT = 0;   // any trick hits like a tail whip
+  $('bal').style.display = wobbly ? 'block' : 'none'; if (wobbly) $('needle').style.left = 50 + S.bal * 46 + '%';
   if (W.kill ? W.kill(P.pos) : P.pos.y < -5 && Game.where === 'level') { unmount(); W.board = null; Game.die(true); }
 }
 function skateGround(dt, pop) {
   const P = Player, S = P.sk, I = Input, W = World, was = P.pos.y;
-  if (S.manual) { S.manT += dt; S.bal += (S.bal * 1.5 + S.tip) * dt + I.moveY * 2.4 * dt; S.v = Math.max(5, S.v - 1.6 * dt); S.grace = 0.3; if (Math.abs(S.bal) > 1) { bail('Tipped over!'); return; } if (S.manT > 3 || S.v <= 5) S.manual = false; }
+  if (S.manual) { S.manT += dt; S.bal += (S.bal * (1.4 + S.manT * 0.25) + S.tip) * dt + I.moveY * 2.4 * dt; S.v = Math.max(5, S.v - dt); S.grace = 0.45; if (Math.abs(S.bal) > 1) { bail('Tipped over!'); return; } if (S.manT > 6 || S.v <= 5) S.manual = false; }
   else {
     const top = I.moveY > 0.2 ? SK.push : SK.cruise; if (I.moveY < -0.3) S.v = Math.max(0, S.v - 24 * dt); else if (S.v < top && (S.v > 1 || I.moveY > 0.2)) S.v = Math.min(top, S.v + 13 * dt); else if (S.v > top) S.v -= 2.6 * dt;
-    if (S.combo.length) { if (S.man < 0.35) { S.manual = true; S.manT = 0; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.3 : 0.3; addTrick('TIPPY LID'); } else if ((S.grace -= dt) <= 0) payOut(); }
+    if (S.combo.length) { if (S.man < 0.35 || S.keep) { S.keep = false; S.man = 9; S.manual = true; S.manT = 0; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.3 : 0.3; addTrick(S.nose ? 'TIPPY TOES' : 'TIPPY LID'); } else if ((S.grace -= dt) <= 0) payOut(); }
   }
   P.yaw -= I.moveX * (S.manual ? 1.2 : 2.9 - S.v * 0.05) * dt; const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), sl = slopeAt(P.pos.x, P.pos.z), onLand = !P.ground; if (onLand && !S.onPipe) S.v = clamp(S.v - (sl.x * fx + sl.z * fz) * 11 * dt, 0, SK.max);
   if (pop) { P.vel.set(fx * S.v, pop + clamp(S.climb || 0, 0, 5), fz * S.v); takeOff(); Sound.jump(); return; }
@@ -10147,9 +10149,10 @@ function skatePipe(dt, pop) {
   const P = Player, S = P.sk, q = S.pipe, I = Input; let v = Math.hypot(S.vs, S.vu); const t = Math.atan2(S.vu, S.vs) + I.moveX * 1.9 * dt; S.vs = v * Math.cos(t); S.vu = v * Math.sin(t);
   S.vs -= SK.pipeG * Math.sin(S.a) * dt; if (I.moveY > 0.2 && S.a < 0.9 && Math.abs(S.vs) < SK.push) S.vs += Math.sign(S.vs) * 9 * dt;
   if (pop) { if (S.a > 0.6 && S.vs > 0) { S.vs += pop * 0.42; Sound.jump(); } else { place(); const c = Math.cos(S.a), s = Math.sin(S.a); P.vel.set(-q.nx * S.vs * c + q.nx * s * pop * 0.5 + q.rx * S.vu, S.vs * s + pop * c, -q.nz * S.vs * c + q.nz * s * pop * 0.5 + q.rz * S.vu); P.yaw = Math.atan2(P.vel.x, P.vel.z); S.v = Math.hypot(P.vel.x, P.vel.z); takeOff(); Sound.jump(); return; } }
-  S.a += S.vs / q.R * dt; S.uPos += S.vu * dt; if (S.combo.length && (S.grace -= dt) <= 0) payOut(); S.v = Math.hypot(S.vs, S.vu);
+  S.a += S.vs / q.R * dt; S.uPos += S.vu * dt; S.grace = 0.6; if (S.vs < 0 && S.man < 0.35) S.keep = true;   // a combo stays alive on the ramp: flick on the way down and he rolls out balancing
+  S.v = Math.hypot(S.vs, S.vu);
   if (S.a <= 0) { S.a = 0; place(); const vx = -q.nx * S.vs + q.rx * S.vu, vz = -q.nz * S.vs + q.rz * S.vu; P.pos.x += q.nx * 0.05; P.pos.z += q.nz * 0.05; P.pos.y = terrainAt(P.pos.x, P.pos.z); P.yaw = Math.atan2(vx, vz); S.mode = 'ground'; S.pipe = null; S.climb = 0; S.v = Math.min(SK.max, Math.hypot(vx, vz)); return; }
-  if (S.a >= Math.PI / 2) { S.a = Math.PI / 2; S.mode = 'vert'; S.spin = 0; S.high = 0; S.turned = false; P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, q.y0 + q.R, q.z + q.nz * 0.16 + q.rz * S.uPos); P.vel.set(q.rx * S.vu, S.vs, q.rz * S.vu); Sound.whip(); return; }
+  if (S.a >= Math.PI / 2) { S.a = Math.PI / 2; S.mode = 'vert'; S.spin = 0; S.high = 0; S.turned = false; P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, q.y0 + q.R, q.z + q.nz * 0.16 + q.rz * S.uPos); P.vel.set(q.rx * S.vu, S.vs, q.rz * S.vu); S.trick = null; if (S.grind < 0.4 || I.grindHeld) lipOrGrind(); else Sound.whip(); return; }
   if (Math.abs(S.uPos) > q.hw) { place(); const c = Math.cos(S.a); P.vel.set(-q.nx * S.vs * c + q.rx * S.vu, S.vs * Math.sin(S.a), -q.nz * S.vs * c + q.rz * S.vu); P.yaw = Math.atan2(P.vel.x, P.vel.z); P.pos.x += q.rx * Math.sign(S.uPos) * 0.5; P.pos.z += q.rz * Math.sign(S.uPos) * 0.5; S.v = Math.hypot(P.vel.x, P.vel.z); takeOff(); return; }
   place();
   function place() { const s = Math.sin(S.a), c = Math.cos(S.a), d2 = q.R * (1 - s); P.pos.set(q.x + q.nx * d2 + q.rx * S.uPos, q.y0 + q.R * (1 - c), q.z + q.nz * d2 + q.rz * S.uPos); P.vel.set(-q.nx * S.vs * c + q.rx * S.vu, S.vs * s, -q.nz * S.vs * c + q.rz * S.vu); S.n.set(q.nx * s, c, q.nz * s); S.phi = turnToward(S.phi, Math.atan2(S.vu, S.vs), 11 * dt); pipeFace(); }
@@ -10183,11 +10186,25 @@ function skateAir(dt) {
   }
 }
 function tryGrind() {
-  const P = Player, S = P.sk; if (P.vel.y > 5 || S.trick) return false; let best = null, bd = 1.7;
+  const P = Player, S = P.sk; if (P.vel.y > 5 || S.trick) return false; if (S.mode === 'vert') { const y = P.pos.y - S.pipe.y0 - S.pipe.R; if (y > 1.5) return false; lipOrGrind(); return true; } let best = null, bd = 1.7;
   for (const w of World.wires) { const dx = w.x1 - w.x0, dz = w.z1 - w.z0, L = Math.hypot(dx, dz), t = clamp(((P.pos.x - w.x0) * dx + (P.pos.z - w.z0) * dz) / (L * L), 0, 1), d = Math.hypot(P.pos.x - w.x0 - dx * t, P.pos.z - w.z0 - dz * t), y = P.pos.y - w.y; if (d < bd && y > -0.7 && y < 1.5) { bd = d; best = { w, L, t: t * L, x: dx / L, z: dz / L }; } }
   if (!best) return false; const side = P.vel.x * best.x + P.vel.z * best.z, back = side < 0 || (Math.abs(side) < 0.5 && I0() < 0); S.rail = best; S.dir = back ? -1 : 1; S.v = clamp(Math.max(Math.abs(side), S.v * 0.8), 8, SK.max); S.grind = 9; const near = Math.round(S.spin / Math.PI); if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.way = stickWay(); addTrick(MOVES.grind[S.way]); S.mode = 'grind'; S.pipe = null; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.26 : 0.26; S.clang = 0; Sound.tone(900, 500, 0.12, 'square', 0.12); return true;
 }
 const I0 = () => Input.moveX;
+// at the top of a ramp: going sideways he grinds the edge, going straight up he balances on it for as long as the button is held
+function lipOrGrind() {
+  const P = Player, S = P.sk, w = stickWay(), q = S.pipe, near = Math.round(S.spin / Math.PI);
+  if (Math.abs(S.vu) > 3.5 || w === 1 || w === 2) { const u = S.uPos; P.vel.set(q.rx * S.vu, 0, q.rz * S.vu); if (Math.abs(S.vu) < 1) S.vu = w === 1 ? -1 : 1; P.vel.x = q.rx * S.vu; P.vel.z = q.rz * S.vu; P.pos.y = q.y0 + q.R; S.uPos = u; S.mode = 'air'; if (tryGrind()) return; }
+  if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.mode = 'lip'; S.way = w; S.lipT = 0; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.22 : 0.22; S.grind = 9; S.vu = 0; P.vel.set(0, 0, 0); addTrick(MOVES.lip[w]); Sound.tone(700, 420, 0.1, 'square', 0.12); Sound.land(); puff(P.pos.x, q.y0 + q.R, P.pos.z, 0xffd860, 6, 4);
+}
+function skateLip(dt, pop) {
+  const P = Player, S = P.sk, q = S.pipe; S.lipT += dt; S.grace = 0.6; S.bal += (S.bal * (1 + S.lipT * 0.35) + S.tip) * dt + Input.moveX * 2.4 * dt;
+  P.pos.set(q.x + q.nx * 0.05 + q.rx * S.uPos, q.y0 + q.R + 0.05, q.z + q.nz * 0.05 + q.rz * S.uPos); P.vel.set(0, 0, 0); P.yaw = q.yaw; S.n.set(0, 1, 0); S.f.set(-q.nx, 0, -q.nz);
+  if (S.lipT > 1.5 && S.lipT - dt <= 1.5) addTrick('HANG TIME');
+  if (Math.abs(S.bal) > 1) { bail('Lost your balance!'); if (P.state === 'hurt') P.vel.set(q.nx * 5, 5, q.nz * 5); return; }
+  if (pop) { S.mode = 'vert'; P.vel.set(0, pop * 0.85, 0); S.phi = 0; Sound.jump(); }                    // spring back up for another trick
+  else if (!Input.grindHeld && S.lipT > 0.35) { S.mode = 'pipe'; S.a = Math.PI / 2 - 0.001; S.vs = -4; S.phi = Math.PI; Sound.land(); }   // drop back in
+}
 function skateGrind(dt, pop) {
   const P = Player, S = P.sk, r = S.rail, w = r.w; r.t += S.dir * S.v * dt; S.v = Math.max(7, S.v - 0.8 * dt); S.grace = 0.45; P.yaw = Math.atan2(r.x * S.dir, r.z * S.dir); S.n.set(0, 1, 0); S.f.set(r.x * S.dir, 0, r.z * S.dir);
   S.bal += (S.bal * 1.2 + S.tip) * dt + Input.moveX * 2.4 * dt; P.pos.set(w.x0 + r.x * r.t, w.y + 0.04, w.z0 + r.z * r.t); P.vel.set(r.x * S.dir * S.v, 0, r.z * S.dir * S.v); if (Math.random() < dt * 40) puff(P.pos.x, P.pos.y, P.pos.z, 0xffd860, 1, 4); S.clang -= dt; if (S.clang < 0) { S.clang = 0.09; Sound.noise(0.1, 2600, 0.1); }
@@ -10200,19 +10217,29 @@ const SKM = new THREE.Matrix4(), SKQ = new THREE.Quaternion(), SKE = new THREE.E
 function poseSkate(dt) {
   const P = Player, S = P.sk, R = reggie; if (!S || P.state !== 'skate') { lidBoard.visible = false; return; }
   const up = S.n, f = S.f.clone().addScaledVector(up, -S.f.dot(up)).normalize(), side = new V3().crossVectors(up, f), T = S.trick, air = S.mode === 'air' || S.mode === 'vert'; S.stance += clamp(angDiff(0, S.stance), -2.5 * dt, 2.5 * dt);
-  const q = R.root.quaternion.setFromRotationMatrix(SKM.makeBasis(side, up, f)); q.multiply(SKQ.setFromAxisAngle(new V3(0, 1, 0), S.spin + S.stance)); if (!air) q.multiply(SKQ.setFromAxisAngle(new V3(0, 0, 1), S.mode === 'grind' ? S.bal * -0.6 : S.lean * 0.22)); if (S.manual) q.multiply(SKQ.setFromAxisAngle(new V3(1, 0, 0), -0.32 + S.bal * 0.3));
-  let hip = 0.62, bx = 0.25, knee = -0.55, aA = -0.4, aB = -0.4, out = 1.05, lift = 0.17, by = 1.25, bz = 0;
-  if (S.charge > 0) { hip = 0.44; bx = 0.55; knee = -1.1; out = 0.8; } if (air) { hip = 0.6; knee = -0.8; out = 1.45; }
+  const q = R.root.quaternion.setFromRotationMatrix(SKM.makeBasis(side, up, f)); q.multiply(SKQ.setFromAxisAngle(new V3(0, 1, 0), S.spin + S.stance)); if (!air) q.multiply(SKQ.setFromAxisAngle(new V3(0, 0, 1), S.mode === 'grind' ? S.bal * -0.6 : S.lean * 0.22)); if (S.manual) q.multiply(SKQ.setFromAxisAngle(new V3(1, 0, 0), (S.nose ? 0.32 : -0.32) + S.bal * 0.3));
+  let hip = 0.62, bx = 0.25, knee = -0.55, aA = -0.4, aB = -0.4, out = 1.05, lift = 0.17, by = 1.25, bz = 0, wide = 0.12, base = P.pos;
+  if (air) { hip = 0.6; knee = -0.8; out = 1.45; }
   lidBoard.visible = true; lidBoard.position.copy(P.pos).addScaledVector(up, 0.14); lidBoard.quaternion.copy(q);
   if (T && T.kind === 'flip') { const k = Math.min(1, T.t / T.m[1]), e = smooth(k); lift += Math.sin(k * Math.PI) * 0.75; knee = -1.5; out = 1.7; lidBoard.quaternion.multiply(SKQ.setFromEuler(SKE.set(e * T.m[4] * 6.283, e * T.m[3] * 6.283, e * T.m[2] * 6.283))); }
   else if (T) { hip = 0.42; knee = -1.45; bx = 0.95; out = 0.3; const w = T.w; aA = w === 1 ? -2.7 : -0.9; aB = w === 2 ? -2.7 : w === 4 ? -2.9 : -0.9; if (w === 3) { bx = 1.4; hip = 0.75; knee = 0.1; aA = aB = -2.4; } if (w === 4) { bx = -0.5; } if (w === 1) bz = 0.4; if (w === 2) bz = -0.4; }
+  else if (S.mode === 'lip') {
+    bz = S.bal * 0.5; if (S.way === 3) { base = P.pos.clone(); base.y += 2.5; up.set(0, -1, 0); side.crossVectors(up, f); q.setFromRotationMatrix(SKM.makeBasis(side, up, f)).multiply(SKQ.setFromAxisAngle(new V3(0, 0, 1), S.bal * 0.6)); lidBoard.position.copy(base).addScaledVector(up, 0.14); lidBoard.quaternion.copy(q); hip = 0.72; knee = 0; bx = 0; by = 0; out = 0.15; aA = aB = -3.05; wide = 0.2 + Math.sin(Game.time * 5) * 0.12; }
+    else if (S.way === 4) { q.multiply(SKQ.setFromAxisAngle(new V3(1, 0, 0), -0.75)); lidBoard.quaternion.copy(q); hip = 0.45; bx = 0.7; knee = -0.9; aA = -2.9; out = 0.5; wide = 0.5; }
+    else { hip = 0.42; bx = 0.5; out = 1.6; wide = 0.75; }
+  }
   else if (S.mode === 'grind') { out = 1.5; hip = 0.52; knee = -0.9; if (S.way === 2) lidBoard.quaternion.multiply(SKQ.setFromAxisAngle(new V3(0, 0, 1), 0.3)); if (S.way > 2) lidBoard.quaternion.multiply(SKQ.setFromAxisAngle(new V3(1, 0, 0), S.way === 3 ? 0.35 : -0.35)); bz = S.bal * 0.5; }
-  R.root.position.copy(P.pos).addScaledVector(up, lift); const k = 1 - Math.exp(-16 * dt), b = R.body; b.position.y = lerp(b.position.y, hip, k); b.rotation.set(lerp(b.rotation.x % 6.283, bx, k), lerp(b.rotation.y % 6.283, by, k), lerp(b.rotation.z, bz, k)); R.head.rotation.y = -by * 0.8;
-  R.legs[0].rotation.x = lerp(R.legs[0].rotation.x, knee, k); R.legs[1].rotation.x = lerp(R.legs[1].rotation.x, knee * 0.8, k); R.arms[0].rotation.x = lerp(R.arms[0].rotation.x, aA, k); R.arms[1].rotation.x = lerp(R.arms[1].rotation.x, aB, k); R.arms[0].rotation.z = lerp(R.arms[0].rotation.z, -out, k); R.arms[1].rotation.z = lerp(R.arms[1].rotation.z, out, k); R.root.visible = true;
-  if (boardGlow) { const c = Math.min(6, S.combo.length); boardGlow.material.opacity = 0.35 + c * 0.1; boardGlow.scale.setScalar(3 + c * 0.7); if (c > 1 && Math.random() < dt * c * 7) puff(P.pos.x, P.pos.y + 0.2, P.pos.z, 0xffd040, 1, 3); }
+  // winding up: he sinks lower and lower, arms swing back, the lid brightens, and he trembles once it is as high as it goes
+  S.snap = Math.max(0, (S.snap || 0) - dt); S.full = Math.max(0, (S.full || 0) - dt); const wind = S.charge > 0 && !T ? smooth(clamp(S.charge / 0.45, 0, 1)) : 0;
+  if (wind) { const w = 0.35 + wind * 0.65; hip = lerp(hip, 0.27, w); bx = lerp(bx, 0.85, w); knee = lerp(knee, -0.5, w); wide = lerp(wide, 1.0, w); out = lerp(out, 0.7, w); aA = aB = lerp(-0.4, 1.0, w); if (wind >= 1) bz += Math.sin(Game.time * 60) * 0.035; }
+  else if (S.snap > 0 && !T && air) { hip = 0.8; knee = 0; bx = -0.1; out = 2.5; aA = aB = 0; }
+  lidBoard.scale.setScalar(1 + S.full * 0.7);
+  R.root.position.copy(base).addScaledVector(up, lift); const k = 1 - Math.exp(-(S.snap > 0 ? 34 : 16) * dt), b = R.body; b.position.y = lerp(b.position.y, hip, k); b.rotation.set(lerp(b.rotation.x % 6.283, bx, k), lerp(b.rotation.y % 6.283, by, k), lerp(b.rotation.z, bz, k)); R.head.rotation.y = -by * 0.8;
+  R.legs[0].rotation.x = lerp(R.legs[0].rotation.x, knee, k); R.legs[1].rotation.x = lerp(R.legs[1].rotation.x, knee * 0.8, k); R.arms[0].rotation.x = lerp(R.arms[0].rotation.x, aA, k); R.arms[1].rotation.x = lerp(R.arms[1].rotation.x, aB, k); R.arms[0].rotation.z = lerp(R.arms[0].rotation.z, -out, k); R.arms[1].rotation.z = lerp(R.arms[1].rotation.z, out, k); R.legs[0].rotation.z = lerp(R.legs[0].rotation.z, -wide, k); R.legs[1].rotation.z = lerp(R.legs[1].rotation.z, wide, k); R.root.visible = true;
+  if (boardGlow) { const c = Math.min(6, S.combo.length); boardGlow.material.opacity = Math.min(1, 0.35 + c * 0.1 + wind * 0.35); boardGlow.scale.setScalar(3 + c * 0.7 + wind * 1.3 + S.full * 8); if (c > 1 && Math.random() < dt * c * 7) puff(P.pos.x, P.pos.y + 0.2, P.pos.z, 0xffd040, 1, 3); }
 }
 function skateCamera(dt) {
-  const P = Player, S = P.sk; if (Cam.idle < 0.6) return; const ramp = S.mode === 'vert' || (S.mode === 'pipe' && !(S.vs < 0 && S.a < 0.8)), way = ramp ? S.pipe.yaw : P.yaw; Cam.yaw += angDiff(way, Cam.yaw) * Math.min(1, (ramp ? 3 : 4.2) * dt); Cam.pitch += ((S.mode === 'vert' ? 0.12 : 0.27) - Cam.pitch) * Math.min(1, 3 * dt);
+  const P = Player, S = P.sk; if (Cam.idle < 0.6) return; const ramp = S.mode === 'vert' || S.mode === 'lip' || (S.mode === 'pipe' && !(S.vs < 0 && S.a < 0.8)), way = ramp ? S.pipe.yaw : P.yaw; Cam.yaw += angDiff(way, Cam.yaw) * Math.min(1, (ramp ? 3 : 4.2) * dt); Cam.pitch += ((S.mode === 'vert' ? 0.12 : 0.27) - Cam.pitch) * Math.min(1, 3 * dt);
 }
 
 /* ---------- something to hit: blow-up dummies that get back up ---------- */

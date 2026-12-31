@@ -217,7 +217,7 @@ function updatePole(dt, inX, inZ) {
   P.climbAnim = (P.climbAnim || 0) + Math.abs(up) * dt * 11;
   placeOnPole();
   if (P.poleH >= top - 0.01 && up > 0.6) {
-    if (p.open) { P.set('handstand'); Sound.jump(); }
+    if (!p.roof) { P.set('handstand'); Sound.jump(); }        // nothing up there to climb onto: balance on top
     else {                                                // pull up over the gutter
       P.ledge = { s: p.roof, n: p.n, x: p.ex, z: p.ez, floor: 0 };
       P.climbTime = 0.45; P.climbFrom = P.pos.y; P.pole = null; P.set('climb'); Sound.jump();
