@@ -23,49 +23,73 @@ TX.shaft = canvasTex(32, 64, g => { const im = g.createImageData(32, 64); for (l
 TX.seaRock = canvasTex(64, 64, g => { speckle(g, 64, 64, '#a89aa4', ['#968892', '#b8aab2', '#857884', '#c4b8bc'], 520, 3); for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(70,52,72,.2)'; g.fillRect(0, i * 9 + srand() * 5, 64, 1 + srand() * 2); } });
 
 /* ---------- the shape of it ---------- */
-const BAY = { mouth: 0.4, water: -0.4, tide0: 98, tide1: 138, light: [78, -58], hole: [4, -10] };   // half the opening (45 degrees in all), sea level, where the current starts and wins
-const bayTurn = (x, z) => Math.atan2(x, -z);
+const BAY = { mouth: 0.4, len: 45, water: -0.4, tide0: 98, tide1: 138, light: [80, -104], top: 43, hole: [12, -26], ship: [-36, -58] };   // half the opening (45 degrees in all), the straight stretch in the middle, sea level, where the current starts and wins
+const bayZ = z => z > 0 ? z : z > -BAY.len ? 0 : z + BAY.len;                                       // two half circles with a straight stretch between them
+const bayTurn = (x, z) => Math.atan2(x, -bayZ(z)), bayRad = (x, z) => Math.hypot(x, bayZ(z));
 const bayShore = a => 75 + 4 * Math.sin(a * 3 + 1) + 2.4 * Math.sin(a * 7);
-const bayWall = a => 126 + 4 * Math.sin(a * 5 + 2) + 2.5 * Math.sin(a * 11);                      // the band between shore and wall is kept wide for paths
+const bayWall = a => 126 + 4 * Math.sin(a * 5 + 2) + 2.5 * Math.sin(a * 11);
 const along = (t, p) => { for (let i = 1; i < p.length; i++) if (t <= p[i][0]) return lerp(p[i - 1][1], p[i][1], (t - p[i - 1][0]) / (p[i][0] - p[i - 1][0])); return p[p.length - 1][1]; };
-const SOFT = [[-46, 7], [-26, 4.6], [-12, 2.2], [0, 0], [10, -3], [22, -8], [30, -11], [42, -26], [75, -31]], STEEP = [[-46, 12], [-8, 9.5], [-3, 6], [0, 0], [3, -6], [14, -10], [19, -24], [75, -31]];
-const bayHeight = (x, z) => { const r = Math.hypot(x, z), a = bayTurn(x, z), w = bayWall(a); return bayLand(x, z) + (r > w ? 100 * smooth((r - w) / 10) * smooth((Math.abs(a) - BAY.mouth) / 0.13) : 0); };
+const COVE = [[-46, 9], [-26, 4.6], [-12, 2.2], [0, 0], [10, -3], [22, -8], [30, -11], [42, -26], [75, -31]], STEEP = [[-46, 12], [-8, 9.5], [-3, 6], [0, 0], [3, -6], [14, -10], [19, -24], [75, -31]], SHELF = [[-46, 12], [-34, 9], [-17, 1.9], [0, 0.7], [2.5, -1], [5, -5], [14, -10], [19, -24], [75, -31]];
+// the walk up the ridge: x, z, height
+const RIDGE = [[44, 76, 3], [70, 59, 7], [98, 40, 13], [106, 28, 14], [107, 21, 20], [92, 4, 24], [87, -12, 25.5], [87, -26, 27], [104, -42, 32], [95, -57, 36], [89, -72, 37], [87, -84, 39], [80, -98, 43]];
+const TIDEPOOLS = [[-84, 24, 5], [-86, 4, 6], [-82, -16, 4.6]];
+const CUTS = [{ z: -12, w: 7.5, x: 109, y: -7 }, { z: -70, w: 7.5, x: 116, y: -7 }, { z: 42, w: 6, x: -110, y: -6 }];   // where the sea has bitten into the land: under the stacks, under the bridge, and the cave in the west
+const bayHeight = (x, z) => { const h = bayGrid(x, z), r = bayRad(x, z), a = bayTurn(x, z), w = bayWall(a); return h + (r > w ? 100 * smooth((r - w) / 10) * smooth((Math.abs(a) - BAY.mouth) / 0.13) : 0); };
 function bayLand(x, z) { // without the wall
-  const r = Math.hypot(x, z), a = bayTurn(x, z), q = Math.abs(a), d = Math.max(-46, bayShore(a) - r), m = smooth((q - BAY.mouth) / 0.13), b = smooth((q - 1.5) / 0.5);
-  let h = lerp(-32 - Math.max(0, r - 74) * 0.12, lerp(along(d, STEEP), along(d, SOFT), b), r < 40 ? 1 : m);
-  h += 34 * smooth((27 - Math.hypot(x - BAY.light[0], z - BAY.light[1])) / 15) * m;                // the lighthouse stands on this
+  const r = bayRad(x, z), a = bayTurn(x, z), q = Math.abs(a), d = Math.max(-46, bayShore(a) - r), m = smooth((q - BAY.mouth) / 0.13), cove = smooth((q - 2.62) / 0.2), west = a < 0 ? smooth((2.35 - q) / 0.25) * smooth((q - 1.1) / 0.25) : 0;
+  const rock = lerp(along(d, STEEP), along(d, SHELF), west); let h = lerp(-32 - Math.max(0, r - 74) * 0.12, lerp(rock, along(d, COVE), cove), r < 40 ? 1 : m);
+  if (x > 20 && z < 90) { // the ridge: rock down to the bay on one side, broken rock up to the wall on the other
+    let best = 1e9, H = 0, out = 0; for (let i = 1; i < RIDGE.length; i++) { const A = RIDGE[i - 1], B = RIDGE[i], dx = B[0] - A[0], dz = B[1] - A[1], t = clamp(((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz), 0, 1), px = A[0] + dx * t, pz = A[1] + dz * t, e = Math.hypot(x - px, z - pz); if (e < best) { best = e; H = lerp(A[2], B[2], t); out = r - bayRad(px, pz); } }
+    const far = Math.max(0, best - 5.5); H += out > 0 ? Math.min(9, far * 1.5) * (0.8 + 0.2 * Math.sin(x * 0.4 + z * 0.3)) : -far * 2.3;
+    H = Math.max(H, BAY.top - Math.max(0, Math.hypot(x - BAY.light[0], z - BAY.light[1]) - 15) * 2.3);
+    if (Math.hypot(x - BAY.light[0], z - BAY.light[1]) < 15) H = BAY.top;                              // flat, for the lighthouse
+    h = Math.max(h, H * Math.min(1, m * 1.5) - (1 - m) * 40);
+  }
+  for (const [px, pz, pr] of TIDEPOOLS) h -= 3.6 * smooth((pr - Math.hypot(x - px, z - pz)) / 3);
+  for (const c of CUTS) if (x * c.x > 0) h = Math.min(h, c.y + Math.max(0, Math.abs(z - c.z) - c.w, Math.abs(x) - Math.abs(c.x)) * 12);
+  h = lerp(h, -30, smooth((17 - Math.abs(x - BAY.ship[0])) / 6) * smooth((33 - Math.abs(z - BAY.ship[1])) / 7));   // a level bed for the wreck
   h -= 34 * smooth((1.3 - Math.hypot((x - BAY.hole[0]) / 25, (z - BAY.hole[1]) / 19)) / 0.6);       // and this goes all the way down
   h += 0.9 * Math.sin(x * 0.17) * Math.cos(z * 0.21) * smooth((-h - 5) / 8);
   return h;
 }
+// He stands on exactly the triangles you see: both come out of this grid.
+const GRID = { s: 3, x0: -49, x1: 49, z0: -90, z1: 48, h: null };
+function gridFill() { if (GRID.h) return; const w = GRID.x1 - GRID.x0 + 1, d = GRID.z1 - GRID.z0 + 1; GRID.w = w; GRID.h = new Float32Array(w * d); for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) GRID.h[k * w + i] = bayLand((i + GRID.x0) * GRID.s, (k + GRID.z0) * GRID.s); }
+function bayGrid(x, z) {
+  const S = GRID.s, u = clamp(x / S - GRID.x0, 0, GRID.x1 - GRID.x0 - 0.001), v = clamp(z / S - GRID.z0, 0, GRID.z1 - GRID.z0 - 0.001), i = u | 0, k = v | 0, a = u - i, b = v - k, H = GRID.h, n = k * GRID.w + i, p = H[n], q = H[n + GRID.w + 1];
+  return a > b ? p + (H[n + 1] - p) * a + (q - H[n + 1]) * b : p + (H[n + GRID.w] - p) * b + (q - H[n + GRID.w]) * a;
+}
 function bayGround() {
-  const ch = new Map(), S = 4, at = (x, z) => { const h = bayLand(x, z), gx = (bayLand(x + 1, z) - bayLand(x - 1, z)) / 2, gz = (bayLand(x, z + 1) - bayLand(x, z - 1)) / 2, l = Math.hypot(gx, 1, gz); return [x, h, z, -gx / l, 1 / l, -gz / l]; }, memo = new Map(), pt = (i, k) => { const id = i * 1000 + k; if (!memo.has(id)) memo.set(id, at(i * S, k * S)); return memo.get(id); };
-  for (let i = -35; i < 35; i++) for (let k = -64; k < 35; k++) {
-    const x = (i + 0.5) * S, z = (k + 0.5) * S, r = Math.hypot(x, z), a = Math.abs(bayTurn(x, z)); if (r > 141 && a > 0.62) continue;
-    const v = [pt(i, k), pt(i + 1, k), pt(i + 1, k + 1), pt(i, k + 1)], y = (v[0][1] + v[2][1]) / 2, ny = (v[0][4] + v[2][4]) / 2; if (r > bayWall(bayTurn(x, z)) + 9 && a > BAY.mouth + 0.1) continue;   // from here on it is the cliff's business
-    const tex = ny < 0.72 ? TX.seaRock : y < 2 && y > -45 ? TX.sand : y < 0 ? TX.seaRock : TX.lawn, o = chunkOf(ch, tex, Math.floor((i + 35) / 18) + ',' + Math.floor((k + 64) / 20));
-    for (const j of [0, 2, 1, 0, 3, 2]) { const p = v[j], dp = clamp(-p[1] / 62, 0, 1), up = p[1] > 0 ? 1 : 0, warm = up * clamp(-p[5], 0, 1) * 0.5, n = (tex === TX.lawn ? 0.66 : 1) * (0.92 + 0.08 * Math.sin(p[0] * 1.3 + p[2] * 0.9)); o.pos.push(p[0], p[1], p[2]); o.nor.push(p[3], p[4], p[5]); ny < 0.72 ? o.uv.push((p[0] + p[2]) / 9, p[1] / 9) : o.uv.push(p[0] / 8, p[2] / 8); o.col.push(n * (0.82 + warm) * (1 - 0.72 * dp), n * (0.74 + warm * 0.4) * (1 - 0.42 * dp), n * 0.86 * (1 - 0.1 * dp)); }
+  gridFill(); const ch = new Map(), S = GRID.s, H = (i, k) => GRID.h[(clamp(k, GRID.z0, GRID.z1) - GRID.z0) * GRID.w + clamp(i, GRID.x0, GRID.x1) - GRID.x0], pt = (i, k) => { const gx = (H(i + 1, k) - H(i - 1, k)) / (2 * S), gz = (H(i, k + 1) - H(i, k - 1)) / (2 * S), l = Math.hypot(gx, 1, gz); return [i * S, H(i, k), k * S, -gx / l, 1 / l, -gz / l]; };
+  for (let i = GRID.x0; i < GRID.x1; i++) for (let k = GRID.z0; k < GRID.z1; k++) {
+    const x = (i + 0.5) * S, z = (k + 0.5) * S, r = bayRad(x, z), a = Math.abs(bayTurn(x, z)); if (r > 141 && a > 0.62) continue; if (r > bayWall(bayTurn(x, z)) + 9 && a > BAY.mouth + 0.1) continue;   // from here on it is the cliff's business
+    const v = [pt(i, k), pt(i + 1, k), pt(i + 1, k + 1), pt(i, k + 1)], y = (v[0][1] + v[2][1]) / 2;
+    for (const t of [[0, 2, 1], [0, 3, 2]]) {
+      const [A, B, C] = t.map(j => v[j]), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], wx = C[0] - A[0], wy = C[1] - A[1], wz = C[2] - A[2], fx = uy * wz - uz * wy, fy = uz * wx - ux * wz, fz = ux * wy - uy * wx, l = Math.hypot(fx, fy, fz), ny = Math.abs(fy) / l, rock = ny < 0.76, sandy = y < 2.6 && (y < -1 || a > 2.62);
+      const tex = rock ? TX.seaRock : sandy && y > -45 ? TX.sand : y < 0.3 || (y < 2.6 && a > 1) ? TX.seaRock : TX.lawn, o = chunkOf(ch, tex, Math.floor((i + 49) / 25) + ',' + Math.floor((k + 90) / 26));
+      for (const p of [A, B, C]) { const N = rock ? [fx / l, fy / l, fz / l] : [p[3], p[4], p[5]], dp = clamp(-p[1] / 62, 0, 1), up = p[1] > 0 ? 1 : 0, warm = up * clamp(-N[2] * 0.8 - N[0] * 0.25, 0, 1) * 0.5, n = (tex === TX.lawn ? 0.66 : 1) * (0.92 + 0.08 * Math.sin(p[0] * 1.3 + p[2] * 0.9)); o.pos.push(p[0], p[1], p[2]); o.nor.push(...N); rock ? o.uv.push((p[0] + p[2]) / 9, p[1] / 9) : o.uv.push(p[0] / 8, p[2] / 8); o.col.push(n * (0.82 + warm) * (1 - 0.72 * dp), n * (0.74 + warm * 0.4) * (1 - 0.42 * dp), n * 0.86 * (1 - 0.1 * dp)); }
+    }
   }
   groundMeshes(ch);
 }
 // the wall: out of the mist on one side, all the way round, and back into the mist on the other
 function bayCliffs() {
-  const line = [], n = 76, arm = 15, end = Math.PI * 2 - BAY.mouth - 0.06, a0 = BAY.mouth + 0.06;
-  for (let i = arm; i > 0; i--) { const t = i / arm, r = 132 + 300 * t; const x = lerp(62, 104, t) + 7 * Math.sin(i * 1.3); line.push([Math.asin(x / r), r, lerp(82, 40, t) + 5 * Math.sin(i * 1.1)]); }
-  for (let i = 0; i <= n; i++) { const a = lerp(a0, end, i / n), s = Math.min(i, n - i); line.push([a, bayWall(a) + 1, lerp(82, 46, smooth(s / 22)) + 6 * Math.sin(a * 4) + 5 * Math.sin(a * 9 + 1) + (i % 3 - 1) * 3]); }
-  for (let i = 1; i <= arm; i++) { const t = i / arm, r = 132 + 300 * t; const x = lerp(62, 112, t) + 7 * Math.sin(i * 1.5 + 1); line.push([Math.PI * 2 - Math.asin(x / r), r, lerp(82, 36, t) + 5 * Math.sin(i * 0.9 + 2)]); }
+  const L = BAY.len, line = [], n = 76, arm = 15, end = Math.PI * 2 - BAY.mouth - 0.06, a0 = BAY.mouth + 0.06;
+  for (let i = arm; i > 0; i--) { const t = i / arm, r = 132 + 300 * t; const x = lerp(62, 104, t) + 7 * Math.sin(i * 1.3); line.push([Math.asin(x / r), r, lerp(70, 40, t) + 5 * Math.sin(i * 1.1), -L]); }
+  for (let i = 0; i <= n; i++) { const a = lerp(a0, end, i / n), s = Math.min(i, n - i); const top = lerp(70, 46, smooth(s / 22)) + 6 * Math.sin(a * 4) + 5 * Math.sin(a * 9 + 1) + (i % 3 - 1) * 3, was = line[line.length - 1]; if (was[3] !== (Math.cos(a) > 0 ? -L : 0)) for (let k = 1; k < 7; k++) line.push([a, bayWall(a) + 1 + 2 * Math.sin(k * 2.1), top + 4 * Math.sin(k * 1.9), Math.cos(a) > 0 ? -L * k / 7 : -L * (1 - k / 7)]); line.push([a, bayWall(a) + 1, top, Math.cos(a) > 0 ? -L : 0]); }
+  for (let i = 1; i <= arm; i++) { const t = i / arm, r = 132 + 300 * t; const x = lerp(62, 112, t) + 7 * Math.sin(i * 1.5 + 1); line.push([Math.PI * 2 - Math.asin(x / r), r, lerp(70, 36, t) + 5 * Math.sin(i * 0.9 + 2), -L]); }
   const rows = [-36, 0, 14, 30, 48, 66, 84, 100], H = [], N = line.length, face = (P, Q, cols, tex) => { // P,Q rows of points, wound to look inward
     const g = { pos: [], nor: [], uv: [], col: [] }; for (let i = 0; i < P.length - 1; i++) for (const t of [[P[i], Q[i], Q[i + 1]], [P[i], Q[i + 1], P[i + 1]]]) { const u = new V3().subVectors(t[1], t[0]), w = new V3().subVectors(t[2], t[0]), m = u.cross(w).normalize(); if (m.dot(new V3(-t[0].x, 40, -t[0].z)) < 0) m.negate(); const lit = clamp(-m.z * 0.9 + 0.12, 0, 1); for (const p of t) { g.pos.push(p.x, p.y, p.z); g.nor.push(m.x, m.y, m.z); g.uv.push((p.u || 0) / 16, p.y / 16); const c = cols(p.y, lit); g.col.push(...c); } }
     const geo = new THREE.BufferGeometry(); for (const [k, v, q] of [['position', g.pos, 3], ['normal', g.nor, 3], ['uv', g.uv, 2], ['color', g.col, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, q)); return geo; };
   const stone = (y, lit) => { const b = 0.82 + 0.14 * Math.sin(y * 0.55) , d = y < 0 ? 0.55 : 1; return [b * lerp(0.5, 1.5, lit) * d, b * lerp(0.42, 0.86, lit) * d, b * lerp(0.62, 0.7, lit)]; };
-  const spots = rows.map((y, j) => line.map(([a, r, top], i) => { const t = Math.max(0, y) / 100, o = r + t * 9 + (j ? 3.4 : 0) + (j % 2 ? 2 : 0) * Math.sin(i * 2.7 + j) + 2 * Math.sin(i * 1.3 + j * 2.1); return new V3(Math.sin(a) * o, y < 0 ? y : t * top, -Math.cos(a) * o); }));
+  const spots = rows.map((y, j) => line.map(([a, r, top, dz], i) => { const t = Math.max(0, y) / 100, o = r + t * 9 + (j ? 3.4 : 0) + (j % 2 ? 2 : 0) * Math.sin(i * 2.7 + j) + 2 * Math.sin(i * 1.3 + j * 2.1); return new V3(Math.sin(a) * o, y < 0 ? y : t * top, dz - Math.cos(a) * o); }));
   let walked = 0; line.forEach((l, i) => { if (i) walked += Math.hypot(spots[0][i].x - spots[0][i - 1].x, spots[0][i].z - spots[0][i - 1].z); spots.forEach(q => { q[i].u = walked; }); });
-  spots.push(line.map(([a, r, top], i) => new V3(Math.sin(a) * (r + 34), top * 0.86, -Math.cos(a) * (r + 34))));
+  spots.push(line.map(([a, r, top, dz]) => new V3(Math.sin(a) * (r + 34), top * 0.86, dz - Math.cos(a) * (r + 34))));
   const mat = new THREE.MeshLambertMaterial({ map: TX.seaRock, vertexColors: true, side: THREE.DoubleSide });
   for (let c = 0; c < N - 1; c += 18) { const parts = []; for (let j = 0; j < spots.length - 1; j++) parts.push(face(spots[j].slice(c, c + 19), spots[j + 1].slice(c, c + 19), stone)); World.group.add(new THREE.Mesh(THREE.mergeGeometries(parts), mat)); parts.forEach(p => p.dispose()); }
   // mountains behind, with the last light on their tips
   const far = []; for (let i = 0; i <= 54; i++) { const a = lerp(0.62, Math.PI * 2 - 0.62, i / 54), k = Math.sin((i / 54) * Math.PI); far.push([a, 205 + 16 * Math.sin(i * 2.3), (i % 2 ? 1 : 0.62) * (58 + 34 * k + 16 * Math.sin(i * 1.9))]); }
-  const peak = (y, lit) => { const k = smooth((y - 58) / 44); return [lerp(0.3, 1.35, k * (0.35 + lit)), lerp(0.24, 0.66, k * (0.35 + lit)), lerp(0.46, 0.68, k)]; }, F = [0, 0.55, 1].map(t => far.map(([a, r, h], i) => new V3(Math.sin(a) * (r + t * 22), 20 + t * h, -Math.cos(a) * (r + t * 22))));
+  const peak = (y, lit) => { const k = smooth((y - 58) / 44); return [lerp(0.3, 1.35, k * (0.35 + lit)), lerp(0.24, 0.66, k * (0.35 + lit)), lerp(0.46, 0.68, k)]; }, F = [0, 0.55, 1].map(t => far.map(([a, r, h], i) => new V3(Math.sin(a) * (r + t * 22), 20 + t * h, -Math.cos(a) * (r + t * 22) - (Math.cos(a) > 0 ? L : L * smooth(Math.cos(a) * 3 + 1)))));
   World.group.add(new THREE.Mesh(THREE.mergeGeometries([face(F[0], F[1], peak), face(F[1], F[2], peak)]), mat));
 }
 function bayHeavens() { // everything that hangs in the sky goes where the lens goes
@@ -82,21 +106,20 @@ function bayHeavens() { // everything that hangs in the sky goes where the lens 
 }
 function buildBay() {
   seed = 7007; World = newWorld(); const W = World; Object.assign(W, { level: 6, mood: 'bay', cell: 200, cliffs: true, spawnYaw: Math.PI, terrain: bayHeight, kill: p => p.y < -110 });
-  W.spawn.set(0, 92, 34); bayGround(); bayCliffs(); bayHeavens();
+  W.spawn.set(0, 92, 20); bayGround(); bayCliffs(); bayHeavens();
   W.sea = waterSheet(new THREE.PlaneGeometry(1100, 1100), 0, BAY.water, 0, 22, 0xb06a92, 0.9); W.sea.position.y = BAY.water;
-  { const g = new THREE.RingGeometry(130, 620, 40, 1).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x3c4a72 })); m.position.y = -48; W.group.add(m); }   // the ocean floor goes on
+  { const g = new THREE.RingGeometry(150, 620, 40, 1).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x3c4a72 })); m.position.y = -48; W.group.add(m); }   // the ocean floor goes on
   { const g = new THREE.PlaneGeometry(1, 1, 1, 12).rotateX(-Math.PI / 2), q = g.attributes.position, c = []; for (let i = 0; i < q.count; i++) { const k = smooth((0.5 - q.getZ(i)) * 5) * smooth((q.getZ(i) + 0.5) * 6 + 0.4); c.push(k, k, k); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); W.glint = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: TX.glint, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.75 })); W.glint.scale.set(58, 1, 380); W.glint.renderOrder = 2; W.group.add(W.glint); W.clouds.push(W.glint); }
-  W.waters.push({ inside: (x, z) => bayHeight(x, z) < BAY.water, y: BAY.water, deep: true, fog: 0x14607c, far: 92, flow: (x, z) => { const r = Math.hypot(x, z), k = smooth((r - BAY.tide0) / (BAY.tide1 - BAY.tide0)) * 11; return r > 1 ? { x: -x / r * k, z: -z / r * k } : { x: 0, z: 0 }; } });
+  W.waters.push({ inside: (x, z) => bayHeight(x, z) < BAY.water, y: BAY.water, deep: true, fog: 0x14607c, far: 92, flow: (x, z) => { const v = bayZ(z), r = Math.hypot(x, v), k = smooth((r - BAY.tide0) / (BAY.tide1 - BAY.tide0)) * 11; return r > 1 ? { x: -x / r * k, z: -v / r * k } : { x: 0, z: 0 }; } });
   // near the open sea the water takes him by the shoulders and turns him round
-  W.tide = (P, dt) => { const r = Math.hypot(P.pos.x, P.pos.z), k = smooth((r - BAY.tide0) / (BAY.tide1 - BAY.tide0 - 14)); if (!k) return; const d = angDiff(Math.atan2(-P.pos.x, -P.pos.z), P.yaw), side = Math.abs(d) > 2.9 ? (W.turnSide = W.turnSide || (P.pos.x > 0 ? 1 : -1)) : (W.turnSide = Math.sign(d)); if (Math.abs(d) > 0.25) P.yaw += side * Math.min(1, Math.abs(d)) * k * 3.4 * dt; };
+  W.tide = (P, dt) => { const v = bayZ(P.pos.z), r = Math.hypot(P.pos.x, v), k = smooth((r - BAY.tide0) / (BAY.tide1 - BAY.tide0 - 14)); if (!k) return; const d = angDiff(Math.atan2(-P.pos.x, -v), P.yaw), side = Math.abs(d) > 2.9 ? (W.turnSide = W.turnSide || (P.pos.x > 0 ? 1 : -1)) : (W.turnSide = Math.sign(d)); if (Math.abs(d) > 0.25) P.yaw += side * Math.min(1, Math.abs(d)) * k * 3.4 * dt; };
   // under water: shafts of the last light, and specks that glow where it is dark
   W.shafts = []; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 12 + i * 5, m = new THREE.Mesh(new THREE.PlaneGeometry(8 + srand() * 8, 46), new THREE.MeshBasicMaterial({ map: TX.shaft, color: 0xffd0a8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.set(Math.sin(a) * r, -23, Math.cos(a) * r); m.rotation.set(0.16, a, 0.2); m.renderOrder = 2; W.group.add(m); W.shafts.push(m); }
-  { const p = []; for (let i = 0; i < 420; i++) { const a = srand() * 6.283, r = Math.sqrt(srand()) * (i < 170 ? 24 : 72), x = Math.sin(a) * r + (i < 170 ? BAY.hole[0] : 0), z = Math.cos(a) * r + (i < 170 ? BAY.hole[1] : 0); p.push(x, i < 170 ? -36 - srand() * 27 : -3 - srand() * 26, z); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); W.specks = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8affea, size: 0.28, transparent: true, opacity: 0.75, depthWrite: false })); W.specks.frustumCulled = false; W.group.add(W.specks); }
+  { const p = []; for (let i = 0; i < 420; i++) { const a = srand() * 6.283, r = Math.sqrt(srand()) * (i < 170 ? 24 : 66), x = Math.sin(a) * r + (i < 170 ? BAY.hole[0] : 0), z = Math.cos(a) * r + (i < 170 ? BAY.hole[1] : -srand() * BAY.len); p.push(x, i < 170 ? -36 - srand() * 27 : -3 - srand() * 26, z); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); W.specks = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8affea, size: 0.28, transparent: true, opacity: 0.75, depthWrite: false })); W.specks.frustumCulled = false; W.group.add(W.specks); }
   // banks of mist lying on the water beyond the mouth
-  W.haze = []; for (const [x, y, z, w, h, o] of [[-60, 6, -240, 190, 46, 0.5], [70, 8, -270, 220, 54, 0.5], [0, 4, -330, 380, 44, 0.45], [-95, 20, -330, 170, 100, 0.5], [105, 20, -340, 170, 100, 0.5]]) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xf07a58, transparent: true, opacity: o, depthWrite: false, fog: false })); q.position.set(x, y, z); q.scale.set(w, h, 1); W.group.add(q); W.clouds.push(q); W.haze.push(q); q.userData.x = x; }
-  // where the lighthouse will be: only its size
-  { const [x, z] = BAY.light, y = bayHeight(x, z); deco(new THREE.CylinderGeometry(4, 5.4, 36, 14), TX.plain, x, y + 17, z); W.solids.push({ x0: x - 4.4, x1: x + 4.4, z0: z - 4.4, z1: z + 4.4, y0: y - 2, y1: y + 35 }); }
-  sign(6, bayHeight(6, 84) + 2.6, 84, ['LIGHTHOUSE BAY', 'the lighthouse is on its way'], 7, Math.PI); paint(boxGeo(0.35, 3, 0.35, 0), 0x6a4526, 6, bayHeight(6, 84) + 1.1, 84.25);
+  W.haze = []; for (const [x, y, z, w, h, o] of [[-60, 6, -285, 190, 46, 0.5], [70, 8, -315, 220, 54, 0.5], [0, 4, -375, 380, 44, 0.45], [-95, 20, -375, 170, 100, 0.5], [105, 20, -385, 170, 100, 0.5]]) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xf07a58, transparent: true, opacity: o, depthWrite: false, fog: false })); q.position.set(x, y, z); q.scale.set(w, h, 1); W.group.add(q); W.clouds.push(q); W.haze.push(q); q.userData.x = x; }
+  bayRocks(); lighthouse(); wreck(); bayLife();
+  sign(6, bayHeight(6, 84) + 2.6, 84, ['LIGHTHOUSE BAY', starsIn(6) + ' / 5 STARS'], 7, Math.PI); paint(boxGeo(0.35, 3, 0.35, 0), 0x6a4526, 6, bayHeight(6, 84) + 1.1, 84.25);
   flushStatics();
   W.arrive = () => { const P = Player; P.set('air'); P.jumpType = 'fall'; P.airT = 0; P.vel.set(0, -3, 0); W.falling = true; Cam.pitch = 0.1; Cam.yaw = Math.PI; Cam.idle = 0; };
 }
@@ -107,6 +130,7 @@ function stepBay(dt, playing) {
   W.dome.position.set(c.x, c.y > 0 ? c.y * 0.32 : 0, c.z); W.haze.forEach((q, i) => { q.position.x = q.userData.x + Math.sin(t * 0.05 + i * 2) * 14; }); W.glint.position.set(c.x * 0.96, BAY.water + 0.06, c.z - 202); TX.glint.offset.y = t * 0.012 % 1; TX.water.offset.set(Math.sin(t * 0.21) * 0.2, t * 0.014 % 1);
   for (const l of W.lights) { l.m.material.map.offset.x = t * l.sp % 1; l.m.material.opacity = l.o * (0.75 + 0.25 * Math.sin(t * 0.5 + l.o * 40)); }
   W.shafts.forEach((m, i) => { m.visible = !!Mood.under; m.material.opacity = 0.24 + 0.12 * Math.sin(t * 0.6 + i * 1.7); }); W.specks.visible = !!Mood.under; W.sea.material.emissive.set(Mood.under ? 0x2c6c7c : 0); W.specks.position.y = Math.sin(t * 0.3) * 0.8;
+  stepDeep(dt, playing);
   const f = scene.fog; if (Mood.under) { f.color.lerpColors(MIST.reef, MIST.deep, smooth(-c.y / 58)); if (scene.background) scene.background.copy(f.color); f.far = lerp(98, 60, smooth(-c.y / 58)); }
   else f.color.lerpColors(MIST.sun, MIST.dark, smooth(0.5 - Math.cos(Cam.yaw) * -0.62));                       // the mist is lit from the sea side
 }

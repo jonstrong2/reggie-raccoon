@@ -24,7 +24,8 @@ const CFG = {
 const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOWN', 'STOP, THIEF!', 'TURN IT UP', 'BIG STINKY', 'THE DEEP DIVE', 'THE BIG FLUSH', '100 BOTTLECAPS',
   'BRAIN FREEZE', 'SHAKE IT UP', 'SOME ASSEMBLY REQUIRED', 'UNDER THE ICE', 'TEA TRAY DOWNHILL',
   'PIZZA NIGHT', 'KING OF TRASHMORE', 'PLOWED', 'MAGNET RIDE', 'CRUSHED IT',
-  'HELL PEPPERS', 'LONG HAUL', 'SIGN OF THE BEAST', 'KITCHEN NIGHTMARE', 'HIGHWAY TO HELL'];
+  'HELL PEPPERS', 'LONG HAUL', 'SIGN OF THE BEAST', 'KITCHEN NIGHTMARE', 'HIGHWAY TO HELL',
+  'LIGHT THE LAMP', "DEAD MAN'S CARGO", 'HOLD ON TIGHT', 'TAKE OUT THE TRASH', '8 BLACK PEARLS'];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
   'Grab 100 bottlecaps in one visit.',
@@ -50,10 +51,15 @@ const STAR_HINTS = [
   'Ride the trucks one full lap without touching the ground.',
   'Climb the giant neon sign on the diner roof.',
   'Get through the diner kitchen. Mind the fryers.',
-  'Honk the horn in the truck graveyard, then stomp the engine of the Devil\'s rig.'
+  'Honk the horn in the truck graveyard, then stomp the engine of the Devil\'s rig.',
+  'Climb the old lighthouse and wake it up.',
+  'A pirate ship was lost here. The light knows the way in.',
+  'Make a new friend, hang on, and take him through 6 rings.',
+  'He bites first. Give him something better to chew on, then bop him.',
+  'Find all 8 black pearls in one visit.'
 ];
 // Where each level's five stars sit in the save. New levels go on the end, so old saves still line up.
-const FIRST_STAR = { 1: 0, 2: 5, 3: 10, 4: 15, 5: 20 }, LEVEL_ORDER = [1, 3, 4, 5, 2];
+const FIRST_STAR = { 1: 0, 2: 5, 3: 10, 4: 15, 5: 20, 6: 25 }, LEVEL_ORDER = [1, 3, 4, 5, 2, 6];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -180,6 +186,9 @@ const Sound = {
   plink() { this.tone(1800, 300, 0.09, 'square', 0.2); this.noise(0.05, 3000, 0.4); },
   aim() { this.tone(880, 880, 0.06, 'square', 0.08); this.tone(880, 880, 0.06, 'square', 0.08, 0.6); },
   cap() { this.tone(1318, 1318, 0.07, 'square', 0.12); this.tone(1976, 1976, 0.16, 'square', 0.12, 0.06); },
+  chirp() { [0, 0.07, 0.14, 0.24].forEach((d, i) => this.tone(1900 + i * 260, 2700 + i * 200, 0.06, 'sine', 0.13, d)); },
+  sting() { this.tone(98, 92, 0.22, 'sawtooth', 0.3); this.tone(104, 98, 0.3, 'sawtooth', 0.3, 0.26); },
+  ring(n) { const f = [523, 587, 659, 784, 880, 1046][n - 1]; [1, 1.5, 2].forEach((k, i) => this.tone(f * k, f * k, 0.22, 'triangle', 0.2, i * 0.06)); },
   dip(n) { const f = [523, 659, 784][n - 1]; [1, 2, 3.01, 4.2].forEach((k, i) => this.tone(f * k, f * k, 1.6 - i * 0.3, 'sine', 0.2 / (i + 1), i * 0.05)); this.tone(f * 1.5, f * 1.5, 1.2, 'sine', 0.07, 0.22); },   // a bell from nowhere
   slice() { [660, 880, 1100].forEach((f, i) => this.tone(f, f, 0.12, 'triangle', 0.22, i * 0.07)); },
   hurt() { this.tone(400, 90, 0.35, 'sawtooth', 0.22); },

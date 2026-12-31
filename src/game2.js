@@ -115,8 +115,10 @@ function animateReggie(dt) {
     else { armA = armB = lerp(-0.8, -2.9, fast) + Math.sin(t * 4) * 0.12; armOut = lerp(1.1 + Math.sin(t * 3) * 0.3, 0.2, fast); legA = kick; legB = -kick; }
     bz = -Input.moveX * 0.3 * fast;
   }
+  else if (P.state === 'fin') { bx = 1.35 - P.pitch; armA = armB = -2.75; armOut = 0.12; legA = Math.sin(t * 12) * 0.15; legB = -legA; bz = -Input.moveX * 0.35; }
   else if (P.state === 'flush') { hipY = 0.42; bx = -0.35 + Math.sin(t * 9) * 0.05; legA = -1.5 + Math.sin(t * 11) * 0.12; legB = -1.5 - Math.sin(t * 11) * 0.12; armA = armB = -2.5 + Math.sin(t * 8) * 0.3; armOut = 0.9; bz = -Input.moveX * 0.35; }
   else if (P.state === 'star') { armB = -3.0; armA = 0.3; armOut = 0.45; legA = 0.1; legB = -0.1; bz = 0.06; }
+  if (World.binned) { armA = armB = -1.6; armOut = 0.15; }
   if (P.whipT > 0) { by = (1 - P.whipT / 0.42) * Math.PI * 2; armOut = 1.4; }
 
   R.root.position.copy(P.pos);
@@ -436,6 +438,7 @@ function updatePlayer(dt, camYaw) {
   P.ledgeCd -= dt;
   P.poleCd -= dt;
   if (P.state === 'swim') { updateSwim(dt); return; }
+  if (P.state === 'fin') { rideFin(dt); return; }
   if (P.state === 'flush') { World.level === 3 ? updateSled(dt, inX, inZ) : updateFlush(dt, inX, inZ); return; }
   if (World.ride && World.ride(P)) return;
   if (P.state === 'ground' && World.slide && !P.ground && World.slide(P.pos.x, P.pos.z)) { P.set('flush'); updateFlush(dt, inX, inZ); return; }
@@ -1039,7 +1042,7 @@ function updateCamera(dt, snap) {
     const d = angDiff(P.yaw, Cam.yaw);
     if (Math.abs(d) < 2.3) Cam.yaw += d * 0.7 * dt;
   }
-  if (P.state === 'swim' && Cam.idle > 0.7) {               // stay behind him, since the stick steers his nose
+  if ((P.state === 'swim' || P.state === 'fin') && Cam.idle > 0.7) {               // stay behind him, since the stick steers his nose
     Cam.yaw += angDiff(P.yaw, Cam.yaw) * Math.min(1, 2.6 * dt);
     Cam.pitch += ((P.under ? 0.16 - P.pitch * 0.55 : 0.3) - Cam.pitch) * Math.min(1, 2 * dt);
   }
@@ -1097,7 +1100,7 @@ const HUD = {
   update(dt) {
     this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
     $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 2);
-    const H = Player.health, inLevel = Game.where !== 'hub' && World.level !== 6, sewer = World.level === 2, snow = World.level === 3;
+    const H = Player.health, inLevel = Game.where !== 'hub', sewer = World.level === 2, snow = World.level === 3;
     $('dialwrap').style.filter = Player.under && H <= 2 && Game.time % 0.5 < 0.25 ? 'brightness(1.9)' : '';
     const key = [H, Game.lives, World.capCount, World.sliceCount, World.level, World.valves.filter(v => v.on).length, snow && World.gemCount, stars.join(), inLevel, Input.pad].join('|');
     if (key === this.last) return; this.last = key;
@@ -1106,7 +1109,7 @@ const HUD = {
     $('lives').textContent = 'x ' + Game.lives;
     const two = n => String(n).padStart(2, '0');
     $('caps').textContent = 'x ' + two(World.capCount);
-    $('pie').textContent = snow ? World.gemCount + '/5' : sewer ? World.valves.filter(v => v.on).length + '/3' : World.sliceCount + '/8'; $('pie').previousElementSibling.textContent = snow ? '◆' : sewer ? '⊕' : '▼'; $('pie').previousElementSibling.style.color = snow ? '#ff7ad0' : World.level === 5 ? '#ff5a18' : '';
+    $('pie').textContent = snow ? World.gemCount + '/5' : sewer ? World.valves.filter(v => v.on).length + '/3' : World.sliceCount + '/8'; $('pie').previousElementSibling.textContent = snow ? '◆' : sewer ? '⊕' : World.level === 6 ? '●' : '▼'; $('pie').previousElementSibling.style.color = snow ? '#ff7ad0' : World.level === 5 ? '#ff5a18' : World.level === 6 ? '#b48cff' : '';
     $('pierow').style.display = $('caprow').style.display = inLevel ? '' : 'none';
     $('starcount').textContent = 'x ' + two(stars.filter(Boolean).length);
   }
@@ -1160,7 +1163,7 @@ const Game = {
     s.live = false; const P = Player;
     this.state = 'star'; this.t = 0; stars[s.i] = true; saveStars(); Sound.fanfare(); HUD.last = '';
     P.vel.set(0, 0, 0); P.set('star'); P.whipT = 0; P.jumpType = ''; P.invuln = 0;
-    const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
+    const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity && !(World.level === 6 && P.pos.y < -1.2)) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
     P.yaw = Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z);
     this.pendingStar = s;
     $('big').textContent = 'YOU GOT A STAR!'; $('sub').textContent = STAR_NAMES[s.i]; $('banner').style.display = 'flex'; $('banner').classList.add('low');
@@ -1277,9 +1280,9 @@ const Game = {
       if (World.capCount === 100 && World.level >= 3) { this.lives++; Sound.appear(); HUD.toast('100 caps! Extra life!', 3); }
       else if (World.capCount === 100) World.enemyStar(World.level === 2 ? 9 : 1, P.pos.x, P.pos.y + 3.2, P.pos.z, '100 caps!');
     }
-    for (const c of World.slices) if (c.live && near(c.m.position, 1.1)) {
-      c.live = false; c.m.visible = false; World.sliceCount++; Sound.slice(); HUD.toast((World.level === 5 ? 'HELL PEPPER ' : 'PIZZA ') + World.sliceCount + '/8', 1.5);
-      if (World.sliceCount === 8) World.level === 5 ? starAtHand(20, 'All 8 peppers! Hot, hot, hot!') : World.enemyStar(World.level === 4 ? 15 : 2, P.pos.x, P.pos.y + 3.2, P.pos.z, 'Whole pie!');
+    for (const c of World.slices) if (c.live && near(c.m.position, World.level === 6 ? 1.6 : 1.1)) {
+      c.live = false; c.m.visible = false; World.sliceCount++; Sound.slice(); HUD.toast((World.level === 6 ? 'BLACK PEARL ' : World.level === 5 ? 'HELL PEPPER ' : 'PIZZA ') + World.sliceCount + '/8', 1.5);
+      if (World.sliceCount === 8) World.level === 6 ? World.enemyStar(29, P.pos.x, P.pos.y + 3.2, P.pos.z, 'All 8 pearls!') : World.level === 5 ? starAtHand(20, 'All 8 peppers! Hot, hot, hot!') : World.enemyStar(World.level === 4 ? 15 : 2, P.pos.x, P.pos.y + 3.2, P.pos.z, 'Whole pie!');
     }
     for (const s of World.stars) if (s.live && !stars[s.i] && !(s.delay > 0) && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 1.7) { this.getStar(s); break; }
   }
