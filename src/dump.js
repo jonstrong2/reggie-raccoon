@@ -382,7 +382,7 @@ function buildDump() {
 
 /* ---------- the way in ---------- */
 function truckGate(x, z) { // rear at z, nose away
-  const C = starsIn(4) >= 5 ? GOLD : 0xb0ff48, H = TX.haul, B = (w, h, d, t, ox, oy, oz) => deco(boxGeo(w, h, d, 5), t, x + ox, oy, z + oz);
+  const C = starsIn(4) >= 6 ? GOLD : 0xb0ff48, H = TX.haul, B = (w, h, d, t, ox, oy, oz) => deco(boxGeo(w, h, d, 5), t, x + ox, oy, z + oz);
   for (const s of [-1, 1]) { B(0.4, 8.6, 12, H, s * 3.6, 6, -6.2); for (const q of [-1, -4.4, -7.8, -11.2]) B(0.5, 8.6, 0.5, TX.green, s * 3.75, 6, q); }
   B(7.6, 0.4, 12.6, H, 0, 10.4, -6.2); B(7.6, 0.5, 12, TX.tin, 0, 1.75, -6.2); B(7.4, 8.4, 0.4, H, 0, 6, -12); 
   B(8, 0.7, 0.9, TX.hazard, 0, 10.4, 0.2); for (const s of [-1, 1]) B(0.7, 8.6, 0.9, TX.hazard, s * 3.7, 6, 0.2); B(8.4, 0.6, 1.6, TX.hazard, 0, 1.3, 0.5);
@@ -395,7 +395,7 @@ function truckGate(x, z) { // rear at z, nose away
   const eye = new THREE.Mesh(new THREE.CircleGeometry(3, 24), new THREE.MeshBasicMaterial({ map: swirlTex, color: C })); eye.position.set(x, 6, z - 3.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
   halo(x, 5.6, z + 0.4, 15, C, 0.5); glowPool(x, 0.25, z + 6, 14, 16, C, 0.5);
   for (const [a, b, r] of [[-5.6, 1.5, 1.2], [-6.8, -0.4, 0.9], [5.6, 2.2, 1], [-2.6, -0.9, 0.9], [2.4, -1, 1.1]]) trashBag(x + a, Math.abs(a) < 4 ? 2 : 0.1, z + b, r);
-  sign(x, 14.9, z + 3.1, ['CITY DUMP', starsIn(4) + ' / 5 LIDS'], 5.4);
+  sign(x, 14.9, z + 3.1, ['CITY DUMP', starsIn(4) + ' / 6 LIDS'], 5.4);
   const S = World.solids; for (const s of [-1, 1]) S.push({ x0: x + s * 3.65 - 0.4, x1: x + s * 3.65 + 0.4, z0: z - 12.4, z1: z + 0.6, y0: 0, y1: 10.6, noCam: true, can: true });
   S.push({ x0: x - 3.8, x1: x + 3.8, z0: z - 12.4, z1: z + 1, y0: 0, y1: 2, noCam: true, can: true }, { x0: x - 4, x1: x + 4, z0: z - 12.4, z1: z + 0.6, y0: 10.2, y1: 10.65, noCam: true }, { x0: x - 3.5, x1: x + 3.5, z0: z - 18, z1: z - 12.4, y0: 0, y1: 8.2, noCam: true }, { x0: x - 2.8, x1: x + 2.8, z0: z + 1, z1: z + 6, y0: 0, y1: 2, ramp: '-z', noCam: true });
   World.gates.push({ level: 4, enter: 'truck', x, y: 0, z: z + 6, n: [0, 1], need: 0 });

@@ -25,10 +25,11 @@ const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOW
   'BRAIN FREEZE', 'SHAKE IT UP', 'SOME ASSEMBLY REQUIRED', 'UNDER THE ICE', 'TEA TRAY DOWNHILL',
   'PIZZA NIGHT', 'KING OF TRASHMORE', 'PLOWED', 'MAGNET RIDE', 'CRUSHED IT',
   'HELL PEPPERS', 'LONG HAUL', 'SIGN OF THE BEAST', 'KITCHEN NIGHTMARE', 'HIGHWAY TO HELL',
-  'LIGHT THE LAMP', "DEAD MAN'S CARGO", 'HOLD ON TIGHT', 'TAKE OUT THE TRASH', '8 BLACK PEARLS'];
+  'LIGHT THE LAMP', "DEAD MAN'S CARGO", 'HOLD ON TIGHT', 'TAKE OUT THE TRASH', '8 BLACK PEARLS',
+  'REPO MAN', 'RAT RACE', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS'];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
-  'Grab 100 bottlecaps in one visit.',
+  'Bonus! Grab 100 bottlecaps in one visit.',
   'Find all 8 pizza slices in one visit.',
   'Climb the tower. Beat the Junkyard Bruiser.',
   'A cat swiped a golden lid. Run them down by the sinkhole.',
@@ -36,7 +37,7 @@ const STAR_HINTS = [
   'Beat the squid on the floating deck.',
   'Reach the drain at the bottom of the squid pool.',
   'Ride the sludge slide from the top of the Junction.',
-  'Grab 100 bottlecaps in one visit.',
+  'Bonus! Grab 100 bottlecaps in one visit.',
   'Climb the mountain. Make the yeti headbutt his own ice.',
   'Grab the 5 pink gems on the floating islands while the globe shakes.',
   'A very polite snowman was built upside down. Find his hat, nose and arm.',
@@ -56,10 +57,18 @@ const STAR_HINTS = [
   'A pirate ship was lost here. The light knows the way in.',
   'Make a new friend, hang on, and take him through 6 rings.',
   'He bites first. Give him something better to chew on, then bop him.',
-  'Find all 8 black pearls in one visit.'
+  'Find all 8 black pearls in one visit.',
+  'A tow truck is hauling off a trailer with a lid on the roof. Get on it.',
+  'A rat in the Junction bets you are slow. Beat him round the pipes.',
+  ...Array(4).fill('Bonus! Grab 100 bottlecaps in one visit.')
 ];
-// Where each level's five stars sit in the save. New levels go on the end, so old saves still line up.
-const FIRST_STAR = { 1: 0, 2: 5, 3: 10, 4: 15, 5: 20, 6: 25 }, LEVEL_ORDER = [1, 3, 4, 5, 2, 6];
+// Each level's five goals and its bonus lid, by their place in the save. New ones go on the end of the lists above, so old saves still line up.
+const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35] };
+const BONUS_LID = { 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35 };   // a hundred caps in one visit
+const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY' };
+// Hidden lids: put the name on the end of STAR_NAMES (and an empty hint) and its number here. The pause menu only ever shows how many there are.
+const SECRET_LIDS = [], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
+const LEVEL_ORDER = [1, 3, 4, 5, 2, 6];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -71,7 +80,8 @@ const turnToward = (a, b, max) => a + clamp(angDiff(b, a), -max, max);
 /* ---------- save data: three files ---------- */
 const SLOT_KEY = i => 'reggie64-slot' + (i + 1);
 const stars = new Array(STAR_NAMES.length).fill(false);
-const starsIn = level => stars.slice(FIRST_STAR[level], FIRST_STAR[level] + 5).filter(Boolean).length;
+const starsIn = level => LEVEL_LIDS[level].filter(i => stars[i]).length;
+const goalsIn = s => s.filter((v, i) => v && !SECRET_LIDS.includes(i)).length;
 let slot = 0;
 function readSlot(i) { try { const s = JSON.parse(localStorage.getItem(SLOT_KEY(i))); return Array.isArray(s) ? s : null; } catch (e) { return null; } }
 function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); }
@@ -207,6 +217,7 @@ const Sound = {
   /* Three songs, packed in as mp3: "hub" for the cul-de-sac, "level" for the trailer park, "sewer" below.
      Each ends on a ringing chord, so the next lap starts on its last beat while the old one fades: beats * 60 / bpm. */
   songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795, diner: 144 * 60 / 115, bay: 192 * 60 / 150 },
+  LOOP: { boss: [33.9336, 78.505] },   // the end of the boss song leads straight back into its middle
   loadSongs() {
     this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.out);
     for (const k in MUSIC) {
@@ -217,23 +228,24 @@ const Sound = {
   lap(at) {
     if (!this.songs[this.song]) return;                            // still being unpacked
     const s = this.ctx.createBufferSource();
-    s.buffer = this.songs[this.song]; s.connect(this.songGain); s.start(at); this.heard.push(s); if (this.heard.length > 2) this.heard.shift(); this.nextLap = at + this.LAP[this.song];
+    s.buffer = this.songs[this.song]; s.connect(this.songGain); const loop = this.LOOP[this.song]; if (loop) { s.loop = true; [s.loopStart, s.loopEnd] = loop; } s.start(at); this.heard.push(s); if (this.heard.length > 2) this.heard.shift(); this.nextLap = loop ? Infinity : at + this.LAP[this.song];
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
-    const now = this.ctx.currentTime, want = World.day ? 'hub' : ['sewer', 'snow', 'dump', 'diner', 'bay'].includes(World.mood) ? World.mood : 'level';
+    const now = this.ctx.currentTime, want = World.fight > 0 ? 'boss' : World.day ? 'hub' : ['sewer', 'snow', 'dump', 'diner', 'bay'].includes(World.mood) ? World.mood : 'level';
     // unpacked, a song is 30 MB: only the one that is playing stays open
     if (!this.songs[want] && !this.opening && this.packed[want]) { this.opening = want; const done = b => { this.opening = ''; if (b) this.songs = { [want]: b }; else delete this.packed[want]; }; this.ctx.decodeAudioData(this.packed[want].slice(0), done, () => done(null)); }
     if (want !== this.song && this.songs[want]) {
-      if (this.songGain) { const old = this.songGain; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, 0.12); const was = this.heard; this.heard = []; setTimeout(() => { for (const s of was) s.stop(); old.disconnect(); }, 900); }
+      const slow = want === 'boss' || this.song === 'boss'; this.ease = slow ? 0.5 : 0.15;   // into and out of a fight one song melts into the other
+      if (this.songGain) { const old = this.songGain; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, slow ? 0.6 : 0.12); const was = this.heard; this.heard = []; setTimeout(() => { for (const s of was) s.stop(); old.disconnect(); }, slow ? 3200 : 900); }
       this.song = want; this.songGain = this.ctx.createGain(); this.songGain.gain.value = 0; this.songGain.connect(this.bus);
-      this.lap(now + 0.15);
+      this.easeEnd = now + 2; this.lap(now + 0.15);
     }
     if (!this.songGain) return;
     if (now > this.nextLap - 0.5) this.lap(Math.max(now + 0.02, this.nextLap));
     const vol = this.muted ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14 }[state];
-    if (vol !== this.vol || this.volFor !== this.songGain) { this.vol = vol; this.volFor = this.songGain; this.songGain.gain.setTargetAtTime(vol, now, 0.15); }
-    const cut = Mood.under ? (World.mood === 'bay' ? 2600 : 520) : 20000; if (cut !== this.cut) { this.cut = cut; this.bus.frequency.setTargetAtTime(cut, now, 0.08); }   // muffled under water
+    if (vol !== this.vol || this.volFor !== this.songGain) { this.vol = vol; this.volFor = this.songGain; this.songGain.gain.setTargetAtTime(vol, now, this.ease); if (now > this.easeEnd) this.ease = 0.15; }
+    const cut = Mood.under ? (this.song === 'boss' ? 9000 : World.mood === 'bay' ? 2600 : 520) : 20000; if (cut !== this.cut) { this.cut = cut; this.bus.frequency.setTargetAtTime(cut, now, 0.08); }   // muffled under water
   }
 };
 document.addEventListener('visibilitychange', () => { const c = Sound.ctx; if (c) document.hidden ? c.suspend() : c.resume(); });

@@ -145,7 +145,7 @@ function buildBay() {
   // banks of mist lying on the water beyond the mouth
   W.haze = []; for (const [x, y, z, w, h, o] of [[-60, 6, -285, 190, 46, 0.5], [70, 8, -315, 220, 54, 0.5], [0, 4, -375, 380, 44, 0.45], [-95, 20, -375, 170, 100, 0.5], [105, 20, -385, 170, 100, 0.5]]) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xf07a58, transparent: true, opacity: o, depthWrite: false, fog: false })); q.position.set(x, y, z); q.scale.set(w, h, 1); W.group.add(q); W.clouds.push(q); W.haze.push(q); q.userData.x = x; }
   bayRocks(); lighthouse(); wreck(); bayLife();
-  sign(6, bayHeight(6, 84) + 2.6, 84, ['LIGHTHOUSE BAY', starsIn(6) + ' / 5 LIDS'], 7, Math.PI); paint(boxGeo(0.35, 3, 0.35, 0), 0x6a4526, 6, bayHeight(6, 84) + 1.1, 84.25);
+  sign(6, bayHeight(6, 84) + 2.6, 84, ['LIGHTHOUSE BAY', starsIn(6) + ' / 6 LIDS'], 7, Math.PI); paint(boxGeo(0.35, 3, 0.35, 0), 0x6a4526, 6, bayHeight(6, 84) + 1.1, 84.25);
   flushStatics();
   W.arrive = () => { const P = Player; P.set('air'); P.jumpType = 'fall'; P.airT = 0; P.vel.set(0, -3, 0); W.falling = true; Cam.pitch = 0.1; Cam.yaw = Math.PI; Cam.idle = 0; };
 }

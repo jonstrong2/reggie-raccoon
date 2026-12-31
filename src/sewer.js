@@ -613,7 +613,7 @@ function buildSewer() {
   for (const [x, z] of [[-87, -8], [-89, -14], [-85, -18], [-106, 4], [-101, 6], [-104, 0], [-108, -20], [-118, -14], [-92, 20], [-94, 50], [-92, 56], [-96, 61], [3, -44], [-3, -47], [0, -52]]) A.push(new SewerRat(x, z, 0));
   for (const [x, z, y] of [[88, 0, 2.8], [104, -23, 6.4], [111, 14, 11.6], [72, 14, 0], [72, -16, 0], [44, 3, 0], [-3, 50, 0], [-70, 98, 0], [-19.5 * 0.7, -19.5 * 0.7 + 6, 0], [17, 8, 0]]) A.push(new Poop(x, z, y));
   for (const [x, y, z] of [[-27, 3.4, -78.5], [-28, 7, -96], [-18, 10.6, -113], [28, 8.6, -103], [114, 11.6, 12.5]]) A.push(new PottyMouth(x, y, z));
-  W.boss = new Squid(); A.push(W.boss);
+  W.boss = new Squid(); A.push(W.boss); buildRace();
   floaters();
   if (stars[5]) { W.valves.forEach(v => turnValve(v, true)); W.tube.set(1); addStar(5, -10.5, J.deck + 1.7, 0); }
   flushStatics();

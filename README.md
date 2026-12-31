@@ -27,7 +27,7 @@ Or download `index.html` and open it in a browser. It runs offline.
 
 ## Levels
 
-Five golden trash can lids each. Walk into the gate in the hub to enter.
+Six golden trash can lids each: five goals, plus a bonus one for 100 bottlecaps in a single visit. Walk into the gate in the hub to enter.
 
 - **Trailer park** (the trash can): open from the start
 - **Snow globe** (the fridge in the garage): open from the start
