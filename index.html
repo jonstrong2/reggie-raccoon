@@ -10048,7 +10048,7 @@ function stepItems(dt, playing) {
     if (!it.can.live && !it.used) { it.used = true; it.t = 0; Sound.appear(); dropBoard(it, it.can.x, it.can.y, it.can.z); }
     if (it.drop) { const d = it.drop, u = d.userData; u.wait -= dt; d.rotation.y += dt * 3; d.rotation.z = 0.45; d.position.y = u.y + Math.sin(Game.time * 3) * 0.12;
       if (playing && u.wait < 0 && !P.sk && ['ground', 'air', 'slide', 'dive', 'rollout'].includes(P.state) && Math.hypot(P.pos.x - d.position.x, P.pos.z - d.position.z) < 1.5 && Math.abs(P.pos.y + 0.8 - d.position.y) < 1.8) { W.group.remove(d); it.drop = null; W.board = it; mount(); } }
-    else if (it.used && W.board !== it) { it.t += dt; if (it.t > SK.refill && Math.hypot(P.pos.x - it.can.x, P.pos.z - it.can.z) > 2.5) { it.used = false; it.can.live = true; W.group.add(it.can.g); W.solids.push(it.can.solid); puff(it.can.x, it.can.y + 1, it.can.z, 0xffe080, 12, 5); } }
+    else if (it.used && W.board !== it) { it.t += dt; if (it.t > (it.instant ? 0 : SK.refill) && Math.hypot(P.pos.x - it.can.x, P.pos.z - it.can.z) > 2.5) { it.used = false; it.can.live = true; W.group.add(it.can.g); W.solids.push(it.can.solid); puff(it.can.x, it.can.y + 1, it.can.z, 0xffe080, 12, 5); } }
   }
 }
 
@@ -10063,8 +10063,9 @@ function mount() {
 function unmount() { const P = Player; P.sk = null; lidBoard.visible = false; $('bal').style.display = 'none'; HUD.last = ''; }
 function hopOff() { const P = Player, S = P.sk, it = World.board; if (S.combo.length) payOut(); World.board = null; unmount(); if (it) { const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > P.pos.y - 6 && !waterAt(P.pos.x, P.pos.z)) { dropBoard(it, P.pos.x, g, P.pos.z); it.drop.userData.wait = 1.2; } } P.set('air'); P.jumpType = 'single'; P.airT = 0; P.vel.y = 8; P.vel.x *= 0.5; P.vel.z *= 0.5; Sound.jump(); }
 function bail(why, dmg = 1) {
-  const P = Player; if (!P.sk) return; World.board = null; const c = P.sk.combo.length; unmount(); Sound.crash(); Sound.hurt(); HUD.hurt(); Cam.shake = 0.35; puff(P.pos.x, P.pos.y + 0.4, P.pos.z, 0xffd040, 22, 9); puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xc87818, 10, 6);
-  P.health = Math.max(0, P.health - dmg); P.vel.set(P.vel.x * 0.55, 7, P.vel.z * 0.55); P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.invuln = 1.6; HUD.toast(why + (c ? ' Combo lost!' : ''), 2); if (P.health <= 0) Game.die();
+  const P = Player; if (!P.sk) return; const it = World.board; World.board = null; const c = P.sk.combo.length; unmount(); Sound.crash(); Sound.hurt(); HUD.hurt(); Cam.shake = 0.35; puff(P.pos.x, P.pos.y + 0.4, P.pos.z, 0xffd040, 22, 9); puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xc87818, 10, 6);
+  P.health = Math.max(0, P.health - dmg); P.vel.set(P.vel.x * 0.55, 7, P.vel.z * 0.55); P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.invuln = 1.6; HUD.toast(why + (c ? ' Combo lost!' : ''), 2); if (P.health <= 0) { Game.die(); return; }
+  if (it && it.instant) { const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > P.pos.y - 40 && !waterAt(P.pos.x, P.pos.z)) { dropBoard(it, P.pos.x, g, P.pos.z); it.drop.userData.wait = 1; } }   // testing: a fresh lid right where he fell
 }
 
 /* ---------- combos ---------- */
@@ -10230,7 +10231,7 @@ function stepSkate(dt, playing) {
   stepItems(dt, playing); if (World.items) lureCaps(dt);
 }
 function skateSpot() { // the test spot on the street: two ramps facing each other, a rail, a can and some dummies
-  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66); for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
+  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).instant = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
 }
 
 /* ---------- everything is loaded: go ---------- */
