@@ -22,7 +22,8 @@ const CFG = {
   maxHealth: 8, startLives: 3
 };
 const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOWN', 'STOP, THIEF!', 'TURN IT UP', 'BIG STINKY', 'THE DEEP DIVE', 'THE BIG FLUSH', '100 BOTTLECAPS',
-  'BRAIN FREEZE', 'SHAKE IT UP', 'SOME ASSEMBLY REQUIRED', 'UNDER THE ICE', 'TEA TRAY DOWNHILL'];
+  'BRAIN FREEZE', 'SHAKE IT UP', 'SOME ASSEMBLY REQUIRED', 'UNDER THE ICE', 'TEA TRAY DOWNHILL',
+  'PIZZA NIGHT', 'KING OF TRASHMORE', 'PLOWED', 'MAGNET RIDE', 'CRUSHED IT'];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
   'Grab 100 bottlecaps in one visit.',
@@ -38,10 +39,15 @@ const STAR_HINTS = [
   'Grab the 5 pink gems on the floating islands while the globe shakes.',
   'A very polite snowman was built upside down. Find his hat, nose and arm.',
   'Down one fishing hole, up inside the igloo. Do not dawdle.',
-  'Ride the tea tray from the summit to the village. Beat the avalanche.'
+  'Ride the tea tray from the summit to the village. Beat the avalanche.',
+  'Find all 8 pizza slices in one visit.',
+  'Get to the very top of Mt. Trashmore.',
+  'The Rat King stole a plow. Stomp the button on its roof.',
+  'Bounce up Tire Hill and catch the crane to the tower.',
+  'Run the compactor by the front gate. Do not stop underneath.'
 ];
 // Where each level's five stars sit in the save. New levels go on the end, so old saves still line up.
-const FIRST_STAR = { 1: 0, 2: 5, 3: 10 }, LEVEL_ORDER = [1, 3, 2];
+const FIRST_STAR = { 1: 0, 2: 5, 3: 10, 4: 15 }, LEVEL_ORDER = [1, 3, 4, 2];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -182,23 +188,26 @@ const Sound = {
   },
   /* Three songs, packed in as mp3: "hub" for the cul-de-sac, "level" for the trailer park, "sewer" below.
      Each ends on a ringing chord, so the next lap starts on its last beat while the old one fades: beats * 60 / bpm. */
-  songs: {}, song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105 },
+  songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795 },
   loadSongs() {
     this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.out);
     for (const k in MUSIC) {
       const raw = atob(MUSIC[k]), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-      delete MUSIC[k]; this.ctx.decodeAudioData(bytes.buffer, b => { this.songs[k] = b; }, () => {});
+      delete MUSIC[k]; this.packed[k] = bytes.buffer;
     }
   },
   lap(at) {
+    if (!this.songs[this.song]) return;                            // still being unpacked
     const s = this.ctx.createBufferSource();
-    s.buffer = this.songs[this.song]; s.connect(this.songGain); s.start(at); this.nextLap = at + this.LAP[this.song];
+    s.buffer = this.songs[this.song]; s.connect(this.songGain); s.start(at); this.heard.push(s); if (this.heard.length > 2) this.heard.shift(); this.nextLap = at + this.LAP[this.song];
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
-    const now = this.ctx.currentTime, want = World.day ? 'hub' : World.mood === 'sewer' ? 'sewer' : 'level';
+    const now = this.ctx.currentTime, want = World.day ? 'hub' : ['sewer', 'snow', 'dump'].includes(World.mood) ? World.mood : 'level';
+    // unpacked, a song is 30 MB: only the one that is playing stays open
+    if (!this.songs[want] && !this.opening && this.packed[want]) { this.opening = want; const done = b => { this.opening = ''; if (b) this.songs = { [want]: b }; else delete this.packed[want]; }; this.ctx.decodeAudioData(this.packed[want].slice(0), done, () => done(null)); }
     if (want !== this.song && this.songs[want]) {
-      if (this.songGain) { const old = this.songGain; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, 0.12); setTimeout(() => old.disconnect(), 900); }
+      if (this.songGain) { const old = this.songGain; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, 0.12); const was = this.heard; this.heard = []; setTimeout(() => { for (const s of was) s.stop(); old.disconnect(); }, 900); }
       this.song = want; this.songGain = this.ctx.createGain(); this.songGain.gain.value = 0; this.songGain.connect(this.bus);
       this.lap(now + 0.15);
     }
@@ -398,6 +407,7 @@ function setMood(day) {
   sun.color.set(day ? 0xfff3d2 : 0xffc680); sun.intensity = day ? 1.9 : 2.1;
   Mood.fog.set(day ? 0xc2e4f8 : 0xf0a878); Mood.near = day ? 190 : 65; Mood.far = day ? 560 : 175; Mood.under = null;
   if (sewer) { hemi.color.set(0xe4f0c0); hemi.groundColor.set(0x5c6a34); hemi.intensity = 1.7; sun.color.set(0xfff0c8); sun.intensity = 0.9; Mood.fog.set(0x1a2412); Mood.near = 34; Mood.far = 135; }
+  if (World.mood === 'dump') { sky.material.map = nightSky; hemi.color.set(0xd2d2ee); hemi.groundColor.set(0x6a5a48); hemi.intensity = 1.55; sun.color.set(0xffeccc); sun.intensity = 1.35; Mood.fog.set(0x3c4066); Mood.near = 90; Mood.far = 430; }
   if (World.mood === 'snow') { sky.material.map = snowSky; hemi.color.set(0xeceaff); hemi.groundColor.set(0xb8a0d0); hemi.intensity = 1.65; sun.color.set(0xffe0c0); sun.intensity = 1.35; Mood.fog.set(0xcdb4e6); Mood.near = 90; Mood.far = 430; }
 }
 // thick blue-green haze while the lens is below the surface
