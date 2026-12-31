@@ -2,7 +2,7 @@
 /* =====================================================================
    REGGIE RACCOON 64
    Sections: CONFIG · INPUT · AUDIO · TEXTURES · SCENE & LEVEL ·
-   REGGIE MODEL & ANIMATION · MARIO 64 PHYSICS CONTROLLER ·
+   REGGIE MODEL & ANIMATION · PLATFORMING CONTROLLER ·
    ENEMIES & PROJECTILES · CAMERA · HUD & GAME LOOP
    ===================================================================== */
 
@@ -31,7 +31,7 @@ const STAR_HINTS = [
   'Grab 100 bottlecaps in one visit.',
   'Find all 8 pizza slices in one visit.',
   'Climb the tower. Beat the Junkyard Bruiser.',
-  'A cat swiped a star. Run them down by the sinkhole.',
+  'A cat swiped a golden lid. Run them down by the sinkhole.',
   'Open the 3 red valves, then swim up the big glass tube.',
   'Beat the squid on the floating deck.',
   'Reach the drain at the bottom of the squid pool.',
@@ -640,18 +640,6 @@ function addSlice(x, y, z) {
   g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: TX.cheese, emissive: 0x443300 })));
   const crustM = new THREE.Mesh(boxGeo(0.95, 0.17, 0.24, 0), mat(TX.crust)); crustM.position.y = 0.45; g.add(crustM);
   g.position.set(x, y, z); World.group.add(g); World.slices.push({ m: g, live: true });
-}
-const starShape = (() => {
-  const s = new THREE.Shape();
-  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + Math.PI / 2, r = i % 2 ? 0.5 : 1.1; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
-  s.closePath(); return s;
-})();
-function starMesh(got) {
-  const geo = new THREE.ExtrudeGeometry(starShape, { depth: 0.2, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.2, bevelSegments: 1 });
-  geo.translate(0, 0, -0.1);
-  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial(got ? { color: 0x60a0ff, emissive: 0x102860, transparent: true, opacity: 0.6, flatShading: true } : { color: 0xffd428, emissive: 0x7a5200, flatShading: true }));
-  for (const x of [-0.17, 0.17]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.72), flat(0x141008)); e.position.set(x, 0.08, 0); m.add(e); }
-  m.castShadow = true; return m;
 }
 function addStar(i, x, y, z) {
   const m = starMesh(stars[i]); m.position.set(x, y, z); World.group.add(m);

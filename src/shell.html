@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Reggie Raccoon 64</title>
-<meta name="claude:search" content="Reggie Raccoon 64 is a low-poly 3D platformer in a 1996 console style. You play a raccoon in a skate shirt, collecting stars, bottlecaps and pizza slices in a trailer park scrapyard with triple jumps, long jumps, wall kicks and ground pounds. Plays with a gamepad or keyboard and mouse.">
+<meta name="claude:search" content="Reggie Raccoon 64 is a low-poly 3D platformer in a 1996 console style. You play a raccoon in a skate shirt, collecting golden trash can lids, bottlecaps and pizza slices in a trailer park scrapyard with triple jumps, long jumps, wall kicks and ground pounds. Plays with a gamepad or keyboard and mouse.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none}
@@ -13,11 +13,13 @@ canvas{display:block}
 #hud{position:fixed;inset:0;pointer-events:none}
 #tl{position:absolute;left:2vw;top:2vh;display:flex;align-items:center;gap:8px;font-size:5vh;color:#fff}
 #face{width:8vh;height:8vh;filter:drop-shadow(0 3px 0 #000)}
-#dialwrap{position:absolute;left:50%;top:1.5vh;width:13vh;height:13vh;margin-left:-6.5vh}
+#dialwrap{position:absolute;left:50%;top:1.2vh;transform-origin:50% 40%;margin-left:-11vh;width:22vh;height:15.6vh;display:flex;align-items:center;justify-content:center;gap:.7vh}
+#mood{height:100%;border-radius:2.6vh;border:.55vh solid #c9ced8;box-shadow:0 0 0 .4vh #141018,0 .7vh 0 .4vh #141018;background:#141018}
+.pips{display:flex;flex-direction:column-reverse;gap:.55vh}.pip{display:block;width:1.7vh;height:2.9vh;border-radius:.5vh;border:.35vh solid #141018}
+.lid{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;background:var(--lid) center/contain no-repeat;filter:drop-shadow(0 0 .25em #ffb020)}
+li .lid{filter:grayscale(1) brightness(.45)}li.got .lid{filter:drop-shadow(0 0 .3em #ffb020)}
 #dialwrap.pop{animation:pop .45s}
 @keyframes pop{20%{transform:scale(1.45) rotate(-9deg)}55%{transform:scale(.92) rotate(6deg)}}
-.slice{transition:transform .35s,opacity .35s;transform-origin:0 0}
-.slice.gone{transform:scale(1.7);opacity:0}
 #tr{position:absolute;right:2vw;top:2vh;text-align:right;font-size:5vh;line-height:1.25}
 #caprow b{color:#d8e0ee}#pierow b{color:#ff9a3c}#starrow b{color:#ffd428}
 #toast{position:absolute;left:0;right:0;bottom:11vh;text-align:center;font-size:4.2vh;color:#ffe060;transition:opacity .25s;opacity:0}
@@ -59,10 +61,10 @@ small{font:bold 1.8vh Arial;opacity:.8}
 <div id="wet"></div><div id="fade"></div>
 <div id="hud" style="display:none">
   <div id="tl"><canvas id="face" width="64" height="64"></canvas><span class="o" id="lives">x 3</span></div>
-  <div id="dialwrap"><svg id="dial" viewBox="-50 -50 100 100" style="overflow:visible;width:100%;height:100%"></svg></div>
+  <div id="dialwrap"><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div><canvas id="mood" width="128" height="128"></canvas><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div></div>
   <div id="tr">
     <div class="o" id="caprow"><b>◉</b> <span id="caps">x 00</span></div>
-    <div class="o" id="starrow"><b>★</b> <span id="starcount">x 00</span></div>
+    <div class="o" id="starrow"><b class="lid"></b> <span id="starcount">x 00</span></div>
     <div class="o" id="pierow"><b>▼</b> <span id="pie">0/8</span></div>
   </div>
   <div class="o" id="toast"></div>
@@ -99,7 +101,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <tr><td>Climb poles, trees, pipes</td><td colspan="2">jump into one, stick up / down; jump leaps off (spin in a handstand to aim)</td></tr>
     <tr><td>Handstand flip</td><td colspan="2">keep pushing up at an open pole top, then jump</td></tr>
     <tr><td>Trash cans</td><td colspan="2">smash with any attack or a stomp</td></tr>
-    <tr><td>Leave with an old star</td><td>X beside it</td><td>E beside it</td></tr>
+    <tr><td>Leave with an old lid</td><td>X beside it</td><td>E beside it</td></tr>
     <tr><td>Swat things back</td><td colspan="2">tail whip just before they hit you</td></tr>
     <tr><td>Swim</td><td colspan="2">tap jump to stroke, hold to kick; stick up dives, down climbs</td></tr>
     <tr><td>Leap out of water</td><td colspan="2">at the surface, pull down and jump</td></tr>

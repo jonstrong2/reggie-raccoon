@@ -153,7 +153,7 @@ function animateReggie(dt) {
   }
 }
 
-/* ================ MARIO 64 PHYSICS CONTROLLER ======================== */
+/* ================ PLATFORMING CONTROLLER ======================== */
 const Player = {
   pos: new V3(), vel: new V3(), yaw: Math.PI, state: 'ground', stateT: 0, anim: 0,
   jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, skidYaw: 0,
@@ -165,7 +165,7 @@ const Player = {
     Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0 });
   }
 };
-/* ---------- pole climbing (Mario 64 style) ---------- */
+/* ---------- pole climbing ---------- */
 function findPole(P) {
   for (const p of World.poles) {
     if (P.pos.y < p.y0 - 0.6 || P.pos.y > p.y1 - 0.5) continue;
@@ -224,7 +224,7 @@ function updatePole(dt, inX, inZ) {
   }
 }
 
-/* ---------- swimming (Mario 64 style) ----------
+/* ---------- swimming ----------
    Tap jump to stroke, hold it to flutter kick. Stick up dives, down climbs, left and right turn.
    Health is air: a slice goes every 4 seconds under water and comes back at the surface. */
 const SWIM = { stroke: 4, rhythm: 6.2, max: 11, kick: 5, turn: 2.4, tilt: 1.2, slice: 4, refill: 0.14, float: 0.95, leap: 14.5 };
@@ -300,7 +300,7 @@ function refillAir(dt) {
   if (P.air < -SWIM.refill) { P.air = 0; if (P.health < CFG.maxHealth) { P.health++; Sound.tone(700 + P.health * 60, 760 + P.health * 60, 0.06, 'sine', 0.08); } }
 }
 
-/* ---------- ledge grab (Mario 64 style) ---------- */
+/* ---------- ledge grab ---------- */
 // A ledge is the top edge of a block Reggie faces, within arm's reach, with room to stand on it.
 function findLedge(P) {
   const f = { x: Math.sin(P.yaw), z: Math.cos(P.yaw) };
@@ -902,7 +902,7 @@ class Thief extends Enemy {
     if (this.dead) return;
     this.dead = true; this.dieT = 0.35; this.loot.visible = false; Sound.stomp(); puff(this.pos.x, this.pos.y + 0.6, this.pos.z, 0xffe060, 14, 5);
     const overPit = groundAt(this.pos.x, this.pos.y + 1, this.pos.z, 0.3).h === -Infinity || this.pos.y > 1;
-    World.enemyStar(4, overPit ? 27 : this.pos.x, overPit ? 2 : this.pos.y + 1.4, overPit ? -26 : this.pos.z, 'You got the star back!');
+    World.enemyStar(4, overPit ? 27 : this.pos.x, overPit ? 2 : this.pos.y + 1.4, overPit ? -26 : this.pos.z, 'You got the lid back!');
   }
 }
 
@@ -972,7 +972,7 @@ const Title = {
   drawFiles() {
     for (let i = 0; i < 3; i++) {
       const s = readSlot(i);
-      $('file' + i).textContent = 'FILE ' + (i + 1) + '   ' + (s ? '★ ' + s.filter(Boolean).length + ' / ' + STAR_NAMES.length : 'NEW GAME');
+      $('file' + i).textContent = 'FILE ' + (i + 1) + '   ' + (s ? s.filter(Boolean).length + ' / ' + STAR_NAMES.length + ' lids' : 'NEW GAME');
       $('erase' + i).textContent = this.armed === i ? 'SURE?' : 'ERASE';
       $('erase' + i).style.visibility = s ? 'visible' : 'hidden';
       $('file' + i).classList.toggle('sel', this.row === i && this.col === 0);
@@ -1073,39 +1073,16 @@ function updateCamera(dt, snap) {
 const $ = id => document.getElementById(id);
 const HUD = {
   toastT: 0, last: '',
-  init() {
-    const svg = $('dial'), NS = 'http://www.w3.org/2000/svg';
-    const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
-    let crimp = '';
-    for (let i = 0; i < 42; i++) { const a = i / 42 * 6.283, r = i % 2 ? 48 : 43; crimp += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(1) + ' ' + (Math.sin(a) * r).toFixed(1); }
-    el('path', { d: crimp + 'Z', fill: '#c9ced8', stroke: '#141018', 'stroke-width': 3 });
-    el('circle', { r: 39, fill: '#241c2c' });
-    this.slices = [];
-    for (let i = 0; i < 8; i++) {
-      const a = -1.5708 + i * 0.7854, b = a + 0.7854;
-      this.slices.push(el('path', { class: 'slice', d: `M0 0L${36 * Math.cos(a)} ${36 * Math.sin(a)}A36 36 0 0 1 ${36 * Math.cos(b)} ${36 * Math.sin(b)}Z`, stroke: '#141018', 'stroke-width': 2.5 }));
-    }
-    // Reggie's face for the lives counter
-    const g = $('face').getContext('2d');
-    const poly = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.fill(); };
-    poly('#8c8c94', [[6, 26], [8, 4], [26, 16]]); poly('#8c8c94', [[58, 26], [56, 4], [38, 16]]);
-    poly('#8c8c94', [[10, 18], [54, 18], [62, 40], [32, 60], [2, 40]]);
-    poly('#24222a', [[8, 28], [28, 30], [24, 42], [6, 40]]); poly('#24222a', [[56, 28], [36, 30], [40, 42], [58, 40]]);
-    poly('#fff', [[16, 32], [23, 32], [23, 38], [16, 38]]); poly('#fff', [[41, 32], [48, 32], [48, 38], [41, 38]]);
-    poly('#eeeae0', [[24, 42], [40, 42], [44, 52], [32, 60], [20, 52]]); poly('#141018', [[28, 43], [36, 43], [32, 49]]);
-    poly('#1c1c22', [[14, 22], [18, 10], [44, 9], [50, 22]]); poly('#1c1c22', [[42, 17], [63, 16], [63, 22], [44, 22]]);
-  },
-  hurt() { const d = $('dialwrap'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); $('flash').style.opacity = 0.55; },
+  init() { Mood8.init(); },
+  hurt() { const d = $('dialwrap'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); $('flash').style.opacity = 0.55; Mood8.ouch = 0.6; },
   toast(msg, t = 2.2) { $('toast').textContent = msg; $('toast').style.opacity = 1; this.toastT = t; },
   update(dt) {
-    this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
+    Mood8.update(dt); this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
     $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 2);
     const H = Player.health, inLevel = Game.where !== 'hub', sewer = World.level === 2, snow = World.level === 3;
     $('dialwrap').style.filter = Player.under && H <= 2 && Game.time % 0.5 < 0.25 ? 'brightness(1.9)' : '';
     const key = [H, Game.lives, World.capCount, World.sliceCount, World.level, World.valves.filter(v => v.on).length, snow && World.gemCount, stars.join(), inLevel, Input.pad].join('|');
     if (key === this.last) return; this.last = key;
-    const col = H > 5 ? '#46c8ff' : H > 3 ? '#58d858' : H > 1 ? '#ffc828' : '#ff4030';
-    this.slices.forEach((s, i) => { s.setAttribute('fill', col); s.classList.toggle('gone', i >= H); });
     $('lives').textContent = 'x ' + Game.lives;
     const two = n => String(n).padStart(2, '0');
     $('caps').textContent = 'x ' + two(World.capCount);
@@ -1129,7 +1106,7 @@ const Game = {
     }
     where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : buildLevel();
     this.where = where; scene.add(World.group); setMood(World.day);
-    World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the star!', 3); };
+    World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
     this.pendingStar = null; HUD.last = '';
@@ -1142,7 +1119,7 @@ const Game = {
     this.state = on ? 'pause' : 'play'; $('pause').style.display = on ? 'flex' : 'none';
     if (on) {
       const list = (World.level ? [World.level] : LEVEL_ORDER).filter(l => FIRST_STAR[l] !== undefined).flatMap(l => [0, 1, 2, 3, 4].map(k => FIRST_STAR[l] + k)); $('starlist').className = World.level ? '' : 'two';
-      $('starlist').innerHTML = list.map(i => [STAR_NAMES[i], i]).map(([n, i]) => `<li class="${stars[i] ? 'got' : ''}"><b>${stars[i] ? '★' : '☆'} ${n}</b><span>${STAR_HINTS[i]}</span></li>`).join('');
+      $('starlist').innerHTML = list.map(i => [STAR_NAMES[i], i]).map(([n, i]) => `<li class="${stars[i] ? 'got' : ''}"><b><i class="lid"></i> ${n}</b><span>${STAR_HINTS[i]}</span></li>`).join('');
       $('quit').style.display = this.where !== 'hub' ? '' : 'none';
       if (document.pointerLockElement) document.exitPointerLock();
     } else lockPointer();
@@ -1156,7 +1133,7 @@ const Game = {
     if (this.state !== 'play') return;
     this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = '';
     $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell === 'lava' ? 'WELL DONE!' : fell ? 'SPLOOSH!' : 'OUCH!';
-    $('sub').textContent = this.lives <= 0 ? 'Your stars are safe.' : '';
+    $('sub').textContent = this.lives <= 0 ? 'Your lids are safe.' : '';
     $('banner').style.display = 'flex';
   },
   getStar(s) {
@@ -1166,7 +1143,7 @@ const Game = {
     const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity && !(World.level === 6 && P.pos.y < -1.2)) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
     P.yaw = Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z);
     this.pendingStar = s;
-    $('big').textContent = 'YOU GOT A STAR!'; $('sub').textContent = STAR_NAMES[s.i]; $('banner').style.display = 'flex'; $('banner').classList.add('low');
+    $('big').textContent = 'YOU GOT A LID!'; $('sub').textContent = STAR_NAMES[s.i]; $('banner').style.display = 'flex'; $('banner').classList.add('low');
   },
   endBanner() { $('banner').style.display = 'none'; $('banner').classList.remove('low'); },
 
@@ -1178,7 +1155,7 @@ const Game = {
       const old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
       if (old) {
         if (Input.pressed.attack) { Input.pressed.attack = false; this.getStar(old); return; }
-        HUD.toast('Press ' + (Input.pad ? 'X' : 'E') + ' to leave with this star', 0.15);
+        HUD.toast('Press ' + (Input.pad ? 'X' : 'E') + ' to leave with this lid', 0.15);
       }
       updatePlayer(dt, Cam.yaw);
       if (this.state !== 'play') return;
@@ -1189,21 +1166,21 @@ const Game = {
       for (const d of World.gates) {
         const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = stars.filter(Boolean).length;
         if (d.enter === 'walk') {                              // into the knocked-over can
-          if (Math.abs(P.pos.x - d.x) < 1.4 && P.pos.z < d.z - 0.9 && P.pos.z > d.z - 4 && P.pos.y < 2) { Sound.appear(); this.load('level'); HUD.toast('Five stars are hiding here. Pause to see them.', 4); break; }
+          if (Math.abs(P.pos.x - d.x) < 1.4 && P.pos.z < d.z - 0.9 && P.pos.z > d.z - 4 && P.pos.y < 2) { Sound.appear(); this.load('level'); HUD.toast('Five golden lids are hiding here. Pause to see them.', 4); break; }
         } else if (d.enter === 'fridge') {                     // into the cold
-          if (Math.abs(P.pos.x - d.x) < 1.5 && P.pos.z < d.z - 0.7 && P.pos.z > d.z - 4 && P.pos.y < 3) { Sound.appear(); this.load('snow'); HUD.toast('A whole snow globe in the fridge! Pause to see the five stars.', 4); break; }
+          if (Math.abs(P.pos.x - d.x) < 1.5 && P.pos.z < d.z - 0.7 && P.pos.z > d.z - 4 && P.pos.y < 3) { Sound.appear(); this.load('snow'); HUD.toast('A whole snow globe in the fridge! Pause to see the five golden lids.', 4); break; }
         } else if (d.enter === 'truck') {                      // up the ramp into the garbage
-          if (Math.abs(P.pos.x - d.x) < 3.4 && P.pos.z < d.z - 7.2 && P.pos.z > d.z - 12 && P.pos.y > 1 && P.pos.y < 9) { Sound.appear(); this.load('dump'); HUD.toast('Ewww. The city dump! Pause to see the five stars.', 4); break; }
+          if (Math.abs(P.pos.x - d.x) < 3.4 && P.pos.z < d.z - 7.2 && P.pos.z > d.z - 12 && P.pos.y > 1 && P.pos.y < 9) { Sound.appear(); this.load('dump'); HUD.toast('Ewww. The city dump! Pause to see the five golden lids.', 4); break; }
         } else if (d.enter === 'grill') {                      // into the coals
-          if (Math.hypot(P.pos.x - d.gx, P.pos.z - d.gz) < 2.9 && P.pos.y > 4.8 && P.pos.y < 6.6) { Sound.appear(); this.load('diner'); HUD.toast("Dante's Diner. Eat here, burn forever! Pause to see the five stars.", 4); break; }
+          if (Math.hypot(P.pos.x - d.gx, P.pos.z - d.gz) < 2.9 && P.pos.y > 4.8 && P.pos.y < 6.6) { Sound.appear(); this.load('diner'); HUD.toast("Dante's Diner. Eat here, burn forever! Pause to see the five golden lids.", 4); break; }
         } else if (d.enter === 'drop') {                       // down the manhole
           if (dist < 1.95 && P.pos.y < -0.15) {
             const k = Math.min(1, 1.35 / (dist || 1)); P.pos.x = d.x + (P.pos.x - d.x) * k; P.pos.z = d.z + (P.pos.z - d.z) * k;
-            if (P.pos.y < -3) { Sound.appear(); this.load('sewer'); HUD.toast('Down the drain! Pause to see the five stars.', 4); break; }
+            if (P.pos.y < -3) { Sound.appear(); this.load('sewer'); HUD.toast('Down the drain! Pause to see the five golden lids.', 4); break; }
           }
         } else if (dist < d.r + 1.4 && Math.abs(P.pos.y - d.y) < 2 && this.doorCd <= 0) {
           this.doorCd = 3; Sound.land();
-          HUD.toast(have < d.need ? 'Need ' + d.need + ' stars' : 'It will open in a later update', 2.5);
+          HUD.toast(have < d.need ? 'Need ' + d.need + ' golden lids' : 'It will open in a later update', 2.5);
         }
       }
     } else if (this.state === 'dead') {
@@ -1218,7 +1195,7 @@ const Game = {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
-      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(stars.every(Boolean) ? 'ALL ' + STAR_NAMES.length + ' STARS! Legend.' : starsIn(lv) === 5 ? 'All 5 stars in this level!' : 'Star saved!', 4); }
+      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(stars.every(Boolean) ? 'ALL ' + STAR_NAMES.length + ' LIDS! Legend.' : starsIn(lv) === 5 ? 'All 5 lids in this level!' : 'Lid saved!', 4); }
     }
     if (World.level === 2) stepSewer(dt, this.state === 'play');
     if (World.level === 3) stepSnow(dt, this.state === 'play');
