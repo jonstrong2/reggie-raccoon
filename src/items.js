@@ -63,6 +63,7 @@ function showItem() { // on his back or in his paw, and the little gauge under t
 // The edge of the neighbourhood. Heading out past the trees he gets walked round in a slow bend until he faces home, camera and all.
 function edgeTurn(dt) {
   const E = World.edge, P = Player; if (!E || !['ground', 'air', 'dive', 'slide', 'rollout', 'skate', 'swim'].includes(P.state) || (P.sk && P.sk.mode !== 'ground' && P.sk.mode !== 'air')) { if (E) World.turnSide = 0; return; }
+  { const [a, b] = caveLocal(P.pos.x, P.pos.z); if (Math.abs(a) < 15 && b > -30 && b < 45) { World.turnSide = 0; return; } }     // the cave lies right on the edge
   const near = d => smooth((E.w - d) / (E.w - 6)), ox = near(E.x1 - P.pos.x) - near(P.pos.x - E.x0), oz = near(E.z1 - P.pos.z) - near(P.pos.z - E.z0), k = Math.min(1, Math.hypot(ox, oz)), v = Math.hypot(P.vel.x, P.vel.z);
   if (k < 0.02 || v < 1) { World.turnSide = 0; return; }
   const out = (P.vel.x * ox + P.vel.z * oz) / (v * Math.hypot(ox, oz)); if (out < -0.25) { World.turnSide = 0; return; }
@@ -72,5 +73,5 @@ function edgeTurn(dt) {
 // The ground is solid from above, however he got pushed into it
 function keepAbove() {
   const P = Player; if (World.cliffs || !World.terrain || ['hang', 'climb', 'pole', 'handstand', 'swim', 'flush'].includes(P.state)) { P.over = false; return; }
-  const h = terrainAt(P.pos.x, P.pos.z), deep = h - P.pos.y; if (P.over && deep > 0.3 && deep < 3) { P.pos.y = h; if (P.vel.y < 0) P.vel.y = -1; } P.over = P.pos.y >= h - 0.3;
+  const h = terrainAt(P.pos.x, P.pos.z), deep = h - P.pos.y; if (P.over && deep > 0.3 && deep < 20) { P.pos.y = h; if (P.vel.y < 0) P.vel.y = -1; } P.over = P.pos.y >= h - 0.3;
 }

@@ -292,6 +292,7 @@ function leafBall(r, x, y, z, tex = TX.leaves, detail = 1) {
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.scale(1, 0.82, 1); deco(g, tex, x, y, z, srand() * 6);
 }
 function pine(x, z, h) {
+  if (inGlade(x, z)) { for (let i = 0; i < 4; i++) srand(); return; }        // the cave needs elbow room, and the rest of the woods stay as they were
   const y = Math.max(0, terrainAt(x, z));
   addPole(x, z, y, y + h, TX.bark, 0.6);
   for (const [r, ht, at] of [[0.24, 0.32, 0.36], [0.2, 0.28, 0.54], [0.15, 0.25, 0.71], [0.1, 0.2, 0.85]]) deco(new THREE.ConeGeometry(r * h, ht * h, 8, 1, true), TX.leaves, x, y + h * at, z, srand() * 6);
@@ -361,7 +362,7 @@ function hubRaw(x, z) {
   const road = smooth((Math.abs(x) - 18) / 26);
   h += 26 * smooth((Math.abs(x) - 142) / 48) + 26 * smooth((-250 - z) / 34) + lerp(7, 24, road) * smooth((z - 148) / 38);
   if (e < 1) h = -14 * smooth((1 - e) / 0.55);
-  return h;
+  return caveCut(x, z, h);
 }
 function hubHeight(x, z) {
   const H = HUB, fx = clamp((x - H.x0) / H.s, 0, 98.999), fz = clamp((z - H.z0) / H.s, 0, 119.999), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j;
@@ -395,7 +396,7 @@ function hubGround() {
 }
 /* ---------- water ---------- */
 // Each body of water: inside(x,z), surface height y, and the bank to wash up on.
-function waterAt(x, z) { for (const w of World.waters) if (w.inside(x, z)) return w; return null; }
+function waterAt(x, z) { for (const w of World.waters) if (w.inside(x, z) && !(w.lo > Player.pos.y || w.hi < Player.pos.y)) return w; return null; }   // lo, hi: water on one floor of several
 function waterSheet(geo, x, y, z, tile, color, opacity) {
   geo.rotateX(-Math.PI / 2); const p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / tile, p.getZ(i) / tile);
   const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: TX.water, color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false }));
@@ -657,7 +658,7 @@ function buildHub() {
     const b = new THREE.Group(), wings = [-1, 1].map(s => { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.5).rotateX(-Math.PI / 2).translate(s * 0.2, 0, 0), new THREE.MeshBasicMaterial({ color: hex, side: THREE.DoubleSide })); b.add(w); return w; }); World.group.add(b);
     World.movers.push({ update: t => { b.position.set(x + Math.sin(t * 0.7 + z) * 4, 3.4 + Math.sin(t * 2.3 + x) * 0.8, z + Math.cos(t * 0.9 + x) * 2); b.rotation.y = t; wings.forEach((w, k) => { w.rotation.z = (k ? 1 : -1) * Math.sin(t * 16) * 0.9; }); } });
   }
-  manhole(); truckGate(26, -22); skateSpot();
+  manhole(); truckGate(26, -22); skateSpot(); caveMouth();
   flushStatics();
 }
 

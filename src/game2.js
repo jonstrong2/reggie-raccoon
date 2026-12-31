@@ -571,7 +571,7 @@ function updatePlayer(dt, camYaw) {
       const prevY = P.pos.y, g = groundAt(P.pos.x, prevY, P.pos.z);
       let ny = prevY + P.vel.y * h;
       if (P.vel.y > 0) {                                  // ceilings
-        for (const s of World.solids) {
+        for (const s of World.near ? World.near(P.pos.x, P.pos.z) : World.solids) {
           const q = nearOn(s, P.pos.x, P.pos.z), cx = q.x, cz = q.z;
           if ((P.pos.x - cx) ** 2 + (P.pos.z - cz) ** 2 > 0.09) continue;
           if (prevY + CFG.height <= s.y0 + 0.05 && ny + CFG.height > s.y0) { ny = s.y0 - CFG.height; P.vel.y = 0; }
@@ -600,7 +600,7 @@ function updatePlayer(dt, camYaw) {
   }
 
   // hazards
-  if (World.kill ? World.kill(P.pos) : P.pos.y < -5 && Game.where === 'level') Game.die(true);
+  if (World.kill ? World.kill(P.pos) : P.pos.y < -5 && Game.where === 'level') Game.die(World.level === 7 ? 'void' : true);
 }
 
 /* ---------- falling too far ----------
@@ -1126,7 +1126,7 @@ const HUD = {
     const two = n => String(n).padStart(2, '0');
     $('caps').textContent = 'x ' + two(World.capCount);
     $('pie').textContent = snow ? World.gemCount + '/5' : sewer ? World.valves.filter(v => v.on).length + '/3' : World.sliceCount + '/8'; $('pie').previousElementSibling.textContent = snow ? '◆' : sewer ? '⊕' : World.level === 6 ? '●' : '▼'; $('pie').previousElementSibling.style.color = snow ? '#ff7ad0' : World.level === 5 ? '#ff5a18' : World.level === 6 ? '#b48cff' : '';
-    $('pierow').style.display = inLevel ? '' : 'none'; $('caprow').style.display = inLevel || riding ? '' : 'none';
+    $('pierow').style.display = inLevel && World.level !== 7 ? '' : 'none'; $('caprow').style.display = inLevel || riding ? '' : 'none';
     $('starcount').textContent = 'x ' + two(stars.filter(Boolean).length);
   }
 };
@@ -1143,7 +1143,7 @@ const Game = {
         for (const m of o.material ? [].concat(o.material) : []) if (m.map && !keep.has(m.map)) m.map.dispose();      // signs and other one-off pictures
       });
     }
-    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : buildLevel();
+    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : buildLevel();
     if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
@@ -1167,7 +1167,7 @@ const Game = {
   die(fell) {
     if (this.state !== 'play') return;
     this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = '';
-    $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell === 'lava' ? 'WELL DONE!' : fell ? 'SPLOOSH!' : 'OUCH!';
+    $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell === 'lava' ? 'WELL DONE!' : fell === 'void' ? 'LIGHTS OUT!' : fell ? 'SPLOOSH!' : 'OUCH!';
     $('sub').textContent = this.lives <= 0 ? 'Your lids are safe.' : '';
     $('banner').style.display = 'flex';
   },
@@ -1195,7 +1195,7 @@ const Game = {
       }
       updatePlayer(dt, Cam.yaw);
       if (this.state !== 'play') return;
-      for (const e of World.enemies) { const d = e.distToPlayer(); e.model.visible = d < (World.level === 2 ? 48 : World.level >= 3 ? 80 : 62) && !(e.dead && e.dieT <= 0); if (d < 60) e.update(dt); e.shadow(); }
+      for (const e of World.enemies) { if (World.awake && !World.awake(e)) { e.model.visible = false; e.shadow(); continue; } const d = e.distToPlayer(); e.model.visible = d < (World.level === 2 ? 48 : World.level >= 3 ? 80 : 62) && !(e.dead && e.dieT <= 0); if (d < 60) e.update(dt); e.shadow(); }
       this.cans(); updateCapPhysics(dt);
       this.collect();
       this.doorCd -= dt;
@@ -1209,6 +1209,8 @@ const Game = {
           if (Math.abs(P.pos.x - d.x) < 3.4 && P.pos.z < d.z - 7.2 && P.pos.z > d.z - 12 && P.pos.y > 1 && P.pos.y < 9) { Sound.appear(); this.load('dump'); HUD.toast('Ewww. The city dump! Pause to see the six golden lids.', 4); break; }
         } else if (d.enter === 'grill') {                      // into the coals
           if (Math.hypot(P.pos.x - d.gx, P.pos.z - d.gz) < 2.9 && P.pos.y > 4.8 && P.pos.y < 6.6) { Sound.appear(); this.load('diner'); HUD.toast("Dante's Diner. Eat here, burn forever! Pause to see the six golden lids.", 4); break; }
+        } else if (d.enter === 'cave') {                       // past the bars and into the dark
+          const [a, b] = caveLocal(P.pos.x, P.pos.z); if (Math.abs(a) < 9 && b < -16 && b > -24 && P.pos.y < d.y + 8) { Sound.appear(); this.load('cave'); HUD.toast('The Undercroft. Light grey breaks. Pause to see the six golden lids.', 4); break; }
         } else if (d.enter === 'drop') {                       // down the manhole
           if (dist < 1.95 && P.pos.y < -0.15) {
             const k = Math.min(1, 1.35 / (dist || 1)); P.pos.x = d.x + (P.pos.x - d.x) * k; P.pos.z = d.z + (P.pos.z - d.z) * k;
@@ -1241,6 +1243,7 @@ const Game = {
     if (World.level === 4) stepDump(dt, this.state === 'play');
     if (World.level === 5 && !World.frozen) stepDiner(dt, this.state === 'play');
     if (World.level === 6) stepBay(dt, this.state === 'play');
+    if (World.level === 7) stepCave(dt, this.state === 'play');
     if (World.sinking) stepSinking(dt);
     // pellets
     for (let i = World.pellets.length - 1; i >= 0; i--) {
@@ -1269,9 +1272,9 @@ const Game = {
     if (level === 6) return this.washUp([4, -162.2]);          // nobody ever sees where he comes out
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
     const x = d.x + n.x * out, z = d.z + n.z * out;
-    P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : 0.4, z), Math.atan2(n.x, n.z));
+    P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : level === 7 ? terrainAt(x, z) + 1.5 : 0.4, z), Math.atan2(n.x, n.z));
     if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 7, level === 2 ? 15 : 11.5, n.z * 7); Sound.triple(); }
-    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * 10, 8, n.z * 10); P.bounced = false; Sound.hurt(); }
+    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * (level === 7 ? 15 : 10), level === 7 ? 11 : 8, n.z * (level === 7 ? 15 : 10)); P.bounced = false; Sound.hurt(); }
     Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; Cam.idle = 0; updateCamera(0.016, true);
   },
   // washed up on the bank, coughing up water (the sewer will use this too)

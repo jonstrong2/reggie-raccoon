@@ -34,6 +34,7 @@ Six golden trash can lids each: five goals, plus a bonus one for 100 bottlecaps 
 - **Snow globe** (the fridge in the garage): open from the start
 - **City dump** (the garbage truck in the cul-de-sac): open from the start
 - **Dante's Diner** (the smoking grill in the backyard: hop up the crates and jump in): open from the start. Ride the truck roofs around a lake of lava
+- **The Undercroft** (the cave in the thickest trees, back corner past the reservoir): open for now, a lid lock comes later. Three floors of maze round a bottomless hole. Light grey breaks: whip the walls, stomp the floors
 - **Sewer** (the manhole): needs 5 lids
 
 ## Editing
