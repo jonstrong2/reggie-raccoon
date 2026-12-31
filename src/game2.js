@@ -147,7 +147,7 @@ function animateReggie(dt) {
   R.tail[0].scale.setScalar(P.whipT > 0 ? 1.35 : 1);
   R.root.visible = !(P.invuln > 0 && P.state !== 'hurt' && Math.floor(t * 18) % 2);
 
-  poseSkate(dt);
+  poseSkate(dt); poseRabid(dt);
   const g = groundAt(P.pos.x, P.pos.y, P.pos.z, 0.2);
   const wet = waterAt(P.pos.x, P.pos.z); blob.visible = g.h > -Infinity && !(wet && wet.y > g.h + 0.2 && World.level === 2);
   if (blob.visible) {
@@ -167,7 +167,7 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0, over: false });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0, over: false, rabid: 0, chugT: 0, yawnT: 0 });
   }
 };
 /* ---------- pole climbing ---------- */
@@ -265,9 +265,9 @@ function updateSwim(dt) {
     if (up && I.moveY < -0.3) {                             // leap out
       setSpeed(P, P.yaw, 5.5); jump('single', SWIM.leap); splash(P.pos.x, w.y, P.pos.z, 10); Sound.jump(); return;
     }
-    P.swimV = Math.min(SWIM.max, Math.max(P.swimV, 1.5) + (P.strokeT > 0.32 && P.strokeT < 0.85 ? SWIM.rhythm : SWIM.stroke));
+    P.swimV = Math.min(SWIM.max * zoom(), Math.max(P.swimV, 1.5) + (P.strokeT > 0.32 && P.strokeT < 0.85 ? SWIM.rhythm : SWIM.stroke));
     P.strokeT = 0; Sound.stroke(); if (!up) bubbles(3);
-  } else if (I.jumpHeld && P.strokeT > 0.5) P.swimV += (SWIM.kick - P.swimV) * Math.min(1, 4 * dt);
+  } else if (I.jumpHeld && P.strokeT > 0.5) P.swimV += (SWIM.kick * (P.rabid > 0 ? 2.4 : 1) - P.swimV) * Math.min(1, 4 * dt);
   else P.swimV = Math.max(0, P.swimV - (4 + P.swimV * 0.35) * dt);
   if (I.pressed.attack && P.whipCd <= 0) whip();
   P.sink *= Math.exp(-3 * dt);
@@ -388,7 +388,7 @@ function setSpeed(P, yaw, s) { const f = fwd(yaw); P.vel.x = f.x * s; P.vel.z = 
 
 function jump(type, vy) {
   const P = Player;
-  P.vel.y = vy; P.set('air'); P.jumpType = type; P.airT = 0; P.coyote = 0; P.buffer = 0; P.ground = null; P.crouching = false; P.skid = 0;
+  P.vel.y = vy * (P.rabid > 0 ? RABID.jump : 1); P.set('air'); P.jumpType = type; P.airT = 0; P.coyote = 0; P.buffer = 0; P.ground = null; P.crouching = false; P.skid = 0;
 }
 function groundJump(inX, inZ, mag, sp) {
   const P = Player;
@@ -396,7 +396,7 @@ function groundJump(inX, inZ, mag, sp) {
     P.yaw = P.skidYaw; setSpeed(P, P.yaw, CFG.sideFlip.speed); jump('side', CFG.sideFlip.up); P.chain = 0; Sound.triple(); return;
   }
   if (Input.crouchHeld && sp > 3.5 && mag > 0.3) {     // long jump
-    setSpeed(P, P.yaw, CFG.longJump.speed); jump('long', CFG.longJump.up); P.chain = 0; Sound.longJump(); return;
+    setSpeed(P, P.yaw, Math.max(CFG.longJump.speed, P.rabid > 0 ? sp + 3 : 0)); jump('long', CFG.longJump.up); P.chain = 0; Sound.longJump(); return;
   }
   let n = P.chainT > 0 ? P.chain + 1 : 1;
   if (n === 3 && sp < 6) n = 1;
@@ -407,7 +407,7 @@ function groundJump(inX, inZ, mag, sp) {
 }
 function hurtPlayer(dmg, fromX, fromZ) {
   const P = Player;
-  if (P.invuln > 0 || Game.state !== 'play') return false;
+  if (P.invuln > 0 || Game.state !== 'play' || buzzing()) return false;
   if (P.sk) { if (P.whipT > 0) return false; bail('OUCH!', dmg); return true; }   // on the lid a trick shrugs it off; without one he is off
   P.health = Math.max(0, P.health - dmg); Sound.hurt(); HUD.hurt(); if (P.item) loseItem();
   const dx = P.pos.x - fromX, dz = P.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
@@ -417,7 +417,7 @@ function hurtPlayer(dmg, fromX, fromZ) {
 }
 
 function updatePlayer(dt, camYaw) {
-  const P = Player, I = Input; trackFall();
+  const P = Player, I = Input; trackFall(); if (P.chugT > 0) { I.moveX = I.moveY = 0; I.pressed.jump = I.pressed.attack = I.pressed.crouch = false; P.buffer = 0; }
   P.stateT += dt; P.invuln -= dt; P.whipT -= dt; P.whipCd -= dt; P.landT = Math.max(0, P.landT - dt); P.buffer -= dt; P.skid -= dt;
   if (I.pressed.jump) P.buffer = CFG.buffer;
 
@@ -490,8 +490,8 @@ function updatePlayer(dt, camYaw) {
       setSpeed(P, P.yaw, sp);
     } else if (mag > 0.1) {
       P.yaw = turnToward(P.yaw, inYaw, (sp < 3 ? 25 : 11) * (grip < 1 ? 0.3 : 1) * dt);
-      const target = CFG.run * mag * wade;
-      sp = sp < target ? Math.min(target, sp + CFG.accel * grip * dt) : Math.max(target, sp - 14 * dt);
+      const target = CFG.run * zoom() * mag * wade;
+      sp = sp < target ? Math.min(target, sp + CFG.accel * zoom() * grip * dt) : Math.max(target, sp - 14 * dt);
       setSpeed(P, P.yaw, sp);
     } else {
       sp = Math.max(0, sp - CFG.decel * grip * dt); setSpeed(P, P.yaw, sp);
@@ -515,7 +515,7 @@ function updatePlayer(dt, camYaw) {
     if (P.coyote > 0 && P.buffer > 0 && P.jumpType === '') groundJump(inX, inZ, mag, sp);
     // air steering keeps momentum
     if (mag > 0.1 && P.jumpType !== 'wallkick-lock') {
-      const limit = Math.max(sp, P.jetT > 0 ? JET.run : CFG.run * 0.85);
+      const limit = Math.max(sp, P.jetT > 0 ? JET.run : CFG.run * 0.85, P.rabid > 0 ? CFG.run * RABID.run : 0);
       const acc = P.jumpType === 'long' ? 7 : P.jumpType === 'wallkick' && P.airT < 0.22 ? 2 : CFG.airAccel;
       P.vel.x += inX * acc * dt; P.vel.z += inZ * acc * dt;
       const ns = Math.hypot(P.vel.x, P.vel.z);
@@ -631,7 +631,7 @@ function land(mag) {
   } else {
     if (P.state === 'air' || P.state === 'wall') { P.chainT = (P.jumpType === 'single' || P.jumpType === 'double') ? CFG.tripleWindow : 0; if (fall < -12) P.landT = 0.14; }
     if (P.jumpType === 'long' && !Input.crouchHeld && mag < 0.2) { P.vel.x *= 0.3; P.vel.z *= 0.3; }
-    else if (P.jumpType === 'long' || P.jumpType === 'side') { const s = Math.hypot(P.vel.x, P.vel.z); if (s > CFG.run) { P.vel.x *= CFG.run / s; P.vel.z *= CFG.run / s; } }
+    else if (P.jumpType === 'long' || P.jumpType === 'side') { const s = Math.hypot(P.vel.x, P.vel.z); const top = CFG.run * zoom(); if (s > top) { P.vel.x *= top / s; P.vel.z *= top / s; } }
     if (P.state === 'hurt') { P.vel.x *= 0.3; P.vel.z *= 0.3; }
     P.set('ground'); P.vel.y = 0; P.jumpType = ''; Sound.land();
   }
@@ -716,11 +716,12 @@ class Enemy {
     if (this.blob.visible) { this.blob.position.set(this.pos.x, h + 0.09, this.pos.z); this.blob.scale.setScalar(this.r * 1.9); }
   }
   update(dt) {
+    if (this.dead && this.fling) { this.dieT -= dt; this.fling.y -= 38 * dt; this.pos.addScaledVector(this.fling, dt); this.model.position.copy(this.pos); this.model.rotation.x += dt * 13; this.model.rotation.z += dt * 7; if (this.dieT <= 0) this.model.visible = false; return; }
     if (this.dead) {
       this.dieT -= dt; this.model.scale.y = Math.max(0.05, this.model.scale.y - dt * 4); this.model.position.copy(this.pos);
       if (this.dieT <= 0) this.model.visible = false; return;
     }
-    this.t += dt; this.think(dt); if (Game.state === 'play') this.contact();
+    this.t += dt; this.think(dt); if (Game.state === 'play' && !rabidTouch(this)) this.contact();
     this.model.position.copy(this.pos); this.model.rotation.y = this.yaw;
   }
 }
@@ -1095,7 +1096,7 @@ function updateCamera(dt, snap) {
   }
   const cp = Math.cos(Cam.pitch);
   const off = new V3(-Math.sin(Cam.yaw) * cp, Math.sin(Cam.pitch), -Math.cos(Cam.yaw) * cp);
-  if (!P.sk) Cam.back = 0;
+  if (!P.sk) Cam.back = rabidCam(dt);
   const reach = Cam.dist + (Cam.back || 0), want = Cam.look.clone().addScaledVector(off, reach);
   const free = Math.max(2.2, rayBlocked(Cam.look, want, true) * reach - 0.4);
   Cam.cur = snap || free < Cam.cur ? free : lerp(Cam.cur, free, 1 - Math.exp(-4 * dt));
@@ -1285,7 +1286,7 @@ const Game = {
       const d = Math.hypot(P.pos.x - c.x, P.pos.z - c.z), dy = P.pos.y - c.y;
       if (d > 2.6 || dy < -1.2 || dy > 1.8) continue;
       const diving = P.state === 'dive' || P.state === 'slide' || P.state === 'rollout';
-      if (P.whipT > 0.08 && d < 2.3) breakCan(c);
+      if ((P.whipT > 0.08 && d < 2.3) || (P.rabid > 0 && d < 1.5)) breakCan(c);
       else if (diving && d < 1.35) breakCan(c);
       else if (d < 1 && dy > 0.6 && (P.state === 'pound' || P.vel.y < -1)) {
         breakCan(c); if (P.state === 'air') { P.vel.y = Input.jumpHeld ? 13 : 9; P.jumpType = 'bounce'; }

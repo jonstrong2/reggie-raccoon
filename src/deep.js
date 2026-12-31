@@ -242,7 +242,8 @@ function stepShark(dt, playing) {
   } else if (S.state === 'stuck') {
     jaw = 0.5; tail = 26; S.yaw += Math.sin(t * 30) * 0.05; const b = W.binned; if (b) { b.g.position.copy(head).y -= 0.4; b.g.rotation.set(Math.sin(t * 25) * 0.3, S.yaw, 1.57, 'YXZ'); b.g.scale.setScalar(1); }
     const crush = () => { if (b) { b.g.visible = false; b.wait = 7; W.binned = null; puff(head.x, head.y, head.z, 0xd0d6dc, 14, 6); Sound.crash(); } };
-    if (playing && P.whipT > 0.08 && Math.min(head.distanceTo(target), S.pos.distanceTo(target)) < 5) {
+    if (S.bop || (playing && (P.whipT > 0.08 || P.rabid > 0) && Math.min(head.distanceTo(target), S.pos.distanceTo(target)) < 5)) {
+      S.bop = false;
       S.hp--; crush(); Sound.stomp(); Sound.roar(); Cam.shake = 0.5; puff(head.x, head.y + 1, head.z, 0xffffff, 18, 9);
       if (S.hp <= 0) { set('gone'); World.enemyStar(28, cx, Math.max(-22, P.pos.y + 1.5), cz + 4, 'He coughed it up!'); } else { set('flee'); HUD.toast(S.hp === 2 ? 'BOP! 2 more. Grab another can!' : 'BOP! 1 more. Grab another can!', 2.5); }
     } else if (S.t > 3.6) { crush(); set('flee'); }

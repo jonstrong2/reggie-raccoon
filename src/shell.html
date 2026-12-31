@@ -71,6 +71,7 @@ button:focus-visible{outline:4px solid #ffd428}
 #item{display:none;position:absolute;left:2vh;top:11vh;align-items:center;gap:1vh;font-size:2.8vh;color:#fff;text-shadow:0 .3vh 0 #141018,0 0 .5vh #141018}
 #item.jet,#item.wand{display:flex}#item.jet b::before{content:'JET'}#item.wand b::before{content:'✦ WAND';color:#8fdcff}
 #item i{display:none;width:18vh;height:2.2vh;border:.35vh solid #141018;border-radius:1.2vh;background:#2a2238;overflow:hidden}#item.jet i{display:block}#item u{display:block;height:100%}
+#buzz{display:none;position:absolute;left:2vh;top:15.5vh;align-items:center;gap:1vh;font-size:2.8vh;color:#b8ff3c;text-shadow:0 .3vh 0 #2a1048,0 0 .6vh #2a1048}#buzz i{width:22vh;height:2.8vh;border:.35vh solid #2a1048;border-radius:1.4vh;background:#2a1048;overflow:hidden;box-shadow:0 0 1.6vh #8cff20}#buzz u{display:block;height:100%;background:linear-gradient(#e8ff90,#7ae010)}
 small{font:bold 1.8vh Arial;opacity:.8}
 </style>
 </head>
@@ -80,6 +81,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
   <div id="tl"><canvas id="face" width="64" height="64"></canvas><span class="o" id="lives">x 3</span></div>
   <div id="dialwrap"><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div><canvas id="mood" width="128" height="128"></canvas><div class="pips"><i class="pip"></i><i class="pip"></i><i class="pip"></i><i class="pip"></i></div></div>
   <div id="item"><b></b><i><u id="fuel"></u></i></div>
+  <div id="buzz"><b>RABID!</b><i><u id="buzzbar"></u></i></div>
   <div id="tr">
     <div class="o" id="caprow"><b>◉</b> <span id="caps">x 00</span></div>
     <div class="o" id="starrow"><b class="lid"></b> <span id="starcount">x 00</span></div>

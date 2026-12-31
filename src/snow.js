@@ -214,7 +214,7 @@ function slushClear(x, y, z, r) {
   return clamp((Math.hypot(x - c.x - dx * k, y - c.y - dy * k, z - c.z - dz * k) - r - 0.6) / 1.5, 0.01, 1);
 }
 function sledOff(msg) { const P = Player; P.sled = null; P.rideCd = 1.2; if (World.av) { World.av = null; if (msg) HUD.toast(msg, 2.5); } }
-function sledHurt(n) { const P = Player; if (P.invuln > 0) return; P.health = Math.max(0, P.health - n); P.invuln = 1.2; Sound.hurt(); HUD.hurt(); if (P.health <= 0) Game.die(); }
+function sledHurt(n) { const P = Player; if (P.invuln > 0 || buzzing()) return; P.health = Math.max(0, P.health - n); P.invuln = 1.2; Sound.hurt(); HUD.hurt(); if (P.health <= 0) Game.die(); }
 function updateSled(dt, inX, inZ) {
   const P = Player, S = P.sled; if (!S) { P.set('air'); P.jumpType = ''; return; }
   const q = chuteSpot(S.l, S.u), side = -inX * q.dz + inZ * q.dx, ahead = inX * q.dx + inZ * q.dz;
@@ -282,7 +282,7 @@ class Snowball extends Enemy {                                    // asleep it i
     }
   }
   burst() { snowPuff(this.pos.x, this.pos.y + this.r, this.pos.z, 10 + this.r * 8, 4 + this.r * 2); Sound.stomp(); this.set('gone'); }
-  update(dt) { this.t += dt; this.think(dt); if (Game.state === 'play' && this.state !== 'gone') this.contact(); this.model.position.set(this.pos.x, this.pos.y + this.r * 0.95, this.pos.z); this.model.rotation.y = this.yaw; this.model.scale.setScalar(this.r); if (this.state === 'gone') this.model.visible = false; const c = this.state === 'telegraph' ? Math.sin(this.t * 40) * 0.05 : 0; this.model.position.x += c; }
+  update(dt) { this.t += dt; this.think(dt); if (Game.state === 'play' && this.state !== 'gone' && !rabidTouch(this)) this.contact(); this.model.position.set(this.pos.x, this.pos.y + this.r * 0.95, this.pos.z); this.model.rotation.y = this.yaw; this.model.scale.setScalar(this.r); if (this.state === 'gone') this.model.visible = false; const c = this.state === 'telegraph' ? Math.sin(this.t * 40) * 0.05 : 0; this.model.position.x += c; }
   hit(how) { if (this.r > 1.5 && how !== 'pound' && how !== 'ball') { HUD.toast('Too big! Get out of the way!', 1); return; } spawnCapDrop(this.pos); this.burst(); }
   contact() { if (this.state === 'gone') return; super.contact(); }
   bump() { if (this.state !== 'attack') return pushAway(Player.pos, this.pos, this.r + CFG.radius); if (hurtPlayer(this.r > 1.5 ? 2 : 1, this.pos.x, this.pos.z)) this.burst(); }
@@ -301,7 +301,7 @@ function rollers(dt, playing) {
     const p = onPath(b.s, b.u), y = terrainAt(p.x, p.z); b.m.position.set(p.x, Math.max(y, p.y - 3) + b.r * 0.95, p.z); b.m.scale.setScalar(b.r); b.m.rotateOnWorldAxis(new V3(p.up[1], 0, -p.up[0]).negate(), b.v * dt / b.r);
     if (Math.random() < dt * 8) snowPuff(p.x, y + 0.2, p.z, 1, 3);
     const dx = P.pos.x - p.x, dz = P.pos.z - p.z, d = Math.hypot(dx, dz), dy = P.pos.y - (b.m.position.y - b.r); let gone = b.s < b.g.s0;
-    if (playing && d < b.r + 0.35 && dy > -1.4 && dy < b.r * 1.75) { if (b.r < 1.3 && (P.whipT > 0.02 || P.state === 'pound')) { gone = true; spawnCapDrop(b.m.position); } else if (P.state !== 'flush' && hurtPlayer(b.r > 1.6 ? 2 : 1, p.x, p.z)) gone = true; }
+    if (playing && d < b.r + 0.35 && dy > -1.4 && dy < b.r * 1.75) { if (P.rabid > 0 || (b.r < 1.3 && (P.whipT > 0.02 || P.state === 'pound'))) { gone = true; spawnCapDrop(b.m.position); } else if (P.state !== 'flush' && hurtPlayer(b.r > 1.6 ? 2 : 1, p.x, p.z)) gone = true; }
     else if (playing && P.whipT > 0.08 && b.r < 1.3 && d < b.r + 1.7 && Math.abs(dy) < 2) { gone = true; Sound.stomp(); }
     if (gone) { snowPuff(p.x, b.m.position.y, p.z, 18, 8); W.group.remove(b.m); b.m.geometry.dispose(); W.rolls.splice(i, 1); }
   }

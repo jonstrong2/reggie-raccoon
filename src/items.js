@@ -13,8 +13,8 @@ function wandModel() { // a chewed stick with a cold blue spark that will not go
   const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0x38a8ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending })); q.position.y = 0.4; q.scale.setScalar(0.9); g.add(q); return g;
 }
 function lootModel(kind) {
-  if (kind === 'lid') return lidModel(); const g = new THREE.Group(), m = kind === 'jet' ? jetModel() : wandModel(); m.scale.setScalar(kind === 'jet' ? 1.6 : 1.9); g.add(m);
-  const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: kind === 'jet' ? 0xff9a40 : 0x38a8ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); q.scale.setScalar(3); g.add(q); return g;
+  if (kind === 'lid') return lidModel(); const g = new THREE.Group(), m = kind === 'jet' ? jetModel() : kind === 'rabid' ? popModel() : wandModel(); m.scale.setScalar(kind === 'jet' ? 1.6 : kind === 'rabid' ? 2.7 : 1.9); g.add(m);
+  const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: kind === 'jet' ? 0xff9a40 : kind === 'rabid' ? 0x7aff20 : 0x38a8ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); q.scale.setScalar(3); g.add(q); return g;
 }
 const worn = { jet: jetModel(), wand: wandModel() }; worn.jet.position.set(0, 0.3, -0.42); worn.wand.position.set(0, -0.56, 0.24); worn.wand.rotation.x = 1.25; reggie.torso.add(worn.jet); reggie.arms[1].add(worn.wand); worn.jet.visible = worn.wand.visible = false;
 function takeItem(it) {
@@ -36,20 +36,22 @@ function jetPush(dt, g) {
 function whip() { // the tail, or the wand when he has one. The wand still counts as a whip up close, so wheels and levers work
   const P = Player; P.whipT = 0.42; P.whipCd = 0.55; if (itemKind() !== 'wand') { Sound.whip(); return; }
   P.whipCd = WAND.wait; const s = Math.sin(P.yaw), c = Math.cos(P.yaw), m = new THREE.Mesh(boltGeo, boltMat), q = new THREE.Sprite(boltGlow); q.scale.setScalar(2); m.add(q); m.position.set(P.pos.x + s * 0.8, P.pos.y + 1, P.pos.z + c * 0.8); World.group.add(m);
-  let best = null, bd = WAND.range; for (const e of World.enemies) { if (e.dead || !e.model.visible || sturdy(e)) continue; const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, e.pos.y - P.pos.y, dz), front = (dx * s + dz * c) / (Math.hypot(dx, dz) || 1); if (d < bd && (front > 0.1 || d < 3)) { bd = d; best = e; } }
+  let best = null, bd = WAND.range; for (const e of World.enemies) { if (e.dead || !e.model.visible || (sturdy(e) && !bossOpen(e))) continue; const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, e.pos.y - P.pos.y, dz), front = (dx * s + dz * c) / (Math.hypot(dx, dz) || 1); if (d < bd && (front > 0.1 || d < 3)) { bd = d; best = e; } }
+  for (const e of [World.rig, World.shark]) if (e && bossOpen(e)) { const q = bossSpot(e), d = Math.hypot(q.x - P.pos.x, q.y - P.pos.y, q.z - P.pos.z); if (d < WAND.range + 6 && ((q.x - P.pos.x) * s + (q.z - P.pos.z) * c > 0 || d < 5)) best = e; }
   (World.bolts = World.bolts || []).push({ m, v: new V3(s, 0, c).multiplyScalar(WAND.speed), life: 0.95, e: best, n: 0 }); Sound.tone(1500, 500, 0.16, 'sine', 0.16); Sound.tone(900, 1800, 0.1, 'triangle', 0.1);
 }
 const boltGeo = new THREE.OctahedronGeometry(0.22), boltMat = new THREE.MeshBasicMaterial({ color: 0xd8f8ff }), boltGlow = new THREE.SpriteMaterial({ map: haloTex, color: 0x38a8ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }); boltGeo.userData.keep = boltMat.userData.keep = boltGlow.userData.keep = true;
-const sturdy = e => e === World.boss || e instanceof Bruiser || e instanceof Thief;   // bosses have to be beaten the proper way
+const sturdy = e => e === World.boss || e instanceof Bruiser || e instanceof Thief;   // only when they are wide open, and only one hit at a time: see bossOpen
 function stepBolts(dt) {
   const B = World.bolts; if (!B) return;
   for (let i = B.length - 1; i >= 0; i--) {
     const b = B[i], p = b.m.position; b.life -= dt; b.n -= dt; let gone = b.life <= 0;
-    if (b.e && !b.e.dead) { const e = b.e, to = new V3(e.pos.x - p.x, e.pos.y + e.h * 0.5 - p.y, e.pos.z - p.z), d = to.length() || 1; b.v.lerp(to.multiplyScalar(WAND.speed / d), Math.min(1, (d < 5 ? 22 : 9) * dt)); b.v.setLength(WAND.speed); }
-    const next = p.clone().addScaledVector(b.v, dt); if (next.y < terrainAt(next.x, next.z) || rayBlocked(p, next) < 1) gone = true;
+    if (b.e && !b.e.dead) { const e = b.e, to = (sturdy(e) || e === World.shark ? bossSpot(e) : new V3(e.pos.x, e.pos.y + e.h * 0.5, e.pos.z)).sub(p), d = to.length() || 1; b.v.lerp(to.multiplyScalar(WAND.speed / d), Math.min(1, (d < 5 ? 22 : 9) * dt)); b.v.setLength(WAND.speed); }
+    const next = p.clone().addScaledVector(b.v, dt); if (b.e && (sturdy(b.e) || b.e === World.shark) && bossSpot(b.e).distanceTo(next) < bossSpot.r + 0.6) { if (bossOpen(b.e)) strikeBoss(b.e); else Sound.plink(); puff(next.x, next.y, next.z, 0xb8ecff, 16, 8); gone = true; }
+    if (next.y < terrainAt(next.x, next.z) || rayBlocked(p, next) < 1) gone = true;
     p.copy(next); b.m.rotation.y += dt * 14; if (b.n <= 0) { b.n = 0.045; puff(p.x, p.y, p.z, 0x58b8ff, 1, 0.8); }
     for (const c of World.cans) if (c.live && Math.hypot(c.x - p.x, c.z - p.z) < 0.95 && p.y > c.y - 0.2 && p.y < c.y + 1.7) { breakCan(c); gone = true; break; }
-    for (const e of World.enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < e.r + 0.55 && p.y > e.pos.y - 0.5 && p.y < e.pos.y + e.h + 0.6) { if (sturdy(e)) Sound.plink(); else e.hit('whip'); puff(p.x, p.y, p.z, 0xb8ecff, 10, 6); gone = true; break; }
+    for (const e of World.enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < e.r + 0.55 && p.y > e.pos.y - 0.5 && p.y < e.pos.y + e.h + 0.6) { if (gone) break; if (sturdy(e)) { if (bossOpen(e)) strikeBoss(e); else Sound.plink(); } else e.hit('whip'); puff(p.x, p.y, p.z, 0xb8ecff, 10, 6); gone = true; break; }
     if (gone) { puff(p.x, p.y, p.z, 0x58b8ff, 5, 4); World.group.remove(b.m); B.splice(i, 1); }
   }
 }

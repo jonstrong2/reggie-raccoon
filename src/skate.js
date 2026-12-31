@@ -36,8 +36,8 @@ function stepItems(dt, playing) {
     if (!it.can.live && !it.used) { it.used = true; if (it.refills++) for (const c of W.caps.slice(-5)) c.free = true; Sound.appear();   // caps from a refill heal, but the hundred has to be earned
       dropBoard(it, it.can.x, it.can.y, it.can.z); }
     if (it.drop) { const d = it.drop, u = d.userData; u.wait -= dt; d.rotation.y += dt * 3; d.rotation.z = 0.45; d.position.y = u.y + Math.sin(Game.time * 3) * 0.12;
-      if (playing && u.wait < 0 && !P.sk && ['ground', 'air', 'slide', 'dive', 'rollout', 'swim'].includes(P.state) && Math.hypot(P.pos.x - d.position.x, P.pos.z - d.position.z) < 1.5 && Math.abs(P.pos.y + 0.8 - d.position.y) < (P.state === 'swim' ? 2.6 : 1.8)) { W.group.remove(d); it.drop = null; if (it.kind === 'lid') { P.item = null; W.board = it; mount(); } else takeItem(it); } }
-    else if (it.refill && it.used && W.board !== it && P.item !== it) { if (Math.hypot(P.pos.x - it.can.x, P.pos.z - it.can.z) > 2.5) { it.used = false; it.can.live = true; W.group.add(it.can.g); W.solids.push(it.can.solid); puff(it.can.x, it.can.y + 1, it.can.z, 0xffe080, 12, 5); } }
+      if (playing && u.wait < 0 && !P.sk && ['ground', 'air', 'slide', 'dive', 'rollout', 'swim'].includes(P.state) && Math.hypot(P.pos.x - d.position.x, P.pos.z - d.position.z) < 1.5 && Math.abs(P.pos.y + 0.8 - d.position.y) < (P.state === 'swim' ? 2.6 : 1.8)) { W.group.remove(d); it.drop = null; if (it.kind === 'lid') { P.item = null; W.board = it; mount(); } else if (it.kind === 'rabid') chug(it); else takeItem(it); } }
+    else if (it.refill && it.used && W.board !== it && P.item !== it && !(P.sip === it && buzzing())) { if (Math.hypot(P.pos.x - it.can.x, P.pos.z - it.can.z) > 2.5) { it.used = false; it.can.live = true; W.group.add(it.can.g); W.solids.push(it.can.solid); puff(it.can.x, it.can.y + 1, it.can.z, 0xffe080, 12, 5); } }
   }
 }
 
@@ -53,7 +53,7 @@ function unmount() { const P = Player; P.sk = null; reggie.body.rotation.order =
 function hopOff() { const P = Player, S = P.sk, it = World.board; if (S.combo.length) payOut(); World.board = null; unmount(); if (it) { const g = skFloor(P.pos.x, P.pos.y, P.pos.z).h; if (g > P.pos.y - 6) { dropBoard(it, P.pos.x, g, P.pos.z); it.drop.userData.wait = 1.2; } } P.set('air'); P.jumpType = 'single'; P.airT = 0; P.vel.y = 8; P.vel.x *= 0.5; P.vel.z *= 0.5; Sound.jump(); }
 function bail(why, dmg = 1) {
   const P = Player; if (!P.sk) return; const it = World.board; World.board = null; const c = P.sk.combo.length; unmount(); Sound.crash(); Sound.hurt(); HUD.hurt(); Cam.shake = 0.35; puff(P.pos.x, P.pos.y + 0.4, P.pos.z, 0xffd040, 22, 9); puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xc87818, 10, 6);
-  P.health = Math.max(0, P.health - dmg); P.vel.set(P.vel.x * 0.55, 7, P.vel.z * 0.55); P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.invuln = 1.6; HUD.toast(why + (c ? ' Combo lost!' : ''), 2); if (P.health <= 0) { Game.die(); return; }
+  if (!buzzing()) P.health = Math.max(0, P.health - dmg); P.vel.set(P.vel.x * 0.55, 7, P.vel.z * 0.55); P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.invuln = 1.6; HUD.toast(why + (c ? ' Combo lost!' : ''), 2); if (P.health <= 0) { Game.die(); return; }
 }
 
 /* ---------- combos ---------- */
@@ -295,13 +295,13 @@ class Dummy extends Enemy {
   }
   think(dt) { this.face(Player.pos.x, Player.pos.z, dt, 3); this.tip.rotation.x = Math.sin(this.t * 2.2) * 0.12; this.tip.rotation.z = Math.sin(this.t * 1.7 + this.home.x) * 0.12; }
   kill() { if (this.dead) return; this.dead = true; this.dieT = 0.35; this.back = Game.time + 9; Sound.stomp(); Sound.tone(900, 120, 0.3, 'sawtooth', 0.15); puff(this.pos.x, this.pos.y + 1, this.pos.z, 0xff6040, 16, 7); }
-  update(dt) { if (this.dead && Game.time > this.back && this.distToPlayer() > 5) { this.dead = false; this.model.scale.setScalar(1); this.t = 0; if (Player.sk) Player.sk.dead = deadCount(); } super.update(dt); }
+  update(dt) { if (this.dead && Game.time > this.back && this.distToPlayer() > 5) { this.dead = false; this.fling = null; this.pos.copy(this.home); this.model.rotation.set(0, 0, 0); this.model.scale.setScalar(1); this.model.visible = true; this.t = 0; if (Player.sk) Player.sk.dead = deadCount(); } super.update(dt); }
   bump() { const P = Player; if (P.sk) { if (P.whipT <= 0) bail('BOING!'); } else pushAway(P.pos, this.pos, this.r + CFG.radius); }
 }
 function stepSkate(dt, playing) {
   const P = Player; if (P.sk && P.state !== 'skate') { if (P.state === 'air' && P.jumpType === 'bounce') { P.state = 'skate'; P.jumpType = ''; const y = P.vel.y; takeOff(); P.vel.y = Math.min(y, 11); } else { World.board = null; unmount(); } }
-  if (playing) { edgeTurn(dt); keepAbove(); } stepItems(dt, playing); stepBolts(dt); showItem(); if (World.items) lureCaps(dt);
+  if (playing) { edgeTurn(dt); keepAbove(); } stepItems(dt, playing); stepBolts(dt); stepRabid(dt, playing); showItem(); if (World.items) lureCaps(dt);
 }
 function skateSpot() { // the test spot on the street: two ramps facing each other, a rail, a can and some dummies
-  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).refill = true; itemCan(-9, 70, undefined, 'jet').refill = true; itemCan(9, 82, undefined, 'wand').refill = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
+  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).refill = true; itemCan(-9, 70, undefined, 'jet').refill = true; itemCan(9, 82, undefined, 'wand').refill = true; itemCan(-9, 86, undefined, 'rabid').refill = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
 }

@@ -260,7 +260,7 @@ class DevilRig {
   chase(a, goal, rel, dt) { const d = angDiff(goal, a); return a + clamp(d, (-rel + 0.04) * dt, (rel + 0.1) * dt); }
   touch(dt) {
     const P = Player; if (this.dead || this.state === 'parked' || this.state === 'join') return; const [x, l, y] = inTruck(this, P.pos);
-    if (P.vel.y < 0.1 && Math.abs(x) < 2.3 && Math.abs(l - 12.4) < 2.7 && y > 6.4 && y < 9.4 && P.state !== 'hurt') { const hit = this.invuln <= 0; if (hit) this.hit(); if (this.dead) return; const s = Math.sin(this.yaw), c = Math.cos(this.yaw); P.vel.set(s * 9, 14.5, c * 9); P.set('air'); P.jumpType = 'bounce'; P.airT = 0; P.ground = null; P.whipT = 0; P.drift = this.t || this; if (hit) P.invuln = 1.2; }
+    if ((P.vel.y < 0.1 && Math.abs(x) < 2.3 && Math.abs(l - 12.4) < 2.7 && y > 6.4 && y < 9.4 && P.state !== 'hurt') || (P.rabid > 0 && bossOpen(this) && P.pos.distanceTo(this.pos) < 4.4)) { const hit = this.invuln <= 0; if (hit) this.hit(); if (this.dead) return; const s = Math.sin(this.yaw), c = Math.cos(this.yaw); P.vel.set(s * 9, 14.5, c * 9); P.set('air'); P.jumpType = 'bounce'; P.airT = 0; P.ground = null; P.whipT = 0; P.drift = this.t || this; if (hit) P.invuln = 1.2; }
   }
   hit() {
     this.hp--; this.invuln = 2.2; this.t = this.t || nearTruck(this.a);      // hit from his own roof before he had picked anybody: now he has

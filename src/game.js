@@ -234,10 +234,12 @@ const Sound = {
       delete MUSIC[k]; this.packed[k] = bytes.buffer;
     }
   },
+  // the drink winds the song up, and lets it run down again
+  pace: 1, setPace(r) { if (Math.abs(r - this.pace) < 0.004 || !this.ctx) return; const now = this.ctx.currentTime; this.nextLap = now + (this.nextLap - now) * this.pace / r; this.pace = r; for (const s of this.heard) s.playbackRate.value = r; },
   lap(at) {
     if (!this.songs[this.song]) return;                            // still being unpacked
     const s = this.ctx.createBufferSource();
-    s.buffer = this.songs[this.song]; s.connect(this.songGain); const loop = this.LOOP[this.song]; if (loop) { s.loop = true; [s.loopStart, s.loopEnd] = loop; } s.start(at); this.heard.push(s); if (this.heard.length > 2) this.heard.shift(); this.nextLap = loop ? Infinity : at + this.LAP[this.song];
+    s.buffer = this.songs[this.song]; s.connect(this.songGain); const loop = this.LOOP[this.song]; if (loop) { s.loop = true; [s.loopStart, s.loopEnd] = loop; } s.playbackRate.value = this.pace; s.start(at); this.heard.push(s); if (this.heard.length > 2) this.heard.shift(); this.nextLap = loop ? Infinity : at + this.LAP[this.song] / this.pace;
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
