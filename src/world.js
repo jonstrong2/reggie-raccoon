@@ -511,7 +511,8 @@ function buildHub() {
   World.holes = [POOL];
   hubGround();
   World.terrain = hubHeight; World.spawn.set(0, 0.05, 106);
-  // invisible limits beyond the tree line
+  // invisible limits beyond the tree line. World.edge turns him round before he ever feels them
+  World.edge = { x0: -177, x1: 177, z0: -273, z1: 171, w: 34 };
   for (const [x, z, w, d] of [[-178, -50, 2, 480], [178, -50, 2, 480], [0, -274, 360, 2], [0, 172, 360, 2]]) block(x, -20, z, w, 140, d, null).noCam = true;
 
   /* street, curb and sidewalk */

@@ -1,6 +1,6 @@
 /* ================== THE JETPACK AND THE WAND ========================= */
 // itemCan(x, z, y, kind): 'lid', 'jet' or 'wand'. One at a time: a new one takes the old one's place, and a hit from an enemy costs it.
-const JET = { tank: 4, climb: 3.6 }, WAND = { range: 20, speed: 27, wait: 0.36 };
+const JET = { tank: 50, climb: 6.5, run: 13, roof: 62 }, WAND = { range: 20, speed: 27, wait: 0.36 };
 const itemKind = () => Player.item ? Player.item.kind : '';
 function jetModel() { // two shaken-up soda cans and a lot of tape
   const g = new THREE.Group(), put = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, flat(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
@@ -18,7 +18,7 @@ function lootModel(kind) {
 }
 const worn = { jet: jetModel(), wand: wandModel() }; worn.jet.position.set(0, 0.3, -0.42); worn.wand.position.set(0, -0.56, 0.24); worn.wand.rotation.x = 1.25; reggie.torso.add(worn.jet); reggie.arms[1].add(worn.wand); worn.jet.visible = worn.wand.visible = false;
 function takeItem(it) {
-  const P = Player; P.item = it; P.fuel = JET.tank; Sound.appear(); Sound.double(); puff(P.pos.x, P.pos.y + 1, P.pos.z, it.kind === 'jet' ? 0xffc080 : 0x90dcff, 14, 6);
+  const P = Player; P.item = it; P.fuel = P.tank = it.fuel || JET.tank; P.lowT = 0; Sound.appear(); Sound.double(); puff(P.pos.x, P.pos.y + 1, P.pos.z, it.kind === 'jet' ? 0xffc080 : 0x90dcff, 14, 6);
   const a = Input.pad; HUD.toast(it.kind === 'jet' ? 'JETPACK! Hold ' + (a ? 'A' : 'SPACE') + ' in the air to fly. Do not get hit!' : 'MAGIC WAND! ' + (a ? 'X' : 'E') + ' zaps the closest enemy. Do not get hit!', 5);
 }
 function loseItem(why) {
@@ -26,9 +26,11 @@ function loseItem(why) {
 }
 // thrust: takes over once the jump itself runs out of push
 function jetPush(dt, g) {
-  const P = Player; P.jetT = Math.max(0, (P.jetT || 0) - dt); if (itemKind() !== 'jet' || !Input.jumpHeld || P.airT < 0.1 || P.vel.y > JET.climb + 0.4 || P.jumpType === 'flush' || P.jumpType === 'burn') return;
-  P.jumpType = 'jet'; P.vel.y = Math.min(JET.climb, P.vel.y + (g * World.grav + 30) * dt); P.jetT = 0.1; P.fuel -= dt;
+  const P = Player, climb = JET.climb * clamp((JET.roof - P.pos.y) / 12, 0, 1);      // the air gets thin up there
+  P.jetT = Math.max(0, (P.jetT || 0) - dt); if (itemKind() !== 'jet' || !Input.jumpHeld || P.airT < 0.1 || P.vel.y > climb + 0.4 || P.jumpType === 'flush' || P.jumpType === 'burn') return;
+  P.jumpType = 'jet'; P.vel.y = Math.min(climb, P.vel.y + (g * World.grav + 30) * dt); P.jetT = 0.1; P.fuel -= dt;
   P.jetN = (P.jetN || 0) - dt; if (P.jetN <= 0) { P.jetN = 0.025; const s = Math.sin(P.yaw), c = Math.cos(P.yaw), k = P.jetSide = P.jetSide > 0 ? -0.2 : 0.2, m = new THREE.Mesh(puffGeo, puffMat(Math.random() < 0.6 ? 0xfff6e4 : 0xffb050)); m.position.set(P.pos.x - s * 0.45 + c * k, P.pos.y + 0.75, P.pos.z - c * 0.45 - s * k); World.group.add(m); World.effects.push({ m, v: new V3(rand(-0.8, 0.8), -9, rand(-0.8, 0.8)), life: 0.38, gravity: 0 }); if (k > 0) Sound.noise(0.09, 700 + Math.random() * 300, 0.09); }
+  if (P.fuel < 5 && P.fuel > 0) { P.lowT -= dt; if (P.lowT <= 0) { P.lowT = 1; Sound.lowAir(); HUD.toast('Running out of fizz!', 0.7); } }
   if (P.fuel <= 0) loseItem('OUT OF FIZZ!');
 }
 function whip() { // the tail, or the wand when he has one. The wand still counts as a whip up close, so wheels and levers work
@@ -53,6 +55,20 @@ function stepBolts(dt) {
 }
 let itemShown = '';
 function showItem() { // on his back or in his paw, and the little gauge under the lives
-  const P = Player, k = itemKind(), full = k === 'jet' ? Math.max(0, Math.round(P.fuel / JET.tank * 50) * 2) : 0, key = k + full; worn.jet.visible = k === 'jet'; worn.wand.visible = k === 'wand'; if (key === itemShown) return; itemShown = key;
+  const P = Player, k = itemKind(), full = k === 'jet' ? Math.max(0, Math.round(P.fuel / P.tank * 50) * 2) : 0, key = k + full; worn.jet.visible = k === 'jet'; worn.wand.visible = k === 'wand'; if (key === itemShown) return; itemShown = key;
   $('item').className = k; $('fuel').style.width = full + '%'; $('fuel').style.background = full > 50 ? '#58d8ff' : full > 22 ? '#ffd428' : '#ff4a30';
+}
+// The edge of the neighbourhood. Heading out past the trees he gets walked round in a slow bend until he faces home, camera and all.
+function edgeTurn(dt) {
+  const E = World.edge, P = Player; if (!E || !['ground', 'air', 'dive', 'slide', 'rollout', 'skate', 'swim'].includes(P.state) || (P.sk && P.sk.mode !== 'ground' && P.sk.mode !== 'air')) { if (E) World.turnSide = 0; return; }
+  const near = d => smooth((E.w - d) / (E.w - 6)), ox = near(E.x1 - P.pos.x) - near(P.pos.x - E.x0), oz = near(E.z1 - P.pos.z) - near(P.pos.z - E.z0), k = Math.min(1, Math.hypot(ox, oz)), v = Math.hypot(P.vel.x, P.vel.z);
+  if (k < 0.02 || v < 1) { World.turnSide = 0; return; }
+  const out = (P.vel.x * ox + P.vel.z * oz) / (v * Math.hypot(ox, oz)); if (out < -0.25) { World.turnSide = 0; return; }
+  const d = angDiff(Math.atan2(-P.pos.x, -40 - P.pos.z), Math.atan2(P.vel.x, P.vel.z)), side = World.turnSide = World.turnSide || Math.sign(d) || 1, a = side * k * 3 * dt;     // once he starts bending one way he keeps to it
+  swing(P.vel, a); P.yaw += a; P.skidYaw += a; Cam.yaw += a;
+}
+// The ground is solid from above, however he got pushed into it
+function keepAbove() {
+  const P = Player; if (World.cliffs || !World.terrain || ['hang', 'climb', 'pole', 'handstand', 'swim', 'flush'].includes(P.state)) { P.over = false; return; }
+  const h = terrainAt(P.pos.x, P.pos.z), deep = h - P.pos.y; if (P.over && deep > 0.3 && deep < 3) { P.pos.y = h; if (P.vel.y < 0) P.vel.y = -1; } P.over = P.pos.y >= h - 0.3;
 }

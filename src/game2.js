@@ -167,7 +167,7 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0 });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0, over: false });
   }
 };
 /* ---------- pole climbing ---------- */
@@ -515,7 +515,7 @@ function updatePlayer(dt, camYaw) {
     if (P.coyote > 0 && P.buffer > 0 && P.jumpType === '') groundJump(inX, inZ, mag, sp);
     // air steering keeps momentum
     if (mag > 0.1 && P.jumpType !== 'wallkick-lock') {
-      const limit = Math.max(sp, CFG.run * 0.85);
+      const limit = Math.max(sp, P.jetT > 0 ? JET.run : CFG.run * 0.85);
       const acc = P.jumpType === 'long' ? 7 : P.jumpType === 'wallkick' && P.airT < 0.22 ? 2 : CFG.airAccel;
       P.vel.x += inX * acc * dt; P.vel.z += inZ * acc * dt;
       const ns = Math.hypot(P.vel.x, P.vel.z);

@@ -300,7 +300,7 @@ class Dummy extends Enemy {
 }
 function stepSkate(dt, playing) {
   const P = Player; if (P.sk && P.state !== 'skate') { if (P.state === 'air' && P.jumpType === 'bounce') { P.state = 'skate'; P.jumpType = ''; const y = P.vel.y; takeOff(); P.vel.y = Math.min(y, 11); } else { World.board = null; unmount(); } }
-  stepItems(dt, playing); stepBolts(dt); showItem(); if (World.items) lureCaps(dt);
+  if (playing) { edgeTurn(dt); keepAbove(); } stepItems(dt, playing); stepBolts(dt); showItem(); if (World.items) lureCaps(dt);
 }
 function skateSpot() { // the test spot on the street: two ramps facing each other, a rail, a can and some dummies
   quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).refill = true; itemCan(-9, 70, undefined, 'jet').refill = true; itemCan(9, 82, undefined, 'wand').refill = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));

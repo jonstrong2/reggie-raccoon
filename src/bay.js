@@ -163,7 +163,7 @@ function stepBay(dt, playing) {
 
 /* ---------- the way in ----------
    Any water in the hub. Falling in does nothing; showing off is counted, and nobody says what for. */
-const PLAIN = ['', 'single', 'fall', 'bounce', 'burn', 'flush'];
+const PLAIN = ['', 'single', 'fall', 'bounce', 'burn', 'flush', 'jet'];
 const digit = {};
 function secretDip(w) {
   const P = Player, W = World; if (W.sinking || P.state === 'ground' || (['air', 'wall'].includes(P.state) && PLAIN.includes(P.jumpType)) || P.state === 'hurt' || P.state === 'ragdoll' || P.state === 'eject') return;
