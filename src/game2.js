@@ -598,7 +598,7 @@ function updatePlayer(dt, camYaw) {
 
 /* ---------- falling too far ----------
    Counted from the last time he was on something or on his way up. Water never hurts. */
-const FALL = { safe: 16, worst: 40, max: 6 };
+const FALL = { safe: 24, worst: 50, max: 6 };   // a triple jump off the Bruiser's arena (about 19) is a fair cartoon fall
 function trackFall() {
   const P = Player, y = P.pos.y, t = Game.time, fresh = !(Math.abs(t - P.fallT) < 0.12); P.fallT = t; if (P.state === 'ground' && P.stateT > 0.1 || P.state === 'swim') P.softLand = false;   // being dropped into a level is free
   if (fresh || !['air', 'dive', 'pound', 'hurt', 'rollout'].includes(P.state) || P.jumpType === 'flush' || P.jumpType === 'burn') P.peak = y;
