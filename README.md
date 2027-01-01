@@ -8,6 +8,8 @@ Or download `index.html` and open it in a browser. It runs offline.
 
 **Android app:** https://jonstrong2.github.io/reggie-raccoon/Reggie.apk. Full screen, always fetches the newest version by itself, and plays offline once it has one. Source in `android/`.
 
+**Windows app:** https://jonstrong2.github.io/reggie-raccoon/Reggie.exe. The same thing for Windows 10 and 11. F11 switches between full screen and a window. Source in `windows/`.
+
 | Move | Controller | Keyboard |
 |---|---|---|
 | Run | Left stick | WASD / arrows |

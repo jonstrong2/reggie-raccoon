@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Reggie Raccoon</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#100c18;cursor:default;user-select:none}
+#pic{position:fixed;inset:0;background:url(data:image/jpeg;base64,@PICTURE@) center/cover;animation:in .3s}
+@keyframes in{from{opacity:0}}
+#note{position:fixed;left:0;right:0;bottom:3.5vh;text-align:center;font:bold 2.6vh/1.4 "Segoe UI",sans-serif;color:#fff;text-shadow:0 .2vh .8vh #000,0 0 .4vh #000;white-space:pre-line}
+#bar{position:fixed;left:0;bottom:0;height:1vh;width:0;background:#ffb020}
+</style><div id="pic"></div><div id="note"></div><div id="bar"></div>
+<script>
+const say = (t, k) => { note.textContent = t; if (k !== undefined) bar.style.width = k * 100 + '%'; };
+const press = () => chrome.webview.postMessage('press');
+addEventListener('pointerdown', press); addEventListener('keydown', e => { if (!e.repeat) e.key === 'Escape' ? chrome.webview.postMessage('quit') : press(); });
+let was = true; setInterval(() => { const on = [...navigator.getGamepads()].some(p => p && p.buttons.some(b => b.pressed)); if (on && !was) press(); was = on; }, 30);
+chrome.webview.postMessage('ready');
+</script>
