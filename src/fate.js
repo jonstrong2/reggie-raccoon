@@ -6,7 +6,7 @@
    We are down in a trash can looking up: its mouth closes in on him, the lid slams over it, and when it is thrown off again he is somewhere else.
    One picture-sized triangle, and nothing at all when it is not in use. */
 const Wipe = {
-  on: false, shut: false, t: 0, phase: '', then: null, at: [0, 0],
+  on: false, shut: false, pale: false, t: 0, phase: '', then: null, at: [0, 0],
   scene: new THREE.Scene(), cam: new THREE.Camera(),
   mat: new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false, uniforms: { c: { value: new THREE.Vector2() }, a: { value: 1 }, r: { value: 3 }, x: { value: 3 } },
@@ -23,13 +23,16 @@ const Wipe = {
         }
         gl_FragColor = vec4(col, k);
       }` }),
-  go(then) { if (this.on) return; this.on = true; this.shut = false; this.phase = 'close'; this.t = 0; this.then = then; Sound.noise(0.3, 700, 0.25); },
+  go(then) { if (this.on) return; this.on = true; this.shut = false; this.pale = World.level === 11 && !(Game.state === 'dead' && Game.lives <= 0); this.t = 0; this.then = then;
+    if (this.pale) { this.phase = 'white'; const f = $('fade'); f.style.background = '#fff'; f.style.transition = 'opacity .5s'; f.style.opacity = 1; Sound.noise(0.9, 900, 0.2); return; }      // nobody leaves the sky castle by way of a trash can: it all goes white
+    this.phase = 'close'; Sound.noise(0.3, 700, 0.25); },
   open() { if (!this.on) return; this.phase = 'open'; this.t = 0; this.shut = false; Sound.noise(0.25, 1200, 0.3); Sound.tone(420, 760, 0.16, 'triangle', 0.14); },
   aim() { // the mouth of the can stays round Reggie
     const v = new V3(Player.pos.x, Player.pos.y + 0.8, Player.pos.z).project(camera), a = innerWidth / innerHeight, ok = v.z < 1 && Number.isFinite(v.x + v.y); this.at = ok ? [clamp(v.x, -0.7, 0.7) * a, clamp(v.y, -0.5, 0.5)] : [0, 0];
   },
   step(dt) {
     if (!this.on) return; this.t += dt; const t = this.t, u = this.mat.uniforms, wide = 1.3 * Math.hypot(innerWidth / innerHeight, 1) + 1;
+    if (this.phase === 'white') { if (t > 0.6) this.shut = true; if (t > 0.72) { const f = this.then; this.then = null; f(); this.on = this.shut = this.pale = false; } return; }
     if (this.phase === 'close') {
       this.aim(); u.r.value = lerp(wide, 0.62, 1 - (1 - clamp(t / 0.45, 0, 1)) ** 2); u.x.value = lerp(wide + 1, 0, clamp((t - 0.38) / 0.2, 0, 1) ** 2);
       if (t > 0.58) { this.phase = 'shut'; this.shut = true; this.t = 0; Sound.crash(); Sound.tone(1900, 1500, 0.5, 'triangle', 0.12); }
@@ -40,7 +43,7 @@ const Wipe = {
     else { this.aim(); u.x.value = -lerp(0, wide + 1, clamp(t / 0.24, 0, 1) ** 2); u.r.value = lerp(0.62, wide, clamp((t - 0.12) / 0.45, 0, 1) ** 2); if (t > 0.57) this.on = false; }
     u.a.value = innerWidth / innerHeight; u.c.value.lerp(new THREE.Vector2(...this.at), this.phase === 'close' && t <= dt ? 1 : Math.min(1, 9 * dt));
   },
-  draw() { if (!this.on) return; renderer.autoClear = false; renderer.render(this.scene, this.cam); renderer.autoClear = true; }
+  draw() { if (!this.on || this.pale) return; renderer.autoClear = false; renderer.render(this.scene, this.cam); renderer.autoClear = true; }
 };
 { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const m = new THREE.Mesh(g, Wipe.mat); m.frustumCulled = false; Wipe.scene.add(m); }
 
@@ -75,7 +78,7 @@ function dressDead() {
   const P = Player, D = P.state === 'dead' ? P.fate : null, out = !!D || (P.state === 'limp' && P.stateT < LIMP.wake) || P.state === 'ragdoll' || (P.state === 'getup' && Game.state === 'play' && P.tossed && P.stateT < 0.8);
   crossEyes.visible = out; reggie.head.rotation.z = out && P.state !== 'ragdoll' ? 0.3 : 0; iceCube.visible = !!D && D.kind === 'freeze'; const burnt = !!D && D.kind === 'lava' && P.stateT > 0.12;
   if (burnt !== !!dressDead.was) { if (burnt) { dressDead.was = []; reggie.root.traverse(o => { let q = o; while (q && q !== crossEyes) q = q.parent; if (o.isMesh && !q && o !== iceCube && !o.material.transparent) { dressDead.was.push([o, o.material]); o.material = coal; } }); } else { for (const [o, m] of dressDead.was) o.material = m; dressDead.was = null; } }
-  const s = D && D.squash; reggie.root.scale.set(1.02 * (s ? 1 + s * 0.45 : 1), 1.02 * (s ? 1 - s * 0.72 : 1), 1.02 * (s ? 1 + s * 0.45 : 1)); if (D && D.kind === 'void') reggie.root.scale.multiplyScalar(Math.max(0.05, 1 - P.stateT * 0.5));
+  const s = D ? D.squash : P.flat; reggie.root.scale.set(1.02 * (s ? 1 + s * 0.45 : 1), 1.02 * (s ? 1 - s * 0.72 : 1), 1.02 * (s ? 1 + s * 0.45 : 1)); if (D && D.kind === 'void') reggie.root.scale.multiplyScalar(Math.max(0.05, 1 - P.stateT * 0.5));
   deadStars.visible = !!D && D.down && (D.kind === 'ko' || D.kind === 'flat'); if (deadStars.visible) { reggie.head.getWorldPosition(deadStars.position); deadStars.position.y += 0.45 + Math.sin(Game.time * 5) * 0.06; deadStars.rotation.y = Game.time * 4.5; }
 }
 function beginDeath(fell) {

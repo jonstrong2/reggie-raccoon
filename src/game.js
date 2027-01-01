@@ -27,7 +27,7 @@ const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOW
   'HELL PEPPERS', 'LONG HAUL', 'SIGN OF THE BEAST', 'KITCHEN NIGHTMARE', 'HIGHWAY TO HELL',
   'LIGHT THE LAMP', "DEAD MAN'S CARGO", 'HOLD ON TIGHT', 'TAKE OUT THE TRASH', '8 BLACK PEARLS',
   'REPO MAN', 'RAT RACE', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS',
-  'MIND THE GAP', 'OFF THE DEEP END', 'WATCH YOUR STEP', 'BUCKET LIST', 'CLUB GRUNK', '100 BOTTLECAPS', 'EVICTION NOTICE', 'PRODUCT RECALL', 'HIGH ROLLER', 'STREET SWEEPER'];
+  'MIND THE GAP', 'OFF THE DEEP END', 'WATCH YOUR STEP', 'BUCKET LIST', 'CLUB GRUNK', '100 BOTTLECAPS', 'EVICTION NOTICE', 'PRODUCT RECALL', 'HIGH ROLLER', 'STREET SWEEPER', 'FULL OF HOT AIR'];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
   'Bonus! Grab 100 bottlecaps in one visit.',
@@ -71,15 +71,17 @@ const STAR_HINTS = [
   'The run-down rental has a broken window round the back. Something in there keeps having babies.',
   'The big pop machine down the road is chained up. Free it, hit it, and shut the factory down.',
   'It hangs over the giant halfpipe. Crouch into the ramp for the biggest jump you have got.',
-  'A hundred bottlecaps in one visit to your own street.'
+  'A hundred bottlecaps in one visit to your own street.',
+  'He wears a crown he never earned. Wait until he runs out of puff, get on top, and butt stomp a patch.'
 ];
 // Each level's five goals and its bonus lid, by their place in the save. New ones go on the end of the lists above, so old saves still line up.
-const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43], 10: [44] };
+const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43], 10: [44], 11: [46] };
 const BONUS_LID = { 0: 45, 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35, 7: 41 };   // a hundred caps in one visit
-const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY', 10: 'NIGHT GRIND' };
+const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY', 10: 'NIGHT GRIND', 11: 'SKY CASTLE' };
+const HUSH_LEVELS = [6, 11];        // found, not told: their names stay out of the menu until he has won something there
 // Hidden lids: put the name on the end of STAR_NAMES (and an empty hint) and its number here. The pause menu only ever shows how many there are.
 const SECRET_LIDS = [45], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
-const LEVEL_ORDER = [1, 3, 4, 2, 7, 5, 6, 8, 9, 10];
+const LEVEL_ORDER = [1, 3, 4, 2, 7, 5, 6, 8, 9, 10, 11];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -239,7 +241,7 @@ const Sound = {
   /* Three songs, packed in as mp3: "hub" for the cul-de-sac, "level" for the trailer park, "sewer" below.
      Each ends on a ringing chord, so the next lap starts on its last beat while the old one fades: beats * 60 / bpm. */
   songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795, diner: 144 * 60 / 115, bay: 192 * 60 / 150 },
-  LOOP: { boss: [33.9336, 78.505], skate: [6.9, 75.0294] },   // the end of the boss song leads straight back into its middle
+  LOOP: { boss: [33.9336, 78.505], skate: [6.9, 75.0294], castle: [13.44, 71.04] },   // the end of the boss song leads straight back into its middle
   loadSongs() {
     this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.tunes);
     for (const k in MUSIC) {
@@ -267,7 +269,7 @@ const Sound = {
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
-    const now = this.ctx.currentTime, want = World.fight > 0 ? 'boss' : World.day ? 'hub' : World.mood === 'cave' || World.mood === 'cellar' ? 'sewer' : World.mood === 'factory' ? 'dump' : ['sewer', 'snow', 'dump', 'diner', 'bay', 'skate'].includes(World.mood) ? World.mood : 'level';
+    const now = this.ctx.currentTime, want = World.fight > 0 ? 'boss' : World.day ? 'hub' : World.mood === 'cave' || World.mood === 'cellar' ? 'sewer' : World.mood === 'factory' ? 'dump' : ['sewer', 'snow', 'dump', 'diner', 'bay', 'skate', 'castle'].includes(World.mood) ? World.mood : 'level';
     // unpacked, a song is 30 MB: only the one that is playing stays open
     this.unpack(want);
     if (want !== this.song && this.songs[want]) {
@@ -479,6 +481,7 @@ function setMood(day) {
   if (World.mood === 'dump') { sky.material.map = nightSky; hemi.color.set(0xd2d2ee); hemi.groundColor.set(0x6a5a48); hemi.intensity = 1.55; sun.color.set(0xffeccc); sun.intensity = 1.35; Mood.fog.set(0x3c4066); Mood.near = 90; Mood.far = 430; }
   if (World.mood === 'diner') { sky.material.map = hellSky; hemi.color.set(0xffc8a8); hemi.groundColor.set(0xe0501c); hemi.intensity = 1.7; sun.color.set(0xffc890); sun.intensity = 1.35; Mood.fog.set(0x8a2414); Mood.near = 110; Mood.far = 460; }
   if (World.mood === 'bay') { sky.material.map = baySky; hemi.color.set(0xd8b4d8); hemi.groundColor.set(0x6a4a6a); hemi.intensity = 1.6; sun.color.set(0xffb48c); sun.intensity = 1.1; Mood.fog.set(0xc85a58); Mood.near = 130; Mood.far = 430; }
+  if (World.mood === 'castle') { sky.material.map = baySky; hemi.color.set(0xd8b0e8); hemi.groundColor.set(0xe08878); hemi.intensity = 1.75; sun.color.set(0xffb070); sun.intensity = 2.2; Mood.fog.set(0xc8607a); Mood.near = 260; Mood.far = 1500; }
   if (World.mood === 'skate') { sky.material.map = citySky; hemi.color.set(0xb8c2f4); hemi.groundColor.set(0x6c5474); hemi.intensity = 1.75; sun.color.set(0xd8deff); sun.intensity = 1.15; Mood.fog.set(0x3c2a5c); Mood.near = 120; Mood.far = 480; }
   if (World.mood === 'snow') { sky.material.map = snowSky; hemi.color.set(0xeceaff); hemi.groundColor.set(0xb8a0d0); hemi.intensity = 1.65; sun.color.set(0xffe0c0); sun.intensity = 1.35; Mood.fog.set(0xcdb4e6); Mood.near = 90; Mood.far = 430; }
 }
@@ -486,7 +489,7 @@ function setMood(day) {
 function moodCamera() {
   const w = waterAt(camera.position.x, camera.position.z), under = !!w && camera.position.y < w.y;
   // where the haze is a plain wall with no sky behind it, nothing past it can be seen, so nothing past it gets drawn
-  const far = indoors() && !under ? Mood.far + 1 : 600; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+  const far = indoors() && !under ? Mood.far + 1 : World.mood === 'castle' ? 1300 : 600; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
   if (under !== Mood.under) {
     Mood.under = under; sky.visible = !under && !indoors(); sunDisc.visible = !under && World.day; for (const c of World.clouds) c.visible = !under;
     if (under) { scene.fog.color.set(w.fog); scene.fog.near = 2; scene.fog.far = w.far || 58; scene.background = new THREE.Color(w.fog); }
@@ -568,6 +571,7 @@ function tireStack(x, z, n) {
 // A solid is a box square to the map, or (rot) a box turned by some angle: middle cx,cz, half width hw, from l0 to l1 along its own nose.
 const NEAR = { x: 0, z: 0 };
 function nearOn(s, x, z) { // the spot on the box closest to x,z
+  if (s.round) { const dx = x - s.cx, dz = z - s.cz, k = s.round / Math.max(s.round, Math.hypot(dx, dz)); NEAR.x = s.cx + dx * k; NEAR.z = s.cz + dz * k; return NEAR; }
   if (!s.rot) { NEAR.x = clamp(x, s.x0, s.x1); NEAR.z = clamp(z, s.z0, s.z1); return NEAR; }
   const dx = x - s.cx, dz = z - s.cz, a = clamp(dx * s.c - dz * s.s, -s.hw, s.hw), b = clamp(dx * s.s + dz * s.c, s.l0, s.l1);
   NEAR.x = s.cx + a * s.c + b * s.s; NEAR.z = s.cz - a * s.s + b * s.c; return NEAR;
@@ -621,6 +625,8 @@ function pushOut(p, r, h) {
     if (d2 > 1e-8) {
       const d = Math.sqrt(d2); n = { x: dx / d, z: dz / d };
       p.x = cx + n.x * r; p.z = cz + n.z * r;
+    } else if (s.round) {
+      const ex = p.x - s.cx, ez = p.z - s.cz, d = Math.hypot(ex, ez) || 1e-6; n = { x: ex / d, z: ez / d }; p.x = s.cx + n.x * (s.round + r); p.z = s.cz + n.z * (s.round + r);
     } else if (s.rot) {
       const ex = p.x - s.cx, ez = p.z - s.cz, a = ex * s.c - ez * s.s, b = ex * s.s + ez * s.c;
       const f = [[a + s.hw, -s.c, s.s], [s.hw - a, s.c, -s.s], [b - s.l0, -s.s, -s.c], [s.l1 - b, s.s, s.c]].sort((u, v) => u[0] - v[0])[0];
@@ -632,6 +638,14 @@ function pushOut(p, r, h) {
   }
   if (World.cliffs) n = pushCliff(p) || n;
   return World.spaces ? pushSpaces(p, r, h) || n : n;
+}
+// A solid may also be round: a drum standing upright, `round` is its radius.
+function roundSolid(x, z, r, y0, y1, o = {}) { const s = { round: r, cx: x, cz: z, x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0, y1, ...o }; World.solids.push(s); return s; }
+function rayRound(s, o, d, best) { // the same question as below, asked of a drum
+  const x = o[0] - s.cx, z = o[2] - s.cz, a = d[0] * d[0] + d[2] * d[2], b = x * d[0] + z * d[2], c = x * x + z * z - s.round * s.round; let t0 = 0, t1 = best;
+  if (a < 1e-12) { if (c > 0) return best; } else { const q = b * b - a * c; if (q < 0) return best; const e = Math.sqrt(q); t0 = Math.max(t0, (-b - e) / a); t1 = Math.min(t1, (e - b) / a); }
+  if (Math.abs(d[1]) < 1e-9) { if (o[1] < s.y0 || o[1] > s.y1) return best; } else { const u = (s.y0 - o[1]) / d[1], v = (s.y1 - o[1]) / d[1]; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+  return t0 <= t1 && t0 > 0.001 ? Math.min(best, t0) : best;
 }
 function rayBlocked(a, b, forCamera) { // fraction along a->b of the first hit (1 = clear)
   const o = [a.x, a.y, a.z], d = [b.x - a.x, b.y - a.y, b.z - a.z];
@@ -645,6 +659,7 @@ function rayBlocked(a, b, forCamera) { // fraction along a->b of the first hit (
   }
   for (const s of World.solids) {
     if (s.ramp || (forCamera && s.noCam)) continue;
+    if (s.round) { best = rayRound(s, o, d, best); continue; }
     let lo = [s.x0, s.y0, s.z0], hi = [s.x1, s.y1, s.z1], O = o, D = d;
     if (s.rot) { // look at it along its own sides
       const x = o[0] - s.cx, z = o[2] - s.cz; lo = [-s.hw, s.y0, s.l0]; hi = [s.hw, s.y1, s.l1];

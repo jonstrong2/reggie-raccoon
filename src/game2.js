@@ -173,7 +173,7 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0, over: false, rabid: 0, chugT: 0, yawnT: 0, hitBy: '', tossed: false });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0, over: false, rabid: 0, chugT: 0, yawnT: 0, hitBy: '', tossed: false, comet: false, flat: 0 });
   }
 };
 /* ---------- pole climbing ---------- */
@@ -186,7 +186,7 @@ function findPole(P) {
 }
 function grabPole(p) {
   const P = Player;
-  P.pole = p; P.set('pole'); P.jumpType = ''; P.vel.set(0, 0, 0); P.buffer = 0; P.chain = 0; P.chainT = 0; P.ground = null; P.lastWall = null;
+  P.pole = p; P.topped = false; P.set('pole'); P.jumpType = ''; P.vel.set(0, 0, 0); P.buffer = 0; P.chain = 0; P.chainT = 0; P.ground = null; P.lastWall = null;
   P.poleH = clamp(P.pos.y, p.y0, p.y1 - 1.3);
   P.poleA = p.n ? Math.atan2(p.n.x, p.n.z) : Math.atan2(P.pos.x - p.x, P.pos.z - p.z);
   placeOnPole(); Sound.land();
@@ -227,7 +227,7 @@ function updatePole(dt, inX, inZ) {
   P.climbAnim = (P.climbAnim || 0) + Math.abs(up) * dt * 11;
   placeOnPole();
   if (P.poleH >= top - 0.01 && up > 0.6) {
-    if (!p.roof) { P.set('handstand'); Sound.jump(); }        // nothing up there to climb onto: balance on top
+    if (!p.roof) { P.set('handstand'); Sound.jump(); if (p.tree && Game.where === 'hub') secretStand(p); }        // nothing up there to climb onto: balance on top
     else {                                                // pull up over the gutter
       P.ledge = { s: p.roof, n: p.n, x: p.ex, z: p.ez, floor: 0 };
       P.climbTime = 0.45; P.climbFrom = P.pos.y; P.pole = null; P.set('climb'); Sound.jump();
@@ -319,7 +319,7 @@ function findLedge(P) {
     if (s.ramp || s.can) continue;
     const rise = s.y1 - P.pos.y;
     if (rise <= CFG.step || rise > CFG.ledge.reach) continue;
-    if (s.rot) { const L = turnedLedge(P, s, f); if (L) return L; continue; }
+    if (s.rot || s.round) { const L = s.round ? roundLedge(P, s, f) : turnedLedge(P, s, f); if (L) return L; continue; }
     const cx = clamp(P.pos.x, s.x0, s.x1), cz = clamp(P.pos.z, s.z0, s.z1);
     const dx = P.pos.x - cx, dz = P.pos.z - cz, d = Math.hypot(dx, dz);
     if (d < 0.01 || d > CFG.radius + 0.22) continue;
@@ -327,7 +327,7 @@ function findLedge(P) {
     if (-(f.x * n.x + f.z * n.z) < 0.6) continue;              // must be facing the wall
     const ex = n.x ? cx : clamp(cx, s.x0 + 0.25, s.x1 - 0.25), ez = n.z ? cz : clamp(cz, s.z0 + 0.25, s.z1 - 0.25);
     const top = { x: ex - n.x * 0.5, z: ez - n.z * 0.5 };      // where he ends up standing
-    const blocked = World.solids.some(o => o !== s && !o.rot && o.y0 < s.y1 + CFG.height && o.y1 > s.y1 + 0.05 &&
+    const blocked = World.solids.some(o => o !== s && !o.rot && !o.round && o.y0 < s.y1 + CFG.height && o.y1 > s.y1 + 0.05 &&
       (top.x - clamp(top.x, o.x0, o.x1)) ** 2 + (top.z - clamp(top.z, o.z0, o.z1)) ** 2 < 0.09);
     if (blocked) continue;
     const floor = groundAt(ex + n.x * 0.5, s.y1 - CFG.step - 0.6, ez + n.z * 0.5, 0.2).h;
@@ -343,6 +343,14 @@ function turnedLedge(P, s, f) {
   const na = Math.abs(da) > Math.abs(db) ? Math.sign(da) : 0, nb = na ? 0 : Math.sign(db), n = { x: na * s.c + nb * s.s, z: -na * s.s + nb * s.c };
   if (-(f.x * n.x + f.z * n.z) < 0.6) return null;
   const ea = na ? qa : clamp(qa, 0.25 - s.hw, s.hw - 0.25), eb = nb ? qb : clamp(qb, s.l0 + 0.25, s.l1 - 0.25), x = s.cx + ea * s.c + eb * s.s, z = s.cz - ea * s.s + eb * s.c;
+  if (World.solids.some(o => { if (o === s || o.y0 >= s.y1 + CFG.height || o.y1 <= s.y1 + CFG.step) return false; const q = nearOn(o, x - n.x * 0.5, z - n.z * 0.5); return Math.hypot(q.x - x + n.x * 0.5, q.z - z + n.z * 0.5) < 0.3; })) return null;
+  if (s.y1 - groundAt(x + n.x * 0.5, s.y1 - CFG.step - 0.6, z + n.z * 0.5, 0.2).h < 1.3) return null;
+  return { s, n, x, z, floor: -99 };
+}
+// and for a round one
+function roundLedge(P, s, f) {
+  const dx = P.pos.x - s.cx, dz = P.pos.z - s.cz, d = Math.hypot(dx, dz); if (d < s.round + 0.01 || d > s.round + CFG.radius + 0.22) return null;
+  const n = { x: dx / d, z: dz / d }; if (-(f.x * n.x + f.z * n.z) < 0.6) return null; const x = s.cx + n.x * s.round, z = s.cz + n.z * s.round;
   if (World.solids.some(o => { if (o === s || o.y0 >= s.y1 + CFG.height || o.y1 <= s.y1 + CFG.step) return false; const q = nearOn(o, x - n.x * 0.5, z - n.z * 0.5); return Math.hypot(q.x - x + n.x * 0.5, q.z - z + n.z * 0.5) < 0.3; })) return null;
   if (s.y1 - groundAt(x + n.x * 0.5, s.y1 - CFG.step - 0.6, z + n.z * 0.5, 0.2).h < 1.3) return null;
   return { s, n, x, z, floor: -99 };
@@ -435,6 +443,7 @@ function updatePlayer(dt, camYaw) {
   let sp = Math.hypot(P.vel.x, P.vel.z);
   const grounded = P.state === 'ground' || P.state === 'slide' || (P.state === 'rollout' && false);
 
+  if (P.comet) { stepComet(dt); return; }
   if (P.state === 'eject' || P.state === 'ragdoll') {       // flying out of the door
     P.vel.y -= 32 * dt; P.pos.addScaledVector(P.vel, dt);
     const floor = groundAt(P.pos.x, P.pos.y + 0.5, P.pos.z).h;
@@ -1153,7 +1162,7 @@ const HUD = {
 const Game = {
   state: 'boot', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null, fresh: [], freshT: 0,      // fresh: gates his last lid opened, waiting for him to get home and see it
   load(where) {
-    const fade = $('fade'), slow = where === 'bay'; fade.style.background = slow ? '#fff' : ''; fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = slow ? 'opacity 1.6s' : 'opacity .55s'; fade.style.opacity = 0;
+    const fade = $('fade'), slow = where === 'bay' || where === 'castle' || Wipe.pale; fade.style.background = slow ? '#fff' : ''; fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = slow ? 'opacity 1.6s' : 'opacity .55s'; fade.style.opacity = 0;
     if (World) {
       const keep = new Set([...Object.values(TX), haloTex, fireTex]); scene.remove(World.group);
       World.group.traverse(o => {
@@ -1162,7 +1171,7 @@ const Game = {
         for (const m of o.material ? [].concat(o.material) : []) if (m.map && !keep.has(m.map)) m.map.dispose();      // signs and other one-off pictures
       });
     }
-    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : where === 'factory' ? buildFactory() : where === 'skate' ? buildPark() : buildLevel();
+    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : where === 'factory' ? buildFactory() : where === 'skate' ? buildPark() : where === 'castle' ? buildCastle() : buildLevel();
     RABID.time = where === 'factory' ? PF.buzz : BAR * 11; wandCans(where); if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     $('boss').style.display = 'none'; Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
@@ -1192,7 +1201,7 @@ const Game = {
   die(fell) {
     if (this.state !== 'play') return; if (Dev.god && !Dev.fate) return Dev.rescue(fell);
     this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = ''; this.wait = beginDeath(fell) + (this.lives <= 0 ? 0.9 : 0);
-    $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell === 'lava' ? 'WELL DONE!' : fell === 'void' ? 'LIGHTS OUT!' : fell ? 'SPLOOSH!' : 'OUCH!';
+    $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell === 'lava' ? 'WELL DONE!' : fell === 'void' ? World.level === 11 ? 'LOOK OUT BELOW!' : 'LIGHTS OUT!' : fell ? 'SPLOOSH!' : 'OUCH!';
     $('sub').textContent = '';
     $('banner').style.display = 'flex'; $('banner').classList.add('low');
   },
@@ -1223,7 +1232,7 @@ const Game = {
       }
       updatePlayer(dt, Cam.yaw);
       if (this.state !== 'play') return;
-      for (const e of World.enemies) { if (World.awake && !World.awake(e)) { e.model.visible = false; e.shadow(); continue; } const d = e.distToPlayer(); e.model.visible = d < (World.level === 2 ? 48 : World.level >= 3 ? 80 : 62) && !(e.dead && e.dieT <= 0); if (d < 60) e.update(dt); e.shadow(); }
+      for (const e of World.enemies) { if (World.awake && !World.awake(e)) { e.model.visible = false; e.shadow(); continue; } const d = e.distToPlayer(); e.model.visible = d < (e.seen ? e.seen : World.level === 2 ? 48 : World.level >= 3 ? 80 : 62) && !(e.dead && e.dieT <= 0); if (d < (e.seen || 60)) e.update(dt); e.shadow(); }
       this.cans(); updateCapPhysics(dt);
       this.collect();
       this.doorCd -= dt; tryUnlock();
@@ -1266,7 +1275,7 @@ const Game = {
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
       if (this.t > 3.6 && !World.level) { this.endBanner(); this.state = 'play'; World.group.remove(s.m); P.set(waterAt(P.pos.x, P.pos.z) ? 'swim' : 'air'); P.jumpType = 'fall'; HUD.toast('That one was not on any list.', 4); }      // won on the street: he is home already
-      else if (this.t > 3.6 && !Wipe.on) Wipe.go(() => { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); });
+      else if (this.t > 3.6 && !Wipe.on) Wipe.go(() => { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : lv === 11 ? 'Lid saved! And a fresh jetpack for the way down.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); });
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');
@@ -1279,6 +1288,7 @@ const Game = {
     if (World.level === 7) stepCave(dt, this.state === 'play');
     if (World.level === 8) stepCellar();
     if (World.level === 9) stepFactory(dt, this.state === 'play');
+    if (World.level === 11) stepCastle(dt, this.state === 'play');
     if (World.sinking) stepSinking(dt);
     // pellets
     for (let i = World.pellets.length - 1; i >= 0; i--) {
@@ -1308,10 +1318,11 @@ const Game = {
     this.state = 'play'; this.load('hub'); this.noFade(); if (water) spatOut(); else this.arrive('died', lv);
   },
   goHome() { const lv = World.level || 1; this.state = 'leave'; Wipe.go(() => { this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('walk', lv); }); },
-  noFade() { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 0; },      // the lid is over the picture already
+  noFade() { const f = $('fade'); if (Wipe.pale) { f.style.background = '#fff'; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity 1.4s'; f.style.opacity = 0; return; } f.style.transition = 'none'; f.style.opacity = 0; },      // the lid is over the picture already
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind, level = 1) {
     if (kind === 'star' && level === 6) return leapOut();
+    if (level === 11) return skyHome(kind);
     if (level === 6) return this.washUp(RES_BANK);          // nobody ever sees where he comes out
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
     const x = d.x + n.x * out, z = d.z + n.z * out;

@@ -108,7 +108,7 @@ function addPole(x, z, y0, y1, tex, r = 0.18, open = true) {
 }
 function tree(x, z, h = 8) {
   const y = terrainAt(x, z) === -Infinity ? 0 : terrainAt(x, z);
-  addPole(x, z, y, y + h, TX.bark, 0.36);
+  addPole(x, z, y, y + h, TX.bark, 0.36).tree = true;
   for (const [r, ht, at] of [[2.3, 1.8, 0.56], [1.7, 1.5, 0.7], [1.1, 1.2, 0.83]]) deco(new THREE.ConeGeometry(r, ht, 7, 1, true), TX.leaves, x, y + h * at, z);
 }
 function powerPole(x, z, h) {
@@ -297,7 +297,7 @@ function leafBall(r, x, y, z, tex = TX.leaves, detail = 1) {
 function pine(x, z, h) {
   if (inGlade(x, z)) { for (let i = 0; i < 4; i++) srand(); return; }        // the cave needs elbow room, and the rest of the woods stay as they were
   const y = Math.max(0, terrainAt(x, z));
-  addPole(x, z, y, y + h, TX.bark, 0.6);
+  addPole(x, z, y, y + h, TX.bark, 0.6).tree = true;
   for (const [r, ht, at] of [[0.24, 0.32, 0.36], [0.2, 0.28, 0.54], [0.15, 0.25, 0.71], [0.1, 0.2, 0.85]]) deco(new THREE.ConeGeometry(r * h, ht * h, 8, 1, true), TX.leaves, x, y + h * at, z, srand() * 6);
 }
 // Big yard tree: climb the trunk to the fork, then walk out along the limb.

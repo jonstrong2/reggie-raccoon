@@ -168,11 +168,21 @@ const digit = {};
 function secretDip(w) {
   const P = Player, W = World; if (W.sinking || P.state === 'ground' || (['air', 'wall'].includes(P.state) && PLAIN.includes(P.jumpType)) || P.state === 'hurt' || P.state === 'ragdoll' || P.state === 'eject') return;
   W.dips = (W.dips || 0) + 1; if (W.dips > 3) { W.sinking = 0.001; return; }
-  Sound.dip(W.dips); const n = W.dips, tex = digit[n] || (digit[n] = canvasTex(128, 128, g => { g.font = 'bold 104px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#6af0ff'; g.shadowBlur = 20; g.fillStyle = '#e8ffff'; for (let i = 0; i < 3; i++) g.fillText(n, 64, 68); }, false)); TX['dip' + n] = tex;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false })), x = P.pos.x, z = P.pos.z, y = w.y, t0 = Game.time; s.renderOrder = 9; W.group.add(s);
+  ghostCount(W.dips, P.pos.x, w.y, P.pos.z);
+}
+// A number that nobody explains drifts up out of wherever he did it, with a bell
+function ghostCount(n, x, y, z) {
+  const W = World; Sound.dip(n); const tex = digit[n] || (digit[n] = canvasTex(128, 128, g => { g.font = 'bold 104px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#6af0ff'; g.shadowBlur = 20; g.fillStyle = '#e8ffff'; for (let i = 0; i < 3; i++) g.fillText(n, 64, 68); }, false)); TX['dip' + n] = tex;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false })), t0 = Game.time; s.renderOrder = 9; W.group.add(s);
   W.movers.push({ update: t => { const k = (t - t0) / 2.6; s.visible = k < 1; if (k >= 1) return; s.position.set(x + Math.sin(k * 5) * 0.4, y + 0.7 + k * 2.4, z); s.scale.setScalar(1.3 + smooth(k * 5) * 0.9); s.material.opacity = Math.min(1, k * 9) * smooth((1 - k) * 2.2); } });
 }
 function stepSinking(dt) { // no four. White.
   const W = World, f = $('fade'); if (W.sinking === 0.001) { f.style.background = '#fff'; f.style.transition = 'opacity .28s'; f.style.opacity = 1; }
-  W.sinking += dt; if (W.sinking > 0.42) Game.load('bay');
+  W.sinking += dt; if (W.sinking > 0.42) Game.load(W.sinkTo || 'bay');
+}
+// The trees in the hub do the same. A handstand on top of one is counted; to be counted again he has to let go first
+function secretStand() {
+  const P = Player, W = World; if (W.sinking || P.topped) return; P.topped = true; W.tops = (W.tops || 0) + 1;
+  if (W.tops > 3) { W.sinkTo = 'castle'; W.sinking = 0.001; return; }
+  ghostCount(W.tops, P.pole.x, P.pole.y1 + 1.6, P.pole.z);
 }

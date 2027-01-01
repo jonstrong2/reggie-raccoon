@@ -34,7 +34,7 @@ const Menu = {
     $('mnote').textContent = p === 'over' ? 'Your golden lids are safe.' : rows[this.row][3] || '';
   },
   drawLids() {
-    const street = !World.level, l = street ? LEVEL_ORDER[this.view] : World.level, name = l === 6 && !starsIn(6) && street ? '? ? ?' : LEVEL_NAMES[l];   // the bay keeps its name to itself until he has been there
+    const street = !World.level, l = street ? LEVEL_ORDER[this.view] : World.level, name = HUSH_LEVELS.includes(l) && !starsIn(l) && street ? '? ? ?' : LEVEL_NAMES[l];   // some places keep their names to themselves until he has won a lid there
     $('lidname').textContent = name; $('lidcount').textContent = street && !gateOpen(l) ? l === 9 ? 'CHAINED UP' : 'OPENS AT ' + lidWord(gateNeed(l)) : starsIn(l) + ' / ' + LEVEL_LIDS[l].length; $('lidprev').style.visibility = $('lidnext').style.visibility = street ? '' : 'hidden';
     $('starlist').innerHTML = LEVEL_LIDS[l].map(i => `<li class="${stars[i] ? 'got' : ''}"><i class="lid"></i><div><b>${STAR_NAMES[i]}</b><span>${STAR_HINTS[i]}</span></div></li>`).join('');
     $('dots').innerHTML = street ? LEVEL_ORDER.map((_, i) => `<i class="${i === this.view ? 'on' : ''}"></i>`).join('') : '';

@@ -92,7 +92,7 @@ const Dev = {
   },
   async save(T) {
     if (!T.chunks.length) return this.say('Nothing was recorded', 3); const mp4 = T.type.includes('mp4'), raw = new Blob(T.chunks, { type: mp4 ? 'video/mp4' : 'video/webm' }); let blob = raw; try { blob = await (mp4 ? Mux.mp4(raw) : Mux.webm(raw, T.t)); } catch (e) { console.warn('kept the video as the browser wrote it', e); } const d = new Date(), h = d.getHours(), two = n => String(n).padStart(2, '0');
-    const name = 'reggie-' + ({ hub: 'street', level: 'trailer-park', snow: 'snow-globe', cave: 'undercroft', cellar: 'basement', skate: 'night-grind' }[T.where] || T.where) + '-' + two(h % 12 || 12) + two(d.getMinutes()) + (h < 12 ? 'am' : 'pm') + (mp4 ? '.mp4' : '.webm');
+    const name = 'reggie-' + ({ hub: 'street', level: 'trailer-park', snow: 'snow-globe', cave: 'undercroft', cellar: 'basement', skate: 'night-grind', castle: 'sky-castle' }[T.where] || T.where) + '-' + two(h % 12 || 12) + two(d.getMinutes()) + (h < 12 ? 'am' : 'pm') + (mp4 ? '.mp4' : '.webm');
     const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); this.last = { blob, name }; this.say('Saved to Downloads', 4, name + ' · ' + this.clock(T.t) + ' · ' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB');
   },
   canShare() { try { return !!(this.last && navigator.canShare && navigator.canShare({ files: [new File([this.last.blob], this.last.name, { type: this.last.blob.type })] })); } catch (e) { return false; } },
@@ -152,7 +152,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) Dev.h
       flip('SCREEN: SHOW THE HUD', Dev, 'hud', 'Only for your own screen. The video has its own switches.', () => document.body.classList.toggle('nohud', !Dev.hud)), flip('SPEED AND POSITION', Dev, 'info', 'Frame rate, and exactly where he is. Send me that when you find a bug.'),
       sub('GO TO LEVEL', 'devlevel'), sub('GIVE ITEM', 'devitem'), sub('PLAY A DEATH', 'devdeath')],
     devlevel: () => [act('THE STREET', () => Dev.go('hub')), ...LEVEL_ORDER.map(l => [LEVEL_NAMES[l], () => { Dev.level = l; Menu.go('devlid'); }, 0, '', '▶'])],
-    devlid: () => { const where = ['', 'level', 'sewer', 'snow', 'dump', 'diner', 'bay', 'cave', 'cellar', 'factory', 'skate'][Dev.level]; return [['START OF THE LEVEL', () => Dev.go(where)], ...LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => Dev.go(where, i), 0, STAR_HINTS[i]])]; },
+    devlid: () => { const where = ['', 'level', 'sewer', 'snow', 'dump', 'diner', 'bay', 'cave', 'cellar', 'factory', 'skate', 'castle'][Dev.level]; return [['START OF THE LEVEL', () => Dev.go(where)], ...LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => Dev.go(where, i), 0, STAR_HINTS[i]])]; },
     devitem: () => [act('SKATE LID', () => Dev.give('lid')), act('JETPACK', () => Dev.give('jet')), act('MAGIC WAND', () => Dev.give('wand')), act('RABID POP!', () => Dev.give('rabid')), act('NOTHING', () => Dev.give(''))],
     devdeath: () => [['KNOCKED OUT', 'ko'], ['FLATTENED', 'flat'], ['DROWNED', 'drown'], ['FROZEN', 'freeze'], ['LAVA', 'lava'], ['GOO', 'sink'], ['INTO THE DARK', 'void']].map(([n, k]) => act(n, () => Dev.death(k)))
   });
