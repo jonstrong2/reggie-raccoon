@@ -80,9 +80,9 @@ function dressDead() {
 }
 function beginDeath(fell) {
   const P = Player, w = waterAt(P.pos.x, P.pos.z), wet = w && P.pos.y < w.y - 0.3, by = P.hitBy; P.hitBy = '';
-  const kind = fell === 'drown' || (!fell && wet) ? World.level === 3 ? 'freeze' : 'drown' : fell === 'lava' ? 'lava' : fell === 'void' ? 'void' : fell ? 'sink' : by ? 'flat' : 'ko';
+  const kind = Dev.fate || (fell === 'drown' || (!fell && wet) ? World.level === 3 ? 'freeze' : 'drown' : fell === 'lava' ? 'lava' : fell === 'void' ? 'void' : fell ? 'sink' : by ? 'flat' : 'ko');
   P.fate = { kind, down: false, squash: 0, hop: 0, y: P.pos.y, top: w ? w.y - 1.3 : 0, sea: w && wet ? w.y : null, cam: camera.position.clone() }; P.pole = P.ledge = null; P.pitch = 0; P.whipT = 0; P.jumpType = ''; P.invuln = 0; P.crouching = false; P.set('dead');
-  if (kind === 'sink' && World.level === 9) P.pos.y = P.fate.y = PF.slime + 0.2;
+  if (kind === 'sink' && World.level === 9 && !Dev.fate) P.pos.y = P.fate.y = PF.slime + 0.2;
   if (kind === 'flat') { P.vel.set(0, 0, 0); Cam.shake = 0.3; } if (kind === 'ko') P.vel.y = Math.max(P.vel.y, 7);
   if (kind === 'drown' || kind === 'freeze' || kind === 'sink') P.vel.multiplyScalar(0.25); if (kind === 'freeze') { Sound.plink(); Sound.tone(1400, 2200, 0.3, 'triangle', 0.15); } if (kind === 'sink') Sound.gargle();
   return DEATHS[kind];
@@ -99,7 +99,7 @@ function stepDeath(dt) {
     P.vel.multiplyScalar(Math.exp(-2 * dt)); P.pos.addScaledVector(P.vel, dt); pushOut(P.pos, CFG.radius, CFG.height); const top = K === 'freeze' ? D.top - 0.9 : D.top; P.pos.y = Math.min(P.pos.y + (K === 'freeze' ? 1.9 : 0.75) * dt, Math.max(top, D.y)) + Math.sin(T * 3) * 0.004;
     if (Math.random() < dt * (T < 0.8 ? 9 : 1.5)) bubbles(1); if (T < 0.8 && Math.random() < dt * 5) Sound.glub();
   } else if (K === 'lava') {
-    const L = World.lava === undefined ? D.y : World.lava;
+    const L = World.lava === undefined || Dev.fate ? D.y : World.lava;
     if (!D.down) { P.vel.y -= 34 * dt; P.pos.addScaledVector(P.vel, dt); if (P.vel.y < 0 && P.pos.y < L + 0.1) { D.down = true; P.vel.set(0, 0, 0); Sound.hiss(); Sound.splash(); puff(P.pos.x, L + 0.4, P.pos.z, 0xff8a20, 16, 6); } } else P.pos.y -= 0.75 * dt;
     if (Math.random() < dt * 26) puff(P.pos.x + rand(-0.3, 0.3), P.pos.y + 1.2, P.pos.z, Math.random() < 0.3 ? 0xff7a20 : 0x2a2628, 1, 1.6);
   } else if (K === 'sink') {

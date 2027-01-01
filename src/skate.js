@@ -54,21 +54,21 @@ function unmount() { const P = Player; P.sk = null; reggie.body.rotation.order =
 function hopOff() { const P = Player, S = P.sk, it = World.board; if (S.combo.length) payOut(); World.board = null; unmount(); if (it) { const g = skFloor(P.pos.x, P.pos.y, P.pos.z).h; if (g > P.pos.y - 6) { dropBoard(it, P.pos.x, g, P.pos.z); it.drop.userData.wait = 1.2; } } P.set('air'); P.jumpType = 'single'; P.airT = 0; P.vel.y = 8; P.vel.x *= 0.5; P.vel.z *= 0.5; Sound.jump(); }
 function bail(why, dmg = 1) {
   const P = Player; if (!P.sk) return; const it = World.board; World.board = null; const c = P.sk.combo.length; unmount(); Sound.crash(); Sound.hurt(); HUD.hurt(); Cam.shake = 0.35; puff(P.pos.x, P.pos.y + 0.4, P.pos.z, 0xffd040, 22, 9); puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xc87818, 10, 6);
-  if (!buzzing()) P.health = Math.max(0, P.health - dmg); P.vel.set(P.vel.x * 0.55, 7, P.vel.z * 0.55); P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.invuln = 1.6; HUD.toast(why + (c ? ' Combo lost!' : ''), 2); if (P.health <= 0) { Game.die(); return; }
+  if (!buzzing()) P.health = Math.max(0, P.health - dmg); P.vel.set(P.vel.x * 0.55, 7, P.vel.z * 0.55); P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.invuln = 1.6; HUD.trickText(why + (c ? ' Combo lost!' : ''), 2); if (P.health <= 0) { Game.die(); return; }
 }
 
 /* ---------- combos ---------- */
 const deadCount = () => World.enemies.reduce((n, e) => n + (e.dead ? 1 : 0), 0);
 function addTrick(name) {
   const S = Player.sk; S.combo.push(name); S.grace = 0.45; S.atk = 0.3; const L = S.combo.slice(-3); Sound.tone(420 + S.combo.length * 90, 620 + S.combo.length * 110, 0.12, 'triangle', 0.2);
-  HUD.toast((S.combo.length > 3 ? '... ' : '') + L.join(' + ') + (S.combo.length > 1 ? '   x' + S.combo.length : ''), 2);
+  HUD.trickText((S.combo.length > 3 ? '... ' : '') + L.join(' + ') + (S.combo.length > 1 ? '   x' + S.combo.length : ''), 2);
 }
 function payOut() { // landed it: bottlecaps, and once a visit a life for six different tricks in one go
   const P = Player, S = P.sk, W = World, uniq = new Set(S.combo).size, worth = Math.min(5, Math.floor(uniq + (S.combo.length - uniq) * 0.34)), n = PAYOUT[worth]; S.combo = [];
   const turn = rand(0, 6.28); for (let i = 0; i < n; i++) { const c = addCap(P.pos.x, P.pos.z, P.pos.y + 1), a = turn + i / n * 6.283; c.m.position.set(P.pos.x, P.pos.y + 1.2, P.pos.z); c.v = new V3(Math.cos(a) * 4 + P.vel.x, 9 + (i % 3) * 1.6, Math.sin(a) * 4 + P.vel.z); c.wait = 0.4 + i * 0.03; c.lure = true; c.free = W.trickCaps++ >= SK.capLimit; }
   S.v = Math.min(SK.max, S.v + uniq * 0.8);
-  if (uniq >= 6 && !W.trickLife) { W.trickLife = true; Game.lives++; Sound.fanfare(); lifePop(P.pos); HUD.toast('SICK! ' + uniq + ' different tricks. EXTRA LIFE!', 3.5); }
-  else { Sound.cap(); if (worth >= 3) { Sound.double(); HUD.toast(worth >= 5 ? 'JACKPOT!  x' + uniq : 'CLEAN!  x' + uniq, 1.8); } }
+  if (uniq >= 6 && !W.trickLife) { W.trickLife = true; Game.lives++; Sound.fanfare(); lifePop(P.pos); HUD.trickText('SICK! ' + uniq + ' different tricks. EXTRA LIFE!', 3.5); }
+  else { Sound.cap(); if (worth >= 3) { Sound.double(); HUD.trickText(worth >= 5 ? 'JACKPOT!  x' + uniq : 'CLEAN!  x' + uniq, 1.8); } }
 }
 function lifePop(p) { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 5, 0, 6.283, 0, Math.PI / 2), flat(0x1c1a22)), b = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.6), flat(0x1c1a22)), c = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.06), flat(0xd4302a)); b.position.set(0, 0.04, 0.75); c.position.set(0, 0.28, 0.56); c.rotation.x = -0.4; g.add(a, b, c); g.position.set(p.x, p.y + 2, p.z); World.group.add(g); const t0 = Game.time; World.movers.push({ update: t => { const k = t - t0; if (k > 1.8) { g.visible = false; return; } g.position.set(Player.pos.x, Player.pos.y + 2.2 + Math.sin(Math.min(1, k) * 1.57) * 1.6, Player.pos.z); g.rotation.y = k * 7; } }); }
 function lureCaps(dt) { let old = false; for (const c of World.caps) if (c.lure) { if (!c.live) { old = true; continue; } if (c.wait <= 0) { c.v = null; const p = c.m.position, q = Player.pos, k = Math.min(1, (6 - c.wait * 6) * dt); c.wait -= dt; p.x += (q.x - p.x) * k; p.y += (q.y + 0.8 - p.y) * k; p.z += (q.z - p.z) * k; } } if (old) World.caps = World.caps.filter(c => c.live || !c.lure); }
@@ -80,7 +80,7 @@ function quarterPipe(x, z, nx, nz, hw, R, o = {}) {
   const cut = p.notch = o.notch;       // { w, d }: a channel sawn through the middle of the lip, w to either side, down to where the curve is d from the edge
   p.d = (X, Z) => (X - x) * nx + (Z - z) * nz; p.u = (X, Z) => (X - x) * p.rx + (Z - z) * p.rz; p.h = d => R - Math.sqrt(Math.max(0, R * R - (R - d) ** 2)); p.has = (X, Z) => { const d = p.d(X, Z), u = Math.abs(p.u(X, Z)); return d >= 0 && d < R && u <= hw && !(cut && u < cut.w && d < cut.d); };
   const wide = cut ? [[-hw, -cut.w], [cut.w, hw]] : [[-hw, hw]];
-  if (!W.pipes) { W.pipes = []; const land = W.terrain; W.terrain = (X, Z) => { let h = land(X, Z); for (const q of W.pipes) if (q.has(X, Z)) h = Math.max(h, q.y0 + q.h(q.d(X, Z))); return h; }; } W.pipes.push(p);
+  if (!W.ramps) { W.ramps = []; const land = W.terrain; W.terrain = (X, Z) => { let h = land(X, Z); for (const q of W.ramps) if (q.has(X, Z)) h = Math.max(h, q.y0 + q.h(q.d(X, Z))); return h; }; } W.ramps.push(p);
   for (const [a, b] of wide) W.wires.push({ x0: x + p.rx * b, z0: z + p.rz * b, x1: x + p.rx * a, z1: z + p.rz * a, y: y0 + R, lip: p });
   const box = (d0, d1, h) => { for (const [a, b] of cut && d0 < cut.d - 0.01 ? wide : [[-hw, hw]]) { const X = [x + nx * d0 + p.rx * a, x + nx * d1 + p.rx * b], Z = [z + nz * d0 + p.rz * a, z + nz * d1 + p.rz * b]; W.solids.push({ x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), y0: y0 - 1, y1: y0 + h, noCam: true }); } };
   box(-deep, 0, R); for (let i = 0; i < 9; i++) { const d = (i + 1) * R / 10; box(i * R / 10, d, p.h(d) - 0.03); }
@@ -176,12 +176,12 @@ function bowlWall() {
   const vx = Math.sin(P.yaw) * S.v, vz = Math.cos(P.yaw) * S.v, air = S.mode === 'air', a = Math.acos(clamp(1 - Math.max(0, P.pos.y - q.y0) / q.R, 0, 1)), vy = air ? P.vel.y : 0; if (air && !landed()) return true;
   S.mode = 'pipe'; S.manual = false; S.pipe = q; S.a = a; S.uPos = 0; S.vs = -(vx * q.nx + vz * q.nz) * Math.max(0.35, Math.cos(a)) + vy * Math.sin(a); S.vu = vx * q.rx + vz * q.rz; S.phi = Math.atan2(S.vu, S.vs); P.ground = null; return true;
 }
-const rampAhead = () => { const p = Player.pos, a = Player.yaw; return World.pipes && World.pipes.find(q => { if (q.aim) q.aim(p.x, p.z); const d = q.d(p.x, p.z); return d > 0 && d < q.R + 11 && Math.abs(q.u(p.x, p.z)) < q.hw && Math.abs(p.y - q.y0) < 1.5 && -(Math.sin(a) * q.nx + Math.cos(a) * q.nz) > 0.6; }); };
-const pipeAt = p => { const q = World.pipes && World.pipes.find(q => q.has(p.x, p.z)); if (q && q.aim) q.aim(p.x, p.z); return q; };
+const rampAhead = () => { const p = Player.pos, a = Player.yaw; return World.ramps && World.ramps.find(q => { if (q.aim) q.aim(p.x, p.z); const d = q.d(p.x, p.z); return d > 0 && d < q.R + 11 && Math.abs(q.u(p.x, p.z)) < q.hw && Math.abs(p.y - q.y0) < 1.5 && -(Math.sin(a) * q.nx + Math.cos(a) * q.nz) > 0.6; }); };
+const pipeAt = p => { const q = World.ramps && World.ramps.find(q => q.has(p.x, p.z)); if (q && q.aim) q.aim(p.x, p.z); return q; };
 // over the edge from the deck: nose down and ride it, no fall
 function dropIn(q, fx, fz) { const P = Player, S = P.sk, v = Math.max(5, S.v); S.mode = 'pipe'; S.manual = false; S.pipe = q; S.a = Math.PI / 2 - 0.02; S.vs = -Math.max(4, (fx * q.nx + fz * q.nz) * v); S.vu = (fx * q.rx + fz * q.rz) * v; S.phi = Math.atan2(S.vu, S.vs); S.uPos = clamp(q.u(P.pos.x, P.pos.z), -q.hw, q.hw); S.climb = 0; P.ground = null; Sound.noise(0.2, 900, 0.16); }
 function takeOff() { const P = Player, S = P.sk; S.mode = 'air'; S.cross = null; S.popped = null; S.manual = false; S.wet = false; S.whipped = false; wakeCut(); S.climb = 0; S.spin = 0; S.pipe = null; S.high = P.pos.y; P.ground = null; }
-const inChannel = p => World.pipes && World.pipes.some(q => { if (!q.notch) return false; const d = q.d(p.x, p.z); return d > -q.deck - 1 && d < q.notch.d + 1 && Math.abs(q.u(p.x, p.z)) < q.notch.w + 0.5; });      // its sides turn him, they never stop him dead
+const inChannel = p => World.ramps && World.ramps.some(q => { if (!q.notch) return false; const d = q.d(p.x, p.z); return d > -q.deck - 1 && d < q.notch.d + 1 && Math.abs(q.u(p.x, p.z)) < q.notch.w + 0.5; });      // its sides turn him, they never stop him dead
 function hitWall(w) { // head on is a crash; anything else turns him along the wall
   const P = Player, S = P.sk, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), into = -(fx * w.x + fz * w.z); if (into <= 0) return true;
   const soft = w.soft || inChannel(P.pos); if (into > 0.8 && S.v > 9 && !soft) { bail('CRUNCH!'); return false; } if (into > 0.8 && !soft) { S.v = 0; return true; }
@@ -215,7 +215,7 @@ const airLeft = y => { const P = Player, g = SK.g * 0.8 * World.grav, k = P.vel.
 const SK_REACH = { far: 17, speed: 17 };
 function crossOver(q) {
   const P = Player, S = P.sk; let best = null, bd = 1e9;
-  for (const t of World.pipes) { if (t === q || t.aim || q.aim) continue; const same = t.nx * q.nx + t.nz * q.nz, y = t.y0 + t.R, T = airLeft(y); if (T < 0.2) continue;
+  for (const t of World.ramps) { if (t === q || t.aim || q.aim) continue; const same = t.nx * q.nx + t.nz * q.nz, y = t.y0 + t.R, T = airLeft(y); if (T < 0.2) continue;
     if (same < -0.9) { // behind: he keeps his place along the edge
       const back = -((t.x - q.x) * q.nx + (t.z - q.z) * q.nz); if (back < 0.1 || back > SK_REACH.far) continue; const x = P.pos.x - q.nx * (back + 0.3) + q.rx * S.vu * T * 0.5, z = P.pos.z - q.nz * (back + 0.3) + q.rz * S.vu * T * 0.5, u = t.u(x, z), c = clamp(u, 0.6 - t.hw, t.hw - 0.6); if (Math.abs(c - u) > 3 || (t.notch && Math.abs(c) < t.notch.w + 0.4)) continue;
       const X = t.x + t.nx * 0.16 + t.rx * c, Z = t.z + t.nz * 0.16 + t.rz * c, d = Math.hypot(X - P.pos.x, Z - P.pos.z); if (d / T < SK_REACH.speed && d < bd) { bd = d; best = { t, x: X, z: Z, T, y, over: true, name: back < 1.5 ? 'OVER THE SPINE' : 'ROOF RAT' }; }

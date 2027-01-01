@@ -1006,7 +1006,7 @@ const Title = {
   row: 0, col: 0, armed: -1, prevY: 0,
   files(on) {
     $('files').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex';
-    this.row = slot; this.col = 0; this.armed = -1; if (on) this.drawFiles();
+    this.row = +slot || 0; this.col = 0; this.armed = -1; if (on) this.drawFiles();
   },
   drawFiles() {
     for (let i = 0; i < 3; i++) {
@@ -1019,7 +1019,7 @@ const Title = {
     }
     $('filesback').classList.toggle('sel', this.row === 3);
   },
-  pick(i) { useSlot(i); Game.lives = CFG.startLives; Game.load('hub'); Game.start(); },
+  pick(i) { Dev.leave(); useSlot(i); Game.lives = CFG.startLives; Game.load('hub'); Game.start(); },
   erase(i) {                                   // needs two presses
     if (this.armed === i) { eraseSlot(i); this.armed = -1; this.col = 0; } else this.armed = i;
     this.drawFiles();
@@ -1074,6 +1074,7 @@ function easyCamera(dt, sp) {
 }
 function updateCamera(dt, snap) {
   const P = Player;
+  if (Dev.cam && Dev.camera(dt)) return;
   if (Game.state === 'finale') return finaleCamera(dt);
   if (P.state === 'dead') return deathCamera(dt);
   if (Game.state === 'unlock') return unlockCamera(dt);
@@ -1131,7 +1132,8 @@ const HUD = {
   toastT: 0, last: '',
   init() { Mood8.init(); },
   hurt() { const d = $('dialwrap'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); $('flash').style.opacity = 0.55; Mood8.ouch = 0.6; },
-  toast(msg, t = 2.2) { $('toast').textContent = msg; $('toast').style.opacity = 1; this.toastT = t; },
+  trick: false, trickText(msg, t) { this.toast(msg, t); this.trick = true; },
+  toast(msg, t = 2.2) { this.trick = false; $('toast').textContent = msg; $('toast').style.opacity = 1; this.toastT = t; },
   update(dt) {
     Mood8.update(dt); this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
     $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 2);
@@ -1177,18 +1179,18 @@ const Game = {
     else { Menu.go(''); lockPointer(); }
   },
   toTitle() {
-    this.pause(false); this.state = 'title'; this.fresh = []; this.load('hub');
+    Menu.go(''); this.state = 'title'; this.fresh = []; this.load('hub');       // not by way of pause(false): that asks for the mouse, and the answer comes too late to hand it back
     $('hud').style.display = 'none'; $('toast').style.opacity = 0; $('title').style.display = 'flex'; Title.t = 0;
     if (document.pointerLockElement) document.exitPointerLock();
   },
   // Nothing to lose: everything he wins is saved as he wins it. A page may only close itself if it was opened as an app, so there is a goodbye picture for when it can not
   quit() {
-    if (this.state === 'pause') { Menu.go(''); this.toTitle(); } this.state = 'off'; $('title').style.display = 'none'; $('bye').style.display = 'flex'; Input.pressed = {}; if (Sound.ctx) Sound.ctx.suspend();
+    if (this.state === 'pause') { Menu.go(''); this.toTitle(); } Dev.leave(); if (slot === 'D') useSlot(0); this.state = 'off'; $('title').style.display = 'none'; $('bye').style.display = 'flex'; Input.pressed = {}; if (Sound.ctx) Sound.ctx.suspend();
     const shut = () => { try { window.close(); } catch (e) {} }; if (document.fullscreenElement) document.exitFullscreen().then(shut, shut); else shut();
   },
   wakeUp() { $('bye').style.display = 'none'; this.toTitle(); Sound.init(); goFullScreen(); Input.pressed = {}; },
   die(fell) {
-    if (this.state !== 'play') return;
+    if (this.state !== 'play') return; if (Dev.god && !Dev.fate) return Dev.rescue(fell);
     this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = ''; this.wait = beginDeath(fell) + (this.lives <= 0 ? 0.9 : 0);
     $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell === 'lava' ? 'WELL DONE!' : fell === 'void' ? 'LIGHTS OUT!' : fell ? 'SPLOOSH!' : 'OUCH!';
     $('sub').textContent = '';
@@ -1207,7 +1209,7 @@ const Game = {
   endBanner() { $('banner').style.display = 'none'; $('banner').classList.remove('low'); },
 
   step(dt) {
-    this.time += dt;
+    this.time += dt; if (Dev.on) Dev.guard();
     const P = Player;
     if (this.state === 'finale') { stepFinale(dt); return this.effects(dt); }
     if (!World.frozen) for (const m of World.movers) m.update(this.time);
@@ -1257,6 +1259,7 @@ const Game = {
       }
     } else if (this.state === 'dead') {
       this.t += dt; stepDeath(dt);
+      if (Dev.fate && this.t > this.wait && !Wipe.on) Wipe.go(() => { this.endBanner(); Dev.revive(); });
       if (this.t > this.wait && !Wipe.on) Wipe.go(() => { this.endBanner(); if (this.lives > 0) return this.comeRound(); this.state = 'over'; Sound.gameOver(); Menu.go('over'); return 'stay'; });
     } else if (this.state === 'star') {
       this.t += dt;
@@ -1378,6 +1381,7 @@ function tick(dt) {
   pollInput();
   if (Game.state === 'boot') return Boot.step(dt);
   if (Game.state === 'off') { if (Input.pressed.start || Input.pressed.jump) Game.wakeUp(); Input.pressed = {}; return; }
+  if (Dev.on) Dev.take(); const rate = Game.state === 'title' ? 1 : Dev.rate();      // slow motion takes smaller steps, not fewer of them
   if (Input.pressed.fps) $('fps').style.display = $('fps').style.display === 'block' ? 'none' : 'block';
   if (Input.pressed.mute) { Sound.muted = !Sound.muted; HUD.toast(Sound.muted ? 'Sound off' : 'Sound on', 1); }
   if (Game.state === 'title') Title.input();
@@ -1388,11 +1392,11 @@ function tick(dt) {
   if (Game.state !== 'pause' && Game.state !== 'over' && !Wipe.shut) {
     acc += dt;
     while (acc >= STEP) {
-      if (Game.state !== 'title') Game.step(STEP);
+      if (Game.state !== 'title') { if (rate) Game.step(STEP * rate); }
       else { Game.time += STEP; for (const m of World.movers) m.update(Game.time); }
       Input.pressed = {}; acc -= STEP;
     }
-    spin(dt); animateReggie(dt);
+    if (rate) { spin(dt * rate); animateReggie(dt * rate); }
     if (Game.state === 'title') Title.camera(); else updateCamera(dt);
     HUD.update(dt);
   } else Input.pressed = {};
@@ -1402,6 +1406,6 @@ function tick(dt) {
   sky.position.copy(camera.position); if (World.dome) sky.position.y = World.dome.position.y; sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera(); farEnemies();
   renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);
-  Wipe.draw();
+  Wipe.draw(); Dev.frame(dt);
 }
 

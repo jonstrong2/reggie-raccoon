@@ -159,12 +159,12 @@ function pollInput() {
     if (edge(9)) { Input.pressed.pause = true; Input.pressed.start = true; }
     if (edge(0)) Input.pressed.start = true;
     if (edge(8)) Input.pressed[Player.sk ? 'drop' : 'fps'] = true;
-    Cheat.pad(b, edge, lx, ly); Input.prevPad = b;
+    Cheat.pad(b, edge, lx, ly); var padNow = b, padEdge = edge;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
   const spin = left && right ? Input.spin || 1 : right ? 1 : left ? -1 : 0;      // both held: he keeps going the way he was going
   Input.slideHeld = slide; Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab; Input.grindHeld = rail;
-  Input.jumpHeld = jump; Input.crouchHeld = crouch;
+  Input.jumpHeld = jump; Input.crouchHeld = crouch; if (padNow) { Dev.pad(padNow, padEdge); Input.prevPad = padNow; }
 }
 
 /* =========================== AUDIO =================================== */

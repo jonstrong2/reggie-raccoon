@@ -81,6 +81,12 @@ button:focus-visible{outline:4px solid #ffd428}
 #item.jet,#item.wand{display:flex}#item.jet b::before{content:'JET'}#item.wand b::before{content:'✦ WAND';color:#8fdcff}
 #item i{display:none;width:18vh;height:2.2vh;border:.35vh solid #141018;border-radius:1.2vh;background:#2a2238;overflow:hidden}#item.jet i{display:block}#item u{display:block;height:100%}
 #buzz{display:none;position:absolute;left:2vh;top:15.5vh;align-items:center;gap:1vh;font-size:2.8vh;color:#b8ff3c;text-shadow:0 .3vh 0 #2a1048,0 0 .6vh #2a1048}#buzz i{width:22vh;height:2.8vh;border:.35vh solid #2a1048;border-radius:1.4vh;background:#2a1048;overflow:hidden;box-shadow:0 0 1.6vh #8cff20}#buzz u{display:block;height:100%;background:linear-gradient(#e8ff90,#7ae010)}
+#mlist.dev{flex-direction:row;gap:3vh;width:min(96vw,140vh);justify-content:center}#mlist.dev div{flex:1;max-width:86vh;display:flex;flex-direction:column;gap:.9vh}
+#mlist.dev button{display:flex;justify-content:space-between;align-items:center;text-align:left;font-size:min(2.9vh,2.5vw);padding:.9vh 2.4vh;border-width:3px;box-shadow:0 3px 0 #141018}#mlist.dev .val{min-width:0}
+body.nohud #hud,body.nohud #banner,body.nohud #flash{opacity:0!important}
+#devrec,#devinfo,#devmsg{display:none;position:fixed;pointer-events:none;z-index:8;text-shadow:0 1px 3px #000,0 0 4px #000}
+#devrec{left:2vh;bottom:6vh;font:bold 3.2vh Arial;color:#ff4a38}#devinfo{left:2vh;bottom:2vh;font:bold 2.3vh Arial;color:#8f8;white-space:pre}
+#devmsg{left:0;right:0;top:21vh;text-align:center;font-size:5vh;color:#8fdcff}#devmsg small{display:block;font-size:2.6vh;color:#fff;opacity:1;margin-top:.6vh}
 small{font:bold 1.8vh Arial;opacity:.8}
 </style>
 </head>
@@ -104,6 +110,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
 </div>
 <div id="flash"></div>
 <div id="fps"></div>
+<div id="devrec"></div><div id="devinfo"></div><div id="devmsg"><b></b><small></small></div>
 <div id="title" class="screen" style="display:none">
   <h1 class="sr">Reggie Raccoon 64</h1>
   <div id="menu">

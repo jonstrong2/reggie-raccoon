@@ -85,7 +85,7 @@ const wandDull = new THREE.MeshLambertMaterial({ map: TX.tin, color: 0x3c6a9c })
 function wandCans(where) {
   const W = World; for (const [x, z, y] of WAND_CANS[where] || []) {
     const can = W.cans.find(c => Math.hypot(c.x - x, c.z - z) < 1 && (y === undefined || Math.abs(c.y - y) < 1)); if (!can) continue;
-    paintCan(can, 'wand'); (W.items = W.items || []).push({ can, kind: 'wand', drop: null, refill: false, refills: 0 }); if (W.trickCaps === undefined) { W.trickCaps = 0; W.trickLife = false; } if (!stars[CE.lid]) chainUp(can);
+    paintCan(can, 'wand'); (W.items = W.items || []).push({ can, kind: 'wand', drop: null, refill: false, refills: 0 }); if (W.trickCaps === undefined) { W.trickCaps = 0; W.trickLife = false; } if (!stars[CE.lid] && !Dev.on) chainUp(can);
   }
 }
 function chainUp(can) { // two loops of chain and a padlock

@@ -104,7 +104,7 @@ function buildPark() {
   /* ---- the skatepark: x -120..64, z -74..56 ---- */
   // giant wooden halfpipe. The west lip has a channel sawn through it; the east deck has another ramp down its back
   const lw = p.x - p.flat - p.R, le = p.x + p.flat + p.R, B = K.back, plank = {}; quarterPipe(lw, p.z, 1, 0, p.hw, p.R, { deck: p.deck, notch: { w: p.gap, d: p.cut } }); qp(le, p.z, -1, 0, p.hw, p.R, p.deck, plank); qp(le + p.deck, p.z, 1, 0, p.hw, p.R, 0.1, plank); qp(lw - p.deck, p.z - 13, -1, 0, 7, p.R, 0.1, plank);
-  const pipes = W.pipes; W.bowls.push(bowl(-98, -82, -42, 13, 5.5, 3, 11), bowl(-100, -92, 4, 9.5, 4.4, 2.6, 9)); for (const b of W.bowls) pipes.push(b);
+  const pipes = W.ramps; W.bowls.push(bowl(-98, -82, -42, 13, 5.5, 3, 11), bowl(-100, -92, 4, 9.5, 4.4, 2.6, 9)); for (const b of W.bowls) pipes.push(b);
   slab(p.x - p.flat, p.x + p.flat, p.z - p.hw, p.z + p.hw, TX.wood, 0.03, 3);
   box(B, CH.x0, p.z - 5, p.z + 5, 0, K.top, TX.wood); quarterPipe(B, p.z, 1, 0, 4, K.lip, { deck: 4, y: K.top });       // turns him round if he comes back up the channel
   ramp((B + CH.x0) / 2, 0, p.z + 16.5, 5, K.top, 23, '-z', TX.wood);

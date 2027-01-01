@@ -81,6 +81,12 @@ button:focus-visible{outline:4px solid #ffd428}
 #item.jet,#item.wand{display:flex}#item.jet b::before{content:'JET'}#item.wand b::before{content:'✦ WAND';color:#8fdcff}
 #item i{display:none;width:18vh;height:2.2vh;border:.35vh solid #141018;border-radius:1.2vh;background:#2a2238;overflow:hidden}#item.jet i{display:block}#item u{display:block;height:100%}
 #buzz{display:none;position:absolute;left:2vh;top:15.5vh;align-items:center;gap:1vh;font-size:2.8vh;color:#b8ff3c;text-shadow:0 .3vh 0 #2a1048,0 0 .6vh #2a1048}#buzz i{width:22vh;height:2.8vh;border:.35vh solid #2a1048;border-radius:1.4vh;background:#2a1048;overflow:hidden;box-shadow:0 0 1.6vh #8cff20}#buzz u{display:block;height:100%;background:linear-gradient(#e8ff90,#7ae010)}
+#mlist.dev{flex-direction:row;gap:3vh;width:min(96vw,140vh);justify-content:center}#mlist.dev div{flex:1;max-width:86vh;display:flex;flex-direction:column;gap:.9vh}
+#mlist.dev button{display:flex;justify-content:space-between;align-items:center;text-align:left;font-size:min(2.9vh,2.5vw);padding:.9vh 2.4vh;border-width:3px;box-shadow:0 3px 0 #141018}#mlist.dev .val{min-width:0}
+body.nohud #hud,body.nohud #banner,body.nohud #flash{opacity:0!important}
+#devrec,#devinfo,#devmsg{display:none;position:fixed;pointer-events:none;z-index:8;text-shadow:0 1px 3px #000,0 0 4px #000}
+#devrec{left:2vh;bottom:6vh;font:bold 3.2vh Arial;color:#ff4a38}#devinfo{left:2vh;bottom:2vh;font:bold 2.3vh Arial;color:#8f8;white-space:pre}
+#devmsg{left:0;right:0;top:21vh;text-align:center;font-size:5vh;color:#8fdcff}#devmsg small{display:block;font-size:2.6vh;color:#fff;opacity:1;margin-top:.6vh}
 small{font:bold 1.8vh Arial;opacity:.8}
 </style>
 </head>
@@ -104,6 +110,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
 </div>
 <div id="flash"></div>
 <div id="fps"></div>
+<div id="devrec"></div><div id="devinfo"></div><div id="devmsg"><b></b><small></small></div>
 <div id="title" class="screen" style="display:none">
   <h1 class="sr">Reggie Raccoon 64</h1>
   <div id="menu">
@@ -4718,12 +4725,12 @@ function pollInput() {
     if (edge(9)) { Input.pressed.pause = true; Input.pressed.start = true; }
     if (edge(0)) Input.pressed.start = true;
     if (edge(8)) Input.pressed[Player.sk ? 'drop' : 'fps'] = true;
-    Cheat.pad(b, edge, lx, ly); Input.prevPad = b;
+    Cheat.pad(b, edge, lx, ly); var padNow = b, padEdge = edge;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
   const spin = left && right ? Input.spin || 1 : right ? 1 : left ? -1 : 0;      // both held: he keeps going the way he was going
   Input.slideHeld = slide; Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab; Input.grindHeld = rail;
-  Input.jumpHeld = jump; Input.crouchHeld = crouch;
+  Input.jumpHeld = jump; Input.crouchHeld = crouch; if (padNow) { Dev.pad(padNow, padEdge); Input.prevPad = padNow; }
 }
 
 /* =========================== AUDIO =================================== */
@@ -7206,7 +7213,7 @@ const Title = {
   row: 0, col: 0, armed: -1, prevY: 0,
   files(on) {
     $('files').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex';
-    this.row = slot; this.col = 0; this.armed = -1; if (on) this.drawFiles();
+    this.row = +slot || 0; this.col = 0; this.armed = -1; if (on) this.drawFiles();
   },
   drawFiles() {
     for (let i = 0; i < 3; i++) {
@@ -7219,7 +7226,7 @@ const Title = {
     }
     $('filesback').classList.toggle('sel', this.row === 3);
   },
-  pick(i) { useSlot(i); Game.lives = CFG.startLives; Game.load('hub'); Game.start(); },
+  pick(i) { Dev.leave(); useSlot(i); Game.lives = CFG.startLives; Game.load('hub'); Game.start(); },
   erase(i) {                                   // needs two presses
     if (this.armed === i) { eraseSlot(i); this.armed = -1; this.col = 0; } else this.armed = i;
     this.drawFiles();
@@ -7274,6 +7281,7 @@ function easyCamera(dt, sp) {
 }
 function updateCamera(dt, snap) {
   const P = Player;
+  if (Dev.cam && Dev.camera(dt)) return;
   if (Game.state === 'finale') return finaleCamera(dt);
   if (P.state === 'dead') return deathCamera(dt);
   if (Game.state === 'unlock') return unlockCamera(dt);
@@ -7331,7 +7339,8 @@ const HUD = {
   toastT: 0, last: '',
   init() { Mood8.init(); },
   hurt() { const d = $('dialwrap'); d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); $('flash').style.opacity = 0.55; Mood8.ouch = 0.6; },
-  toast(msg, t = 2.2) { $('toast').textContent = msg; $('toast').style.opacity = 1; this.toastT = t; },
+  trick: false, trickText(msg, t) { this.toast(msg, t); this.trick = true; },
+  toast(msg, t = 2.2) { this.trick = false; $('toast').textContent = msg; $('toast').style.opacity = 1; this.toastT = t; },
   update(dt) {
     Mood8.update(dt); this.toastT -= dt; if (this.toastT <= 0) $('toast').style.opacity = 0;
     $('flash').style.opacity = Math.max(0, parseFloat($('flash').style.opacity || 0) - dt * 2);
@@ -7377,18 +7386,18 @@ const Game = {
     else { Menu.go(''); lockPointer(); }
   },
   toTitle() {
-    this.pause(false); this.state = 'title'; this.fresh = []; this.load('hub');
+    Menu.go(''); this.state = 'title'; this.fresh = []; this.load('hub');       // not by way of pause(false): that asks for the mouse, and the answer comes too late to hand it back
     $('hud').style.display = 'none'; $('toast').style.opacity = 0; $('title').style.display = 'flex'; Title.t = 0;
     if (document.pointerLockElement) document.exitPointerLock();
   },
   // Nothing to lose: everything he wins is saved as he wins it. A page may only close itself if it was opened as an app, so there is a goodbye picture for when it can not
   quit() {
-    if (this.state === 'pause') { Menu.go(''); this.toTitle(); } this.state = 'off'; $('title').style.display = 'none'; $('bye').style.display = 'flex'; Input.pressed = {}; if (Sound.ctx) Sound.ctx.suspend();
+    if (this.state === 'pause') { Menu.go(''); this.toTitle(); } Dev.leave(); if (slot === 'D') useSlot(0); this.state = 'off'; $('title').style.display = 'none'; $('bye').style.display = 'flex'; Input.pressed = {}; if (Sound.ctx) Sound.ctx.suspend();
     const shut = () => { try { window.close(); } catch (e) {} }; if (document.fullscreenElement) document.exitFullscreen().then(shut, shut); else shut();
   },
   wakeUp() { $('bye').style.display = 'none'; this.toTitle(); Sound.init(); goFullScreen(); Input.pressed = {}; },
   die(fell) {
-    if (this.state !== 'play') return;
+    if (this.state !== 'play') return; if (Dev.god && !Dev.fate) return Dev.rescue(fell);
     this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = ''; this.wait = beginDeath(fell) + (this.lives <= 0 ? 0.9 : 0);
     $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell === 'lava' ? 'WELL DONE!' : fell === 'void' ? 'LIGHTS OUT!' : fell ? 'SPLOOSH!' : 'OUCH!';
     $('sub').textContent = '';
@@ -7407,7 +7416,7 @@ const Game = {
   endBanner() { $('banner').style.display = 'none'; $('banner').classList.remove('low'); },
 
   step(dt) {
-    this.time += dt;
+    this.time += dt; if (Dev.on) Dev.guard();
     const P = Player;
     if (this.state === 'finale') { stepFinale(dt); return this.effects(dt); }
     if (!World.frozen) for (const m of World.movers) m.update(this.time);
@@ -7457,6 +7466,7 @@ const Game = {
       }
     } else if (this.state === 'dead') {
       this.t += dt; stepDeath(dt);
+      if (Dev.fate && this.t > this.wait && !Wipe.on) Wipe.go(() => { this.endBanner(); Dev.revive(); });
       if (this.t > this.wait && !Wipe.on) Wipe.go(() => { this.endBanner(); if (this.lives > 0) return this.comeRound(); this.state = 'over'; Sound.gameOver(); Menu.go('over'); return 'stay'; });
     } else if (this.state === 'star') {
       this.t += dt;
@@ -7578,6 +7588,7 @@ function tick(dt) {
   pollInput();
   if (Game.state === 'boot') return Boot.step(dt);
   if (Game.state === 'off') { if (Input.pressed.start || Input.pressed.jump) Game.wakeUp(); Input.pressed = {}; return; }
+  if (Dev.on) Dev.take(); const rate = Game.state === 'title' ? 1 : Dev.rate();      // slow motion takes smaller steps, not fewer of them
   if (Input.pressed.fps) $('fps').style.display = $('fps').style.display === 'block' ? 'none' : 'block';
   if (Input.pressed.mute) { Sound.muted = !Sound.muted; HUD.toast(Sound.muted ? 'Sound off' : 'Sound on', 1); }
   if (Game.state === 'title') Title.input();
@@ -7588,11 +7599,11 @@ function tick(dt) {
   if (Game.state !== 'pause' && Game.state !== 'over' && !Wipe.shut) {
     acc += dt;
     while (acc >= STEP) {
-      if (Game.state !== 'title') Game.step(STEP);
+      if (Game.state !== 'title') { if (rate) Game.step(STEP * rate); }
       else { Game.time += STEP; for (const m of World.movers) m.update(Game.time); }
       Input.pressed = {}; acc -= STEP;
     }
-    spin(dt); animateReggie(dt);
+    if (rate) { spin(dt * rate); animateReggie(dt * rate); }
     if (Game.state === 'title') Title.camera(); else updateCamera(dt);
     HUD.update(dt);
   } else Input.pressed = {};
@@ -7602,7 +7613,7 @@ function tick(dt) {
   sky.position.copy(camera.position); if (World.dome) sky.position.y = World.dome.position.y; sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera(); farEnemies();
   renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);
-  Wipe.draw();
+  Wipe.draw(); Dev.frame(dt);
 }
 
 
@@ -10357,21 +10368,21 @@ function unmount() { const P = Player; P.sk = null; reggie.body.rotation.order =
 function hopOff() { const P = Player, S = P.sk, it = World.board; if (S.combo.length) payOut(); World.board = null; unmount(); if (it) { const g = skFloor(P.pos.x, P.pos.y, P.pos.z).h; if (g > P.pos.y - 6) { dropBoard(it, P.pos.x, g, P.pos.z); it.drop.userData.wait = 1.2; } } P.set('air'); P.jumpType = 'single'; P.airT = 0; P.vel.y = 8; P.vel.x *= 0.5; P.vel.z *= 0.5; Sound.jump(); }
 function bail(why, dmg = 1) {
   const P = Player; if (!P.sk) return; const it = World.board; World.board = null; const c = P.sk.combo.length; unmount(); Sound.crash(); Sound.hurt(); HUD.hurt(); Cam.shake = 0.35; puff(P.pos.x, P.pos.y + 0.4, P.pos.z, 0xffd040, 22, 9); puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xc87818, 10, 6);
-  if (!buzzing()) P.health = Math.max(0, P.health - dmg); P.vel.set(P.vel.x * 0.55, 7, P.vel.z * 0.55); P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.invuln = 1.6; HUD.toast(why + (c ? ' Combo lost!' : ''), 2); if (P.health <= 0) { Game.die(); return; }
+  if (!buzzing()) P.health = Math.max(0, P.health - dmg); P.vel.set(P.vel.x * 0.55, 7, P.vel.z * 0.55); P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.invuln = 1.6; HUD.trickText(why + (c ? ' Combo lost!' : ''), 2); if (P.health <= 0) { Game.die(); return; }
 }
 
 /* ---------- combos ---------- */
 const deadCount = () => World.enemies.reduce((n, e) => n + (e.dead ? 1 : 0), 0);
 function addTrick(name) {
   const S = Player.sk; S.combo.push(name); S.grace = 0.45; S.atk = 0.3; const L = S.combo.slice(-3); Sound.tone(420 + S.combo.length * 90, 620 + S.combo.length * 110, 0.12, 'triangle', 0.2);
-  HUD.toast((S.combo.length > 3 ? '... ' : '') + L.join(' + ') + (S.combo.length > 1 ? '   x' + S.combo.length : ''), 2);
+  HUD.trickText((S.combo.length > 3 ? '... ' : '') + L.join(' + ') + (S.combo.length > 1 ? '   x' + S.combo.length : ''), 2);
 }
 function payOut() { // landed it: bottlecaps, and once a visit a life for six different tricks in one go
   const P = Player, S = P.sk, W = World, uniq = new Set(S.combo).size, worth = Math.min(5, Math.floor(uniq + (S.combo.length - uniq) * 0.34)), n = PAYOUT[worth]; S.combo = [];
   const turn = rand(0, 6.28); for (let i = 0; i < n; i++) { const c = addCap(P.pos.x, P.pos.z, P.pos.y + 1), a = turn + i / n * 6.283; c.m.position.set(P.pos.x, P.pos.y + 1.2, P.pos.z); c.v = new V3(Math.cos(a) * 4 + P.vel.x, 9 + (i % 3) * 1.6, Math.sin(a) * 4 + P.vel.z); c.wait = 0.4 + i * 0.03; c.lure = true; c.free = W.trickCaps++ >= SK.capLimit; }
   S.v = Math.min(SK.max, S.v + uniq * 0.8);
-  if (uniq >= 6 && !W.trickLife) { W.trickLife = true; Game.lives++; Sound.fanfare(); lifePop(P.pos); HUD.toast('SICK! ' + uniq + ' different tricks. EXTRA LIFE!', 3.5); }
-  else { Sound.cap(); if (worth >= 3) { Sound.double(); HUD.toast(worth >= 5 ? 'JACKPOT!  x' + uniq : 'CLEAN!  x' + uniq, 1.8); } }
+  if (uniq >= 6 && !W.trickLife) { W.trickLife = true; Game.lives++; Sound.fanfare(); lifePop(P.pos); HUD.trickText('SICK! ' + uniq + ' different tricks. EXTRA LIFE!', 3.5); }
+  else { Sound.cap(); if (worth >= 3) { Sound.double(); HUD.trickText(worth >= 5 ? 'JACKPOT!  x' + uniq : 'CLEAN!  x' + uniq, 1.8); } }
 }
 function lifePop(p) { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 5, 0, 6.283, 0, Math.PI / 2), flat(0x1c1a22)), b = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.6), flat(0x1c1a22)), c = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.06), flat(0xd4302a)); b.position.set(0, 0.04, 0.75); c.position.set(0, 0.28, 0.56); c.rotation.x = -0.4; g.add(a, b, c); g.position.set(p.x, p.y + 2, p.z); World.group.add(g); const t0 = Game.time; World.movers.push({ update: t => { const k = t - t0; if (k > 1.8) { g.visible = false; return; } g.position.set(Player.pos.x, Player.pos.y + 2.2 + Math.sin(Math.min(1, k) * 1.57) * 1.6, Player.pos.z); g.rotation.y = k * 7; } }); }
 function lureCaps(dt) { let old = false; for (const c of World.caps) if (c.lure) { if (!c.live) { old = true; continue; } if (c.wait <= 0) { c.v = null; const p = c.m.position, q = Player.pos, k = Math.min(1, (6 - c.wait * 6) * dt); c.wait -= dt; p.x += (q.x - p.x) * k; p.y += (q.y + 0.8 - p.y) * k; p.z += (q.z - p.z) * k; } } if (old) World.caps = World.caps.filter(c => c.live || !c.lure); }
@@ -10383,7 +10394,7 @@ function quarterPipe(x, z, nx, nz, hw, R, o = {}) {
   const cut = p.notch = o.notch;       // { w, d }: a channel sawn through the middle of the lip, w to either side, down to where the curve is d from the edge
   p.d = (X, Z) => (X - x) * nx + (Z - z) * nz; p.u = (X, Z) => (X - x) * p.rx + (Z - z) * p.rz; p.h = d => R - Math.sqrt(Math.max(0, R * R - (R - d) ** 2)); p.has = (X, Z) => { const d = p.d(X, Z), u = Math.abs(p.u(X, Z)); return d >= 0 && d < R && u <= hw && !(cut && u < cut.w && d < cut.d); };
   const wide = cut ? [[-hw, -cut.w], [cut.w, hw]] : [[-hw, hw]];
-  if (!W.pipes) { W.pipes = []; const land = W.terrain; W.terrain = (X, Z) => { let h = land(X, Z); for (const q of W.pipes) if (q.has(X, Z)) h = Math.max(h, q.y0 + q.h(q.d(X, Z))); return h; }; } W.pipes.push(p);
+  if (!W.ramps) { W.ramps = []; const land = W.terrain; W.terrain = (X, Z) => { let h = land(X, Z); for (const q of W.ramps) if (q.has(X, Z)) h = Math.max(h, q.y0 + q.h(q.d(X, Z))); return h; }; } W.ramps.push(p);
   for (const [a, b] of wide) W.wires.push({ x0: x + p.rx * b, z0: z + p.rz * b, x1: x + p.rx * a, z1: z + p.rz * a, y: y0 + R, lip: p });
   const box = (d0, d1, h) => { for (const [a, b] of cut && d0 < cut.d - 0.01 ? wide : [[-hw, hw]]) { const X = [x + nx * d0 + p.rx * a, x + nx * d1 + p.rx * b], Z = [z + nz * d0 + p.rz * a, z + nz * d1 + p.rz * b]; W.solids.push({ x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), y0: y0 - 1, y1: y0 + h, noCam: true }); } };
   box(-deep, 0, R); for (let i = 0; i < 9; i++) { const d = (i + 1) * R / 10; box(i * R / 10, d, p.h(d) - 0.03); }
@@ -10479,12 +10490,12 @@ function bowlWall() {
   const vx = Math.sin(P.yaw) * S.v, vz = Math.cos(P.yaw) * S.v, air = S.mode === 'air', a = Math.acos(clamp(1 - Math.max(0, P.pos.y - q.y0) / q.R, 0, 1)), vy = air ? P.vel.y : 0; if (air && !landed()) return true;
   S.mode = 'pipe'; S.manual = false; S.pipe = q; S.a = a; S.uPos = 0; S.vs = -(vx * q.nx + vz * q.nz) * Math.max(0.35, Math.cos(a)) + vy * Math.sin(a); S.vu = vx * q.rx + vz * q.rz; S.phi = Math.atan2(S.vu, S.vs); P.ground = null; return true;
 }
-const rampAhead = () => { const p = Player.pos, a = Player.yaw; return World.pipes && World.pipes.find(q => { if (q.aim) q.aim(p.x, p.z); const d = q.d(p.x, p.z); return d > 0 && d < q.R + 11 && Math.abs(q.u(p.x, p.z)) < q.hw && Math.abs(p.y - q.y0) < 1.5 && -(Math.sin(a) * q.nx + Math.cos(a) * q.nz) > 0.6; }); };
-const pipeAt = p => { const q = World.pipes && World.pipes.find(q => q.has(p.x, p.z)); if (q && q.aim) q.aim(p.x, p.z); return q; };
+const rampAhead = () => { const p = Player.pos, a = Player.yaw; return World.ramps && World.ramps.find(q => { if (q.aim) q.aim(p.x, p.z); const d = q.d(p.x, p.z); return d > 0 && d < q.R + 11 && Math.abs(q.u(p.x, p.z)) < q.hw && Math.abs(p.y - q.y0) < 1.5 && -(Math.sin(a) * q.nx + Math.cos(a) * q.nz) > 0.6; }); };
+const pipeAt = p => { const q = World.ramps && World.ramps.find(q => q.has(p.x, p.z)); if (q && q.aim) q.aim(p.x, p.z); return q; };
 // over the edge from the deck: nose down and ride it, no fall
 function dropIn(q, fx, fz) { const P = Player, S = P.sk, v = Math.max(5, S.v); S.mode = 'pipe'; S.manual = false; S.pipe = q; S.a = Math.PI / 2 - 0.02; S.vs = -Math.max(4, (fx * q.nx + fz * q.nz) * v); S.vu = (fx * q.rx + fz * q.rz) * v; S.phi = Math.atan2(S.vu, S.vs); S.uPos = clamp(q.u(P.pos.x, P.pos.z), -q.hw, q.hw); S.climb = 0; P.ground = null; Sound.noise(0.2, 900, 0.16); }
 function takeOff() { const P = Player, S = P.sk; S.mode = 'air'; S.cross = null; S.popped = null; S.manual = false; S.wet = false; S.whipped = false; wakeCut(); S.climb = 0; S.spin = 0; S.pipe = null; S.high = P.pos.y; P.ground = null; }
-const inChannel = p => World.pipes && World.pipes.some(q => { if (!q.notch) return false; const d = q.d(p.x, p.z); return d > -q.deck - 1 && d < q.notch.d + 1 && Math.abs(q.u(p.x, p.z)) < q.notch.w + 0.5; });      // its sides turn him, they never stop him dead
+const inChannel = p => World.ramps && World.ramps.some(q => { if (!q.notch) return false; const d = q.d(p.x, p.z); return d > -q.deck - 1 && d < q.notch.d + 1 && Math.abs(q.u(p.x, p.z)) < q.notch.w + 0.5; });      // its sides turn him, they never stop him dead
 function hitWall(w) { // head on is a crash; anything else turns him along the wall
   const P = Player, S = P.sk, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), into = -(fx * w.x + fz * w.z); if (into <= 0) return true;
   const soft = w.soft || inChannel(P.pos); if (into > 0.8 && S.v > 9 && !soft) { bail('CRUNCH!'); return false; } if (into > 0.8 && !soft) { S.v = 0; return true; }
@@ -10518,7 +10529,7 @@ const airLeft = y => { const P = Player, g = SK.g * 0.8 * World.grav, k = P.vel.
 const SK_REACH = { far: 17, speed: 17 };
 function crossOver(q) {
   const P = Player, S = P.sk; let best = null, bd = 1e9;
-  for (const t of World.pipes) { if (t === q || t.aim || q.aim) continue; const same = t.nx * q.nx + t.nz * q.nz, y = t.y0 + t.R, T = airLeft(y); if (T < 0.2) continue;
+  for (const t of World.ramps) { if (t === q || t.aim || q.aim) continue; const same = t.nx * q.nx + t.nz * q.nz, y = t.y0 + t.R, T = airLeft(y); if (T < 0.2) continue;
     if (same < -0.9) { // behind: he keeps his place along the edge
       const back = -((t.x - q.x) * q.nx + (t.z - q.z) * q.nz); if (back < 0.1 || back > SK_REACH.far) continue; const x = P.pos.x - q.nx * (back + 0.3) + q.rx * S.vu * T * 0.5, z = P.pos.z - q.nz * (back + 0.3) + q.rz * S.vu * T * 0.5, u = t.u(x, z), c = clamp(u, 0.6 - t.hw, t.hw - 0.6); if (Math.abs(c - u) > 3 || (t.notch && Math.abs(c) < t.notch.w + 0.4)) continue;
       const X = t.x + t.nx * 0.16 + t.rx * c, Z = t.z + t.nz * 0.16 + t.rz * c, d = Math.hypot(X - P.pos.x, Z - P.pos.z); if (d / T < SK_REACH.speed && d < bd) { bd = d; best = { t, x: X, z: Z, T, y, over: true, name: back < 1.5 ? 'OVER THE SPINE' : 'ROOF RAT' }; }
@@ -10920,7 +10931,7 @@ const wandDull = new THREE.MeshLambertMaterial({ map: TX.tin, color: 0x3c6a9c })
 function wandCans(where) {
   const W = World; for (const [x, z, y] of WAND_CANS[where] || []) {
     const can = W.cans.find(c => Math.hypot(c.x - x, c.z - z) < 1 && (y === undefined || Math.abs(c.y - y) < 1)); if (!can) continue;
-    paintCan(can, 'wand'); (W.items = W.items || []).push({ can, kind: 'wand', drop: null, refill: false, refills: 0 }); if (W.trickCaps === undefined) { W.trickCaps = 0; W.trickLife = false; } if (!stars[CE.lid]) chainUp(can);
+    paintCan(can, 'wand'); (W.items = W.items || []).push({ can, kind: 'wand', drop: null, refill: false, refills: 0 }); if (W.trickCaps === undefined) { W.trickCaps = 0; W.trickLife = false; } if (!stars[CE.lid] && !Dev.on) chainUp(can);
   }
 }
 function chainUp(can) { // two loops of chain and a padlock
@@ -12155,7 +12166,7 @@ function slotFlip(d) { // true once he is inside
    Level numbers: 2 sewer, 3 snow globe, 4 dump, 5 diner, 7 Undercroft. Anything not listed is free. The pop machine (9) wants Mama beaten instead. */
 const GATES = { 3: 3, 4: 6, 2: 11, 7: 15, 5: 20, house: 25 };
 const gateNeed = l => GATES[l] || 0;
-const gateOpen = l => l === 9 ? !!stars[CE.lid] : starCount() >= gateNeed(l);
+const gateOpen = l => Dev.on ? true : l === 9 ? !!stars[CE.lid] : starCount() >= gateNeed(l);
 const lidWord = n => n + (n === 1 ? ' LID' : ' LIDS');
 // which locks come off because of the lid he just picked up
 function newlyOpen(i, before) { const now = starCount(), l = Object.keys(GATES).filter(k => k !== 'house' && GATES[k] > before && GATES[k] <= now).map(Number); return i === CE.lid && now > before ? [9, ...l] : l; }
@@ -12317,7 +12328,7 @@ function buildPark() {
   /* ---- the skatepark: x -120..64, z -74..56 ---- */
   // giant wooden halfpipe. The west lip has a channel sawn through it; the east deck has another ramp down its back
   const lw = p.x - p.flat - p.R, le = p.x + p.flat + p.R, B = K.back, plank = {}; quarterPipe(lw, p.z, 1, 0, p.hw, p.R, { deck: p.deck, notch: { w: p.gap, d: p.cut } }); qp(le, p.z, -1, 0, p.hw, p.R, p.deck, plank); qp(le + p.deck, p.z, 1, 0, p.hw, p.R, 0.1, plank); qp(lw - p.deck, p.z - 13, -1, 0, 7, p.R, 0.1, plank);
-  const pipes = W.pipes; W.bowls.push(bowl(-98, -82, -42, 13, 5.5, 3, 11), bowl(-100, -92, 4, 9.5, 4.4, 2.6, 9)); for (const b of W.bowls) pipes.push(b);
+  const pipes = W.ramps; W.bowls.push(bowl(-98, -82, -42, 13, 5.5, 3, 11), bowl(-100, -92, 4, 9.5, 4.4, 2.6, 9)); for (const b of W.bowls) pipes.push(b);
   slab(p.x - p.flat, p.x + p.flat, p.z - p.hw, p.z + p.hw, TX.wood, 0.03, 3);
   box(B, CH.x0, p.z - 5, p.z + 5, 0, K.top, TX.wood); quarterPipe(B, p.z, 1, 0, 4, K.lip, { deck: 4, y: K.top });       // turns him round if he comes back up the channel
   ramp((B + CH.x0) / 2, 0, p.z + 16.5, 5, K.top, 23, '-z', TX.wood);
@@ -12503,9 +12514,9 @@ function dressDead() {
 }
 function beginDeath(fell) {
   const P = Player, w = waterAt(P.pos.x, P.pos.z), wet = w && P.pos.y < w.y - 0.3, by = P.hitBy; P.hitBy = '';
-  const kind = fell === 'drown' || (!fell && wet) ? World.level === 3 ? 'freeze' : 'drown' : fell === 'lava' ? 'lava' : fell === 'void' ? 'void' : fell ? 'sink' : by ? 'flat' : 'ko';
+  const kind = Dev.fate || (fell === 'drown' || (!fell && wet) ? World.level === 3 ? 'freeze' : 'drown' : fell === 'lava' ? 'lava' : fell === 'void' ? 'void' : fell ? 'sink' : by ? 'flat' : 'ko');
   P.fate = { kind, down: false, squash: 0, hop: 0, y: P.pos.y, top: w ? w.y - 1.3 : 0, sea: w && wet ? w.y : null, cam: camera.position.clone() }; P.pole = P.ledge = null; P.pitch = 0; P.whipT = 0; P.jumpType = ''; P.invuln = 0; P.crouching = false; P.set('dead');
-  if (kind === 'sink' && World.level === 9) P.pos.y = P.fate.y = PF.slime + 0.2;
+  if (kind === 'sink' && World.level === 9 && !Dev.fate) P.pos.y = P.fate.y = PF.slime + 0.2;
   if (kind === 'flat') { P.vel.set(0, 0, 0); Cam.shake = 0.3; } if (kind === 'ko') P.vel.y = Math.max(P.vel.y, 7);
   if (kind === 'drown' || kind === 'freeze' || kind === 'sink') P.vel.multiplyScalar(0.25); if (kind === 'freeze') { Sound.plink(); Sound.tone(1400, 2200, 0.3, 'triangle', 0.15); } if (kind === 'sink') Sound.gargle();
   return DEATHS[kind];
@@ -12522,7 +12533,7 @@ function stepDeath(dt) {
     P.vel.multiplyScalar(Math.exp(-2 * dt)); P.pos.addScaledVector(P.vel, dt); pushOut(P.pos, CFG.radius, CFG.height); const top = K === 'freeze' ? D.top - 0.9 : D.top; P.pos.y = Math.min(P.pos.y + (K === 'freeze' ? 1.9 : 0.75) * dt, Math.max(top, D.y)) + Math.sin(T * 3) * 0.004;
     if (Math.random() < dt * (T < 0.8 ? 9 : 1.5)) bubbles(1); if (T < 0.8 && Math.random() < dt * 5) Sound.glub();
   } else if (K === 'lava') {
-    const L = World.lava === undefined ? D.y : World.lava;
+    const L = World.lava === undefined || Dev.fate ? D.y : World.lava;
     if (!D.down) { P.vel.y -= 34 * dt; P.pos.addScaledVector(P.vel, dt); if (P.vel.y < 0 && P.pos.y < L + 0.1) { D.down = true; P.vel.set(0, 0, 0); Sound.hiss(); Sound.splash(); puff(P.pos.x, L + 0.4, P.pos.z, 0xff8a20, 16, 6); } } else P.pos.y -= 0.75 * dt;
     if (Math.random() < dt * 26) puff(P.pos.x + rand(-0.3, 0.3), P.pos.y + 1.2, P.pos.z, Math.random() < 0.3 ? 0xff7a20 : 0x2a2628, 1, 1.6);
   } else if (K === 'sink') {
@@ -12574,7 +12585,7 @@ function leapOut() {
 const Menu = {
   sure: false, page: '', row: 0, view: 0, px: 0, py: 0, ps: 0, hold: 0,
   LISTS: {
-    main: () => [['RESUME', () => Menu.close()], ['LIDS', () => Menu.go('lids')], ['OPTIONS', () => Menu.go('options')], ['HOW TO PLAY', () => Menu.go('how')],
+    main: () => [['RESUME', () => Menu.close()], ['LIDS', () => Menu.go('lids')], ['OPTIONS', () => Menu.go('options')], ['HOW TO PLAY', () => Menu.go('how')], ...(Dev.on ? [['DEVELOPER MODE', () => Menu.go('dev')]] : []),
       ...(Game.where === 'hub' ? [] : [['BACK TO THE STREET', () => { Menu.close(); Game.goHome(); }]]), ['TITLE SCREEN', () => Game.toTitle()], [Menu.sure ? 'SURE? PRESS AGAIN' : 'QUIT GAME', () => { if (Menu.sure) return Game.quit(); Menu.sure = true; Menu.draw(); }, 0, Menu.sure ? 'Your lids are saved.' + (World.level ? ' You start this level over next time.' : '') : '']],
     over: () => [['CONTINUE', () => { Menu.go(''); Game.lives = CFG.startLives; Game.comeRound(); lockPointer(); Wipe.open(); }], ['TITLE SCREEN', () => { Game.lives = CFG.startLives; Game.toTitle(); Wipe.open(); }]],
     options: () => [
@@ -12585,21 +12596,22 @@ const Menu = {
   },
   open() { this.go('main'); this.px = this.dir(Input.moveX); this.py = this.dir(Input.moveY); this.ps = this.dir(Input.spin); this.hold = Infinity; },   // a stick that is already held does not count
   close() { Input.pressed = {}; Game.pause(false); },
-  back() { if (this.page === 'over') return; this.page === 'main' ? this.close() : this.go('main'); },
+  back() { if (this.page === 'over') return; this.page === 'dev' ? Dev.row = 0 : 0; this.page.startsWith('dev') && this.page !== 'dev' ? this.go(this.page === 'devlid' ? 'devlevel' : 'dev') : this.page === 'main' || this.page === 'dev' ? this.close() : this.go('main'); },
   go(page) {
-    const from = this.page; this.page = page; this.sure = false; this.row = page === 'main' ? Math.max(0, { lids: 1, options: 2, how: 3 }[from] || 0) : 0;
+    const from = this.page; this.page = page; this.sure = false; this.row = page === 'main' ? Math.max(0, { lids: 1, options: 2, how: 3 }[from] || 0) : page === 'dev' && from.startsWith('dev') ? Dev.row || 0 : 0;
     $('hud').style.visibility = page ? 'hidden' : ''; $('pause').style.display = page && page !== 'how' ? 'flex' : 'none'; $('how').style.display = page === 'how' ? 'flex' : 'none'; this.draw();
   },
   draw() {
     const p = this.page, list = $('mlist'), lids = p === 'lids'; if (!p || p === 'how') return;
-    $('pause').classList.toggle('over', p === 'over'); $('mhead').textContent = p === 'main' ? 'PAUSED' : p === 'over' ? 'GAME OVER' : 'OPTIONS'; $('mhead').style.display = list.style.display = $('mnote').style.display = lids ? 'none' : ''; $('lidpage').style.display = lids ? 'flex' : 'none';
+    $('pause').classList.toggle('over', p === 'over'); $('mhead').textContent = p === 'main' ? 'PAUSED' : p === 'over' ? 'GAME OVER' : p === 'dev' ? 'DEVELOPER MODE' : p === 'devlid' ? LEVEL_NAMES[Dev.level] : { devlevel: 'GO TO LEVEL', devitem: 'GIVE ITEM', devdeath: 'PLAY A DEATH' }[p] || 'OPTIONS'; $('mhead').style.display = list.style.display = $('mnote').style.display = lids ? 'none' : ''; $('lidpage').style.display = lids ? 'flex' : 'none';
     const pad = Input.pad; $('mkeys').textContent = (lids ? World.level ? '' : (pad ? 'LB / RB' : 'Q / R') + ' next level · ' : p === 'options' ? 'Left / right to change · ' : (pad ? 'A' : 'Space') + ' choose · ') + (p === 'over' ? '' : (pad ? 'B' : 'Esc') + ' back');
     if (lids) return this.drawLids();
-    const rows = this.LISTS[p](); list.className = p; list.textContent = '';
-    rows.forEach(([name, act, max], i) => {
+    const rows = this.LISTS[p](), dev = p.startsWith('dev'); if (dev && Input.pad) $('mkeys').textContent = 'A choose · B back · both sticks back to the game'; list.className = dev ? 'dev' : p; list.textContent = ''; const cut = dev ? devCut() : 0, cols = dev ? [0, 1].map(() => document.createElement('div')) : 0; if (dev) { list.append(cols[0]); if (cut < rows.length) list.append(cols[1]); }
+    rows.forEach(([name, act, max, , val, lit], i) => {
       const b = document.createElement('button'); b.className = i === this.row ? 'sel' : ''; b.append(name);
       if (typeof act === 'string') { const v = Opt[act], s = document.createElement('span'); s.className = 'val' + (max === 0 && v ? ' on' : ''); if (max) { const bar = document.createElement('i'), fill = document.createElement('u'); fill.style.width = v / max * 100 + '%'; bar.append(fill); s.append(bar, String(v)); } else s.append(v ? 'ON' : 'OFF'); b.append(s); }
-      b.onclick = e => { b.blur(); this.row = i; if (max) { const r = b.querySelector('i').getBoundingClientRect(); this.change(e.clientX > r.left + r.width / 2 ? 1 : -1); } else this.choose(); }; list.append(b);
+      if (val) { const s = document.createElement('span'); s.className = 'val' + (lit ? ' on' : ''); s.append(val); b.append(s); }
+      b.onclick = e => { b.blur(); this.row = i; if (max) { const r = b.querySelector('i').getBoundingClientRect(); this.change(e.clientX > r.left + r.width / 2 ? 1 : -1); } else this.choose(); }; (dev ? cols[i < cut ? 0 : 1] : list).append(b);
     });
     $('mnote').textContent = p === 'over' ? 'Your golden lids are safe.' : rows[this.row][3] || '';
   },
@@ -12616,7 +12628,7 @@ const Menu = {
     const v = max ? clamp(Opt[key] + d, key === 'speed' ? 1 : 0, max) : d === 0 ? !Opt[key] : d > 0; if (v === Opt[key]) return;
     Opt[key] = v; if (max === 10) Sound.muted = false; if (key === 'easy') Cam.idle = 9; saveOpt(); Sound.mix(); Sound.tick(); this.draw();
   },
-  choose() { const r = this.LISTS[this.page]()[this.row]; if (typeof r[1] === 'string') this.change(r[2] ? 1 : 0); else { Sound.tick(); r[1](); } },
+  choose() { if (this.page === 'dev') Dev.row = this.row; const r = this.LISTS[this.page]()[this.row]; if (typeof r[1] === 'string') this.change(r[2] ? 1 : 0); else { Sound.tick(); r[1](); } },
   dir: v => Math.abs(v) > 0.5 ? Math.sign(v) : 0,
   input(dt) {
     const I = Input.pressed, x = this.dir(Input.moveX), y = this.dir(Input.moveY), s = this.dir(Input.spin), p = this.page;
@@ -12627,11 +12639,175 @@ const Menu = {
     const mx = go && x && (fresh ? x !== this.px : p === 'options') ? x : 0, my = go && (fresh ? y !== this.py : true) ? y : 0, ms = s !== this.ps ? s : 0; this.px = x; this.py = y; this.ps = s;
     if (p === 'how') { if (I.jump || I.start) this.back(); return; }
     if (p === 'lids') { if (mx || ms) this.flip(mx || ms); else if (I.jump || I.start) this.back(); return; }
+    if (p.startsWith('dev') && (my || mx)) { // two columns
+      const n = this.LISTS[p]().length, c = devCut(), R = this.row >= c, a = R ? c : 0, z = R ? n : c; if (my) this.row = a + (this.row - a - my + z - a) % (z - a); else if (c < n && mx > 0 !== R) this.row = R ? Math.min(c - 1, this.row - c) : Math.min(n - 1, this.row + c); Sound.tick(); return this.draw();
+    }
     if (my) { const n = this.LISTS[p]().length; this.row = (this.row - my + n) % n; this.sure = false; Sound.tick(); this.draw(); }
     else if (mx && p === 'options') this.change(mx);
     else if (I.jump || I.start) this.choose();
   }
 };
+/* =========================== DEVELOPER MODE ===========================
+   Hold both bumpers on the title screen and spell BAD BABY: B, A, down, B, A, B, Y (or type it).
+   It keeps a save of its own, so nothing in here can touch a real file. */
+const Dev = {
+  on: false, typed: '', at: 0, held: false, both: false, was: [false, false],
+  cam: 0, freeze: false, slow: false, god: false, info: false, hud: true, keep: false,
+  show: { health: false, counts: false, words: false, tricks: false },      // what goes into the video on top of the picture. Nothing, unless he asks for it
+  eye: { p: new V3(), v: new V3(), yaw: 0, pitch: 0, wy: 0, wp: 0 }, world: null, safe: null, fate: '', spot: null,
+  msgT: 0, infoT: 0, reel: null, loops: [], last: null,
+
+  /* ---------- getting in ---------- */
+  spell(k) { const now = performance.now(); if (now - this.at > 3000) this.typed = ''; this.at = now; this.typed = (this.typed + k).slice(-7); if (this.typed === 'BADBABY') { this.typed = ''; this.enter(); } },
+  pad(b, edge) {
+    this.held = Game.state === 'title' && b[4] && b[5];
+    if (this.held) { if (edge(1)) this.spell('B'); if (edge(0)) this.spell('A'); if (edge(13)) this.spell('D'); if (edge(3)) this.spell('Y'); if (this.held) { Input.pressed = {}; Input.moveX = Input.moveY = 0; } return; }
+    if (!this.on) return; const L = !!b[10], R = !!b[11], [l, r] = this.was; this.was = [L, R];      // a stick click counts when it is let go, so that both together can mean something else
+    if (L && R && !this.both) { this.both = true; this.menu(); }
+    if (!this.both && l && !L) this.clip(); if (!this.both && r && !R) this.record(); if (!L && !R) this.both = false;
+  },
+  enter() {
+    this.on = true; this.held = false; this.keep = this.canRecord() && !this.small(); this.safe = this.world = null; useSlot('D'); Game.lives = CFG.startLives; Title.files(false); Game.load('hub'); Game.start(); HUD.toastT = 0; Sound.fanfare(); this.say('DEVELOPER MODE', 3.5, Input.pad ? 'Right stick click: record · Left: save the last 30 seconds · Both: menu' : '1: record · 2: save the last 30 seconds · 3: menu');
+  },
+  leave() { if (!this.on) return; if (this.reel) this.record(); this.dropLoops(); Object.assign(this, { on: false, cam: 0, freeze: false, slow: false, god: false, info: false, hud: true }); document.body.classList.remove('nohud'); $('devrec').style.display = $('devinfo').style.display = $('devmsg').style.display = 'none'; },
+  menu() { if (Game.state === 'play') { Game.pause(true); Menu.go('dev'); } else if (Game.state === 'pause') Menu.page.startsWith('dev') ? Menu.close() : Menu.go('dev'); },
+  say(text, t = 2.4, small = '') { $('devmsg').firstElementChild.textContent = text; $('devmsg').lastElementChild.textContent = small; $('devmsg').style.display = 'block'; this.msgT = t; },
+
+  /* ---------- time and the camera ---------- */
+  rate() { return !this.on ? 1 : this.freeze ? 0 : this.slow ? 0.25 : 1; },
+  // while he flies the camera, the sticks belong to it and Reggie stands where he is
+  take() {
+    if (this.cam !== 1 || Game.state !== 'play') { this.hands = null; return; } const I = Input;
+    this.hands = { x: I.moveX, y: I.moveY, cx: I.camX + I.spin * (I.pad ? -1 : 0), cy: I.camY, up: I.jumpHeld, down: I.crouchHeld, fast: I.pad ? I.spin > 0 : !!I.keys.KeyE, slow: I.pad ? I.spin < 0 : false };
+    I.moveX = I.moveY = I.camX = I.camY = I.spin = 0; I.jumpHeld = I.crouchHeld = I.slideHeld = I.grabHeld = I.grindHeld = false; I.pressed = I.pressed.pause ? { pause: true, start: I.pressed.start } : {};
+  },
+  setCam(n) { const E = this.eye, d = new V3(); if (!this.cam) { E.p.copy(camera.position); camera.getWorldDirection(d); E.yaw = Math.atan2(d.x, d.z); E.pitch = Math.asin(clamp(d.y, -1, 1)); } E.v.set(0, 0, 0); E.wy = E.wp = 0; this.cam = n; this.world = World; if (!n) updateCamera(0.016, true); },
+  camera(dt) {
+    const E = this.eye, H = this.hands; if (this.world !== World) { this.cam = 0; return false; }
+    if (H) { // everything eases in and out, so a shot never starts or stops with a jerk
+      const turn = [0, 0.55, 0.75, 1, 1.35, 1.75][Opt.speed], k = 1 - Math.exp(-5 * dt), v = 12 * (H.fast ? 3 : H.slow ? 0.25 : 1), s = Math.sin(E.yaw), c = Math.cos(E.yaw), cp = Math.cos(E.pitch);
+      E.v.lerp(new V3((s * cp * H.y - c * H.x) * v, (Math.sin(E.pitch) * H.y + (H.up ? 1 : 0) - (H.down ? 1 : 0)) * v, (c * cp * H.y + s * H.x) * v), k); E.p.addScaledVector(E.v, dt);
+      E.wy += (-H.cx * 1.7 * turn - E.wy) * k; E.wp += (-H.cy * 1.2 * turn * (Opt.flip ? -1 : 1) - E.wp) * k; E.yaw += E.wy * dt - Input.mx * 0.0026 * turn; E.pitch = clamp(E.pitch + E.wp * dt - Input.my * 0.0022 * turn, -1.5, 1.5);
+    }
+    Input.mx = Input.my = 0; const cp = Math.cos(E.pitch); camera.position.copy(E.p); Cam.look.set(E.p.x + Math.sin(E.yaw) * cp, E.p.y + Math.sin(E.pitch), E.p.z + Math.cos(E.yaw) * cp); camera.lookAt(Cam.look); Cam.yaw = E.yaw; return true;      // pushing up still runs him away from the lens
+  },
+
+  /* ---------- Reggie ---------- */
+  guard() { // called for every step: remembers firm ground, and keeps him topped up
+    const P = Player; if (this.guarded !== World) { this.guarded = World; this.safe = null; } if (P.state === 'ground' && !(P.ground && (P.ground.dx || P.ground.dz || P.ground.spin || P.ground.belt))) this.safe = P.pos.clone();
+    if (this.god && Game.state === 'play') { P.health = CFG.maxHealth; if (P.state === 'swim') P.air = 0; }
+  },
+  rescue(fell) { const P = Player; P.health = CFG.maxHealth; if (!fell) return; if (P.sk) { World.board = null; unmount(); } P.reset(this.safe || World.spawn, P.yaw); P.health = CFG.maxHealth; P.invuln = 2; updateCamera(0.016, true); },
+  death(kind) { if (Game.state !== 'play') return; const P = Player; if (P.sk) { World.board = null; unmount(); } this.fate = kind; this.spot = { p: P.pos.clone(), yaw: P.yaw, cam: Cam.yaw, lives: Game.lives, swim: P.state === 'swim' }; Game.lives = 9; Game.die({ drown: 'drown', freeze: 'drown', lava: 'lava', void: 'void', sink: true }[kind]); Game.lives = this.spot.lives; HUD.last = ''; },
+  revive() { const S = this.spot, P = Player; this.fate = ''; P.reset(S.p, S.yaw); P.health = CFG.maxHealth; if (S.swim) P.set('swim'); P.invuln = 1; Cam.yaw = S.cam; Game.state = 'play'; updateCamera(0.016, true); },
+  give(kind) {
+    const P = Player, W = World; if (P.sk) hopOff(); if (!['ground', 'air', 'slide', 'dive', 'rollout', 'swim'].includes(P.state)) return this.say('Not while he is doing that'); if (!kind) { P.item = null; P.fuel = 0; if (P.rabid > 0.01) P.rabid = 0.01; return; }
+    const it = { kind, can: { x: P.pos.x, y: P.pos.y, z: P.pos.z, live: false }, drop: null, refill: false, refills: 1, used: true }; if (W.trickCaps === undefined) { W.trickCaps = 0; W.trickLife = false; } (W.items = W.items || []).push(it);
+    if (kind === 'lid') { P.item = null; W.board = it; mount(); } else if (kind === 'rabid') chug(it); else takeItem(it);
+  },
+  go(where, lid) {
+    Menu.close(); this.cam = 0; Game.fresh = []; Game.state = 'play'; Game.load(where); if (lid === undefined) return;
+    const s = World.stars.find(q => q.i === lid && q.live), P = Player; if (!s) return this.say('That lid is not out yet', 3.5, STAR_HINTS[lid]); if (Game.state === 'trip') { World.group.remove(World.trip.m); World.trip = null; Game.state = 'play'; }
+    const q = s.m.position; let at = null; for (const r of [4, 3, 5.5]) for (let i = 0; i < 12 && !at; i++) at = roomFor(q.x + Math.sin(i * 0.524) * r, q.y, q.z + Math.cos(i * 0.524) * r); at = at || new V3(q.x + 3, q.y + 0.5, q.z); const yaw = Math.atan2(q.x - at.x, q.z - at.z);
+    P.reset(at, yaw); Cam.yaw = yaw; if (waterAt(at.x, at.z) && at.y < waterAt(at.x, at.z).y - 1) P.set('swim'); updateCamera(0.016, true);
+  },
+
+  /* ---------- the videos ----------
+     The picture is copied to a bigger canvas as it is drawn, pixel for pixel three times the size (twice on a phone), and the browser films that canvas.
+     Nothing that belongs to this mode is ever drawn on it. */
+  small: () => /Android|iPhone|iPad|Mobile|TV/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && !matchMedia('(pointer: fine)').matches),
+  canRecord: () => !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream),
+  TYPES: ['video/mp4;codecs=avc1.64002A,mp4a.40.2', 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=h264,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'],
+  film() { // the canvas and the stream every recording shares; made again when the shape of the window has changed
+    const c = renderer.domElement, k = Math.max(1, Math.round((this.small() ? 720 : 1080) / c.height)), even = n => Math.round(n / 2) * 2; let w = even(c.width * k), h = even(c.height * k); if (Math.abs(h - 360 * k) < 8) h = 360 * k; if (w > 2560) { h = even(h * 1920 / w); w = 1920; }
+    if (this.cv && this.cv.width === w && this.cv.height === h) return; this.cv = document.createElement('canvas'); this.cv.width = w; this.cv.height = h; this.g = this.cv.getContext('2d', { alpha: false }); this.g.fillRect(0, 0, w, h); this.stream = this.cv.captureStream();
+    if (Sound.ctx) { if (!this.ear) { this.ear = Sound.ctx.createMediaStreamDestination(); Sound.out.connect(this.ear); } for (const t of this.ear.stream.getAudioTracks()) this.stream.addTrack(t); }
+  },
+  roll() {
+    for (const type of this.TYPES) if (MediaRecorder.isTypeSupported(type)) try {
+      const T = { rec: new MediaRecorder(this.stream, { mimeType: type, videoBitsPerSecond: this.small() ? 5e6 : 9e6, audioBitsPerSecond: 160000 }), chunks: [], t: 0, type, where: Game.state === 'title' ? 'title' : Game.where };
+      T.rec.ondataavailable = e => { if (e.data.size) T.chunks.push(e.data); }; T.rec.onerror = () => { T.bad = true; }; T.rec.start(1000); return T;
+    } catch (e) {}
+    return null;
+  },
+  finish(T, save) { T.rec.onstop = () => { if (save) this.save(T); T.chunks = []; }; if (T.rec.state !== 'inactive') T.rec.stop(); else T.rec.onstop(); },
+  dropLoops() { for (const T of this.loops) this.finish(T, false); this.loops = []; },
+  record() {
+    if (this.reel) { const T = this.reel; this.reel = null; this.finish(T, true); return; }
+    if (!this.canRecord()) return this.say('This browser can not record', 4, 'Chrome on a computer or an Android phone can'); this.dropLoops(); this.film(); this.reel = this.roll(); if (!this.reel) this.say('The recorder would not start', 4);
+  },
+  clip() { // at any moment the older of two overlapping recordings holds at least the last 30 seconds
+    if (this.reel) return this.say('Already recording'); if (!this.keep) return this.say(this.canRecord() ? 'Switch on KEEP LAST 30 SECONDS in the menu first' : 'This browser can not record', 3.5); const T = this.loops.shift(); if (!T) return; this.finish(T, true); this.dropLoops();
+  },
+  save(T) {
+    if (!T.chunks.length) return this.say('Nothing was recorded', 3); const mp4 = T.type.includes('mp4'), blob = new Blob(T.chunks, { type: mp4 ? 'video/mp4' : 'video/webm' }), d = new Date(), h = d.getHours(), two = n => String(n).padStart(2, '0');
+    const name = 'reggie-' + ({ hub: 'street', level: 'trailer-park', snow: 'snow-globe', cave: 'undercroft', cellar: 'basement', skate: 'night-grind' }[T.where] || T.where) + '-' + two(h % 12 || 12) + two(d.getMinutes()) + (h < 12 ? 'am' : 'pm') + (mp4 ? '.mp4' : '.webm');
+    const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); this.last = { blob, name }; this.say('Saved to Downloads', 4, name + ' · ' + this.clock(T.t) + ' · ' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB');
+  },
+  canShare() { try { return !!(this.last && navigator.canShare && navigator.canShare({ files: [new File([this.last.blob], this.last.name, { type: this.last.blob.type })] })); } catch (e) { return false; } },
+  share() { const L = this.last; navigator.share({ files: [new File([L.blob], L.name, { type: L.blob.type })] }).catch(e => { if (e.name !== 'AbortError') this.say('Tap SHARE with your finger', 3, 'The browser will not open it from a controller'); }); },
+  clock: t => (t / 60 | 0) + ':' + String(t % 60 | 0).padStart(2, '0'),
+
+  // after the picture is drawn
+  frame(dt) {
+    const now = performance.now(), took = Math.min(1, (now - (this.clockAt || now)) / 1000); this.clockAt = now; if (!this.on) return; const live = !document.hidden && Game.state !== 'pause';
+    if (this.keep && !this.reel && live) { const L = this.loops, n = L[L.length - 1]; if (!n || n.t >= 30) { if (!n) this.film(); const T = this.roll(); if (T) L.push(T); else this.keep = false; } if (L.length && L[0].t >= 60) this.finish(L.shift(), false); } else if (!this.keep && this.loops.length) this.dropLoops();
+    const all = this.reel ? [this.reel] : this.loops; this.hold(!live); if (all.length && live) { this.paint(); for (const T of all) T.t += took; }
+    if (this.reel && this.reel.bad) { this.say('The recording broke off', 4, 'What there is of it is being saved'); this.record(); } else if (this.reel && this.reel.t > 600) this.record(); else if (this.loops.some(T => T.bad)) { this.dropLoops(); this.keep = false; }
+    const r = $('devrec'), t = this.reel ? '● REC ' + this.clock(this.reel.t) : ''; if (r.textContent !== t) { r.textContent = t; r.style.display = t ? 'block' : 'none'; }
+    if (this.msgT > 0 && (this.msgT -= dt) <= 0) $('devmsg').style.display = 'none';
+    this.infoT -= dt; if (this.infoT <= 0) { this.infoT = 0.2; const P = Player, i = $('devinfo'); i.style.display = this.info ? 'block' : 'none'; if (this.info) i.textContent = `${Game.where}  x ${P.pos.x.toFixed(1)}  y ${P.pos.y.toFixed(1)}  z ${P.pos.z.toFixed(1)}  facing ${Math.round(((P.yaw * 57.296) % 360 + 360) % 360)}  ${P.state}  ${$('fps').textContent}  ${renderer.info.render.calls} draws`; }
+  },
+  hold(stop) { for (const T of this.reel ? [this.reel, ...this.loops] : this.loops) if (stop && T.rec.state === 'recording') T.rec.pause(); else if (!stop && T.rec.state === 'paused') T.rec.resume(); },
+  paint() {
+    const c = renderer.domElement, g = this.g, W = this.cv.width, H = this.cv.height, k = Math.min(W / c.width, H / c.height), full = Math.abs(W / H - c.width / c.height) < 0.02, w = full ? W : c.width * k, h = full ? H : c.height * k, x = (W - w) / 2, y = (H - h) / 2;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; if (!full) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); } g.imageSmoothingEnabled = false; g.drawImage(c, x, y, w, h); g.imageSmoothingEnabled = true;
+    const over = (a, fill) => { if (a > 0.005) { g.globalAlpha = a; g.fillStyle = fill; g.fillRect(x, y, w, h); g.globalAlpha = 1; } };
+    if (+$('wet').style.opacity) { const q = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(w, h) / 2); q.addColorStop(0, 'rgba(60,190,220,.05)'); q.addColorStop(1, 'rgba(0,50,90,.45)'); over(1, q); }
+    const S = this.show; if (S.health) over(+$('flash').style.opacity || 0, '#e02010'); g.setTransform(h / innerHeight, 0, 0, h / innerHeight, x, y); if (S.health || S.counts || S.words || S.tricks) this.overlay(g, S); g.setTransform(1, 0, 0, 1, 0, 0);
+    const f = getComputedStyle($('fade')); over(+f.opacity, f.backgroundColor);
+  },
+  // the same things the page shows, in the same places, drawn again by hand: the browser films the canvas, not the page
+  overlay(g, S) {
+    const rect = e => e.getBoundingClientRect(), box = (e, fill) => { const r = rect(e); if (!r.width || !r.height) return; const s = getComputedStyle(e), b = parseFloat(s.borderTopWidth) || 0; g.beginPath(); g.roundRect(r.x + b / 2, r.y + b / 2, Math.max(0, r.width - b), Math.max(0, r.height - b), Math.min(parseFloat(s.borderTopLeftRadius) || 0, r.height / 2, r.width / 2)); g.fillStyle = fill || s.backgroundColor; g.fill(); if (b) { g.lineWidth = b; g.strokeStyle = s.borderTopColor; g.stroke(); } };
+    const put = (t, e, r, mid) => { const s = getComputedStyle(e), z = parseFloat(s.fontSize); g.font = `${s.fontWeight} ${z}px ${s.fontFamily}`; g.textAlign = mid ? 'center' : 'left'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = '#141018'; g.fillStyle = s.color; if ('letterSpacing' in g) g.letterSpacing = s.letterSpacing === 'normal' ? '0px' : s.letterSpacing; const x = mid ? r.x + r.width / 2 : r.x, y = r.y + r.height / 2 + z * 0.36; g.strokeText(t, x, y); g.fillText(t, x, y); };
+    const words = (e, mid) => { for (const n of e.childNodes) { if (n.nodeType === 1) words(n, mid); else if (n.nodeType === 3 && n.data.trim()) { const q = document.createRange(); q.selectNodeContents(n); const r = q.getBoundingClientRect(); if (r.width) put(n.data, e, r, mid); } } };
+    const bar = (i, u, fill) => { box(i); box(u, fill); }, fit = (c, r) => { if (r.width) g.drawImage(c, r.x, r.y, r.width, r.height); };
+    if (S.health) { const m = $('mood'), r = rect(m); if (r.width) { box(m); g.save(); g.beginPath(); const b = r.height * 0.035; g.roundRect(r.x + b, r.y + b, r.width - 2 * b, r.height - 2 * b, r.height * 0.13); g.clip(); fit(m, r); g.restore(); for (const p of Mood8.pips) box(p); } const B = $('boss'); if (rect(B).width) { words(B, true); bar(B.querySelector('i'), $('bossbar')); } }
+    if (S.counts) { fit($('face'), rect($('face'))); words($('lives')); words($('tr')); fit(TX.lid.image, rect(document.querySelector('#starrow .lid'))); const I = $('item'), b = I.querySelector('b'); if (I.className && rect(I).width) { put(I.className === 'jet' ? 'JET' : '✦ WAND', b, rect(b)); if (I.className === 'jet') bar(I.querySelector('i'), $('fuel')); } const Z = $('buzz'); if (rect(Z).width) { words(Z); bar(Z.querySelector('i'), $('buzzbar'), '#a4ee48'); } }
+    if (S.words) { words($('big'), true); words($('sub'), true); }
+    if (HUD.trick ? S.tricks : S.words) { const a = +getComputedStyle($('toast')).opacity; if (a > 0.01) { g.globalAlpha = a; words($('toast'), true); g.globalAlpha = 1; } }
+    if (S.tricks) { const e = $('bal'), r = rect(e); if (r.width) { const up = r.height > r.width, q = up ? g.createLinearGradient(0, r.bottom, 0, r.top) : g.createLinearGradient(r.left, 0, r.right, 0); [[0, '#e01818'], [0.25, '#ffd428'], [0.42, '#3ecc60'], [0.58, '#3ecc60'], [0.75, '#ffd428'], [1, '#e01818']].forEach(s => q.addColorStop(...s)); box(e, q); box($('needle')); } }
+  }
+};
+addEventListener('keydown', e => {
+  if (e.repeat) return; if (Game.state === 'title') { const k = { KeyB: 'B', KeyA: 'A', KeyD: 'D', KeyY: 'Y' }[e.code]; if (k) Dev.spell(k); else Dev.typed = ''; }
+  if (Dev.on) ({ Digit1: () => Dev.record(), Digit2: () => Dev.clip(), Digit3: () => Dev.menu() }[e.code] || (() => 0))();
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) Dev.hold(true); });
+
+/* ---------- its pages in the pause menu: [name, what it does, -, a note, the value, lit up] ---------- */
+{
+  const flip = (name, o, k, note, done) => [name, () => { o[k] = !o[k]; if (done) done(); Menu.draw(); }, 0, note, o[k] ? 'ON' : 'OFF', o[k]], sub = (name, page) => [name, () => Menu.go(page), 0, '', '▶'], act = (name, f) => [name, () => { Menu.close(); f(); }];
+  Object.assign(Menu.LISTS, {
+    dev: () => [
+      [Dev.reel ? 'STOP AND SAVE' : 'START RECORDING', () => { Menu.close(); Dev.record(); }, 0, 'Videos go to your Downloads folder. This menu is never in them.', Dev.reel ? Dev.clock(Dev.reel.t) : ''],
+      ['SAVE LAST 30 SECONDS', () => { Menu.close(); Dev.clip(); }, 0, 'You get at least the last 30 seconds, up to a minute.'],
+      flip('KEEP LAST 30 SECONDS', Dev, 'keep', 'Always filming quietly in the background. Extra work for a phone or a TV box.', () => { if (!Dev.canRecord()) Dev.keep = false; }),
+      flip('VIDEO: HEALTH FACE', Dev.show, 'health', 'Puts his face and the boss meter in the video.'), flip('VIDEO: LIDS, CAPS, LIVES', Dev.show, 'counts', 'Puts the counters and the item gauge in the video.'), flip('VIDEO: POP-UP MESSAGES', Dev.show, 'words', 'Puts YOU GOT A LID! and other messages in the video.'), flip('VIDEO: TRICK TEXT', Dev.show, 'tricks', 'Puts trick names and the balance bar in the video.'),
+      ...(Dev.canShare() ? [['SHARE LAST VIDEO', () => Dev.share(), 0, Dev.last.name]] : []),
+      ['FREE CAMERA', () => { Dev.setCam((Dev.cam + 1) % 3); Menu.draw(); }, 0, ['', Input.pad ? 'Sticks fly and look, A up, B down, RB fast. Reggie waits.' : 'WASD and mouse, Space up, Shift down, E fast. Reggie waits.', 'The camera stays where you left it, and you play in front of it.'][Dev.cam] || 'Fly the camera, or park it and play in front of it.', ['OFF', 'FLY', 'PARKED'][Dev.cam], Dev.cam > 0],
+      flip('FREEZE THE WORLD', Dev, 'freeze', 'Everything stops dead. Fly the camera around it.'), flip('SLOW MOTION', Dev, 'slow', 'Quarter speed.'), flip("CAN'T DIE", Dev, 'god', 'Hits do not hurt, and falls put him back.'),
+      flip('SCREEN: SHOW THE HUD', Dev, 'hud', 'Only for your own screen. The video has its own switches.', () => document.body.classList.toggle('nohud', !Dev.hud)), flip('SPEED AND POSITION', Dev, 'info', 'Frame rate, and exactly where he is. Send me that when you find a bug.'),
+      sub('GO TO LEVEL', 'devlevel'), sub('GIVE ITEM', 'devitem'), sub('PLAY A DEATH', 'devdeath')],
+    devlevel: () => [act('THE STREET', () => Dev.go('hub')), ...LEVEL_ORDER.map(l => [LEVEL_NAMES[l], () => { Dev.level = l; Menu.go('devlid'); }, 0, '', '▶'])],
+    devlid: () => { const where = ['', 'level', 'sewer', 'snow', 'dump', 'diner', 'bay', 'cave', 'cellar', 'factory', 'skate'][Dev.level]; return [['START OF THE LEVEL', () => Dev.go(where)], ...LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => Dev.go(where, i), 0, STAR_HINTS[i]])]; },
+    devitem: () => [act('SKATE LID', () => Dev.give('lid')), act('JETPACK', () => Dev.give('jet')), act('MAGIC WAND', () => Dev.give('wand')), act('RABID POP!', () => Dev.give('rabid')), act('NOTHING', () => Dev.give(''))],
+    devdeath: () => [['KNOCKED OUT', 'ko'], ['FLATTENED', 'flat'], ['DROWNED', 'drown'], ['FROZEN', 'freeze'], ['LAVA', 'lava'], ['GOO', 'sink'], ['INTO THE DARK', 'void']].map(([n, k]) => act(n, () => Dev.death(k)))
+  });
+}
+// which row starts the second column
+const devCut = () => { const n = Menu.LISTS[Menu.page]().length; return Menu.page === 'dev' ? n - 9 : n > 7 ? Math.ceil(n / 2) : n; };
 
 /* ---------- everything is loaded: go ---------- */
 HUD.init();
