@@ -6128,10 +6128,38 @@ function buildLevel() {
   buildRepo();
   flushStatics();
 }
+/* ================= ROUND SHAPES FOR LIVING THINGS ====================
+   loft(): one smooth skin stretched over a row of ovals, so a body is a single piece with no corners.
+   soft(): takes the hard edges off the plain boxes, tubes and spikes that part() is given. Machines switch it off. */
+const Soft = { on: true };
+// rings: [along, half width, half height, shift up, shift sideways]. axis 'z' runs back to front, 'y' runs bottom to top (half height is then front to back, and the shift goes forward)
+function loft(rings, n = 8, axis = 'z') {
+  const pos = [], uv = [], ix = [], R = rings.length, z = axis === 'z', a0 = rings[0][0], len = rings[R - 1][0] - a0 || 1;
+  const put = (along, x, h, u) => { z ? pos.push(x, h, along) : pos.push(x, along, h); uv.push(u, (along - a0) / len); };
+  for (const [at, w, h, up = 0, side = 0] of rings) for (let i = 0; i < n; i++) { const t = i / n * 6.28319 + 3.14159 / n; put(at, Math.cos(t) * w + side, Math.sin(t) * h + up, 1 - Math.abs(i / n * 2 - 1)); }
+  const tri = (a, b, c) => z ? ix.push(a, b, c) : ix.push(a, c, b);
+  for (let r = 0; r < R - 1; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n; tri(a, b, a + n); tri(b, b + n, a + n); }
+  for (const [r, flip] of [[0, 1], [R - 1, 0]]) { const q = rings[r], c = pos.length / 3; put(q[0], q[4] || 0, q[3] || 0, 0.5); for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n; flip ? tri(c, b, a) : tri(c, a, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(len < 0 ? ix.reverse() : ix); g.computeVertexNormals(); return g;
+}
+const egg = (a, b, c, n = 10, m = 7) => new THREE.SphereGeometry(1, n, m).scale(a, b, c);      // a squashed ball, by its three half sizes
+function soft(g) {
+  const p = g.parameters, v = g.attributes.position; if (!Soft.on || !p) return g;
+  if (g.type === 'BoxGeometry') {
+    const a = p.width / 2, b = p.height / 2, c = p.depth / 2; if (Math.max(a, b, c) > 1.5 || Math.min(a, b, c) < 0.012 || p.widthSegments > 1 || Math.abs(v.getX(0) - a) + Math.abs(v.getY(0) - b) + Math.abs(v.getZ(0) - c) > 1e-4) return g;      // already turned or moved: leave it
+    const q = new THREE.BoxGeometry(p.width, p.height, p.depth, 2, 2, 2), s = q.attributes.position, m = q.attributes.normal, E = 3, f = (t, k) => Math.sign(t) * Math.abs(t) ** (E - 1) / k;
+    for (let i = 0; i < s.count; i++) { let x = s.getX(i) / a, y = s.getY(i) / b, z = s.getZ(i) / c; const k = (Math.abs(x) ** E + Math.abs(y) ** E + Math.abs(z) ** E) ** (-1 / E) * 1.05; x *= k; y *= k; z *= k; s.setXYZ(i, x * a, y * b, z * c); const u = f(x, a), w = f(y, b), t = f(z, c), l = Math.hypot(u, w, t) || 1; m.setXYZ(i, u / l, w / l, t / l); }
+    g.dispose(); return q;
+  }
+  if (g.type === 'CylinderGeometry' && !p.openEnded && p.radialSegments >= 5 && p.radialSegments <= 10 && p.height < 3 && Math.abs(v.getY(0) - p.height / 2) < 1e-4) {
+    const h = p.height / 2, A = p.radiusTop, B = p.radiusBottom, a = Math.min(A * 0.4, h * 0.45), b = Math.min(B * 0.4, h * 0.45); g.dispose(); return loft([[-h, B * 0.6, B * 0.6], [-h + b, B, B], [h - a, A, A], [h, A * 0.6, A * 0.6]], Math.max(8, p.radialSegments), 'y');
+  }
+  return g;
+}
 
 /* ================= REGGIE MODEL & ANIMATION ========================== */
 function part(geo, tex, x, y, z, parent) {
-  const m = new THREE.Mesh(geo, mat(tex)); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+  const m = new THREE.Mesh(soft(geo), mat(tex)); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
 }
 const pivot = (x, y, z, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
 const BOX = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -6139,53 +6167,58 @@ const CYL = (a, b, h, n = 7) => new THREE.CylinderGeometry(a, b, h, n);
 const SPH = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
 const CONE = (r, h, n = 5) => new THREE.ConeGeometry(r, h, n);
 
+function shoe(l, x, y, z) { // a fat skate shoe; y is the ground
+  part(loft([[-0.17, 0.08, 0.07, 0.02], [-0.11, 0.125, 0.115, 0.03], [0.03, 0.14, 0.12, 0.02], [0.17, 0.155, 0.085, -0.015], [0.28, 0.13, 0.065, -0.03], [0.33, 0.06, 0.035, -0.045]], 9), TX.shoe, x, y + 0.13, z, l);
+  part(loft([[-0.19, 0.08, 0.03], [-0.13, 0.14, 0.038], [0.1, 0.15, 0.038], [0.24, 0.16, 0.038], [0.33, 0.11, 0.036], [0.36, 0.05, 0.028]], 9), TX.sole, x, y + 0.038, z, l);
+  part(egg(0.075, 0.035, 0.1, 7, 5), TX.sole, x, y + 0.235, z + 0.06, l).rotation.x = 0.35;
+}
 function makeReggie() {
   const root = new THREE.Group();
   const body = pivot(0, 0.72, 0, root);                 // flips rotate around the hips
   const torso = pivot(0, 0, 0, body);
-  part(CYL(0.34, 0.4, 0.6, 8), TX.shirt, 0, 0.34, 0, torso);
-  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.2), new THREE.MeshLambertMaterial({ map: signTexture(['SK8', 'TRASH'], '#181818') }));
-  logo.position.set(0, 0.38, 0.385); torso.add(logo);
-  part(CYL(0.33, 0.35, 0.22, 8), TX.shorts, 0, -0.02, 0, body);
+  part(loft([[0, 0.34, 0.29], [0.05, 0.415, 0.355], [0.12, 0.4, 0.345], [0.3, 0.405, 0.345, 0.01], [0.48, 0.37, 0.3], [0.6, 0.27, 0.23], [0.68, 0.15, 0.15]], 10, 'y'), TX.shirt, 0, 0, 0, torso);
+  const logo = new THREE.Mesh((() => { const g = new THREE.PlaneGeometry(0.26, 0.19, 4, 1), v = g.attributes.position; for (let i = 0; i < v.count; i++) v.setZ(i, v.getX(i) ** 2 * -1.2); return g; })(), new THREE.MeshLambertMaterial({ map: signTexture(['SK8', 'TRASH'], '#181818') }));
+  logo.position.set(0, 0.34, 0.357); torso.add(logo);
+  part(loft([[-0.15, 0.3, 0.26], [-0.08, 0.36, 0.31], [0.05, 0.36, 0.31], [0.09, 0.3, 0.26]], 10, 'y'), TX.shorts, 0, 0, 0, body);
 
   const head = pivot(0, 0.86, 0, torso);
-  part(SPH(0.34, 10, 7), TX.fur, 0, 0, 0, head).scale.set(1.12, 0.95, 1);
+  part(loft([[-0.31, 0.12, 0.13, 0.02], [-0.24, 0.27, 0.25, 0.02], [-0.11, 0.4, 0.33, 0.01], [0.03, 0.41, 0.35], [0.17, 0.35, 0.32, -0.01], [0.28, 0.22, 0.22, -0.02], [0.33, 0.09, 0.09, -0.02]], 12, 'y'), TX.fur, 0, 0, 0, head);
   for (const s of [-1, 1]) {
-    const ear = part(CONE(0.14, 0.28, 4), TX.fur, s * 0.3, 0.28, -0.02, head); ear.rotation.z = -s * 0.45;
-    const inner = part(CONE(0.07, 0.17, 4), TX.furDark, s * 0.3, 0.27, 0.05, head); inner.rotation.z = -s * 0.45;
-    const patch = part(BOX(0.25, 0.17, 0.1), TX.furDark, s * 0.16, 0.04, 0.29, head); patch.rotation.z = -s * 0.28; patch.rotation.y = s * 0.3;
-    part(BOX(0.09, 0.09, 0.04), TX.white, s * 0.13, 0.06, 0.35, head);
-    part(BOX(0.045, 0.055, 0.04), TX.cap, s * 0.12, 0.055, 0.37, head);
-    const tuft = part(CONE(0.1, 0.22, 4), TX.white, s * 0.38, -0.12, 0.08, head); tuft.rotation.z = s * -2.1;
+    const ear = part(loft([[-0.06, 0.15, 0.07], [0.06, 0.14, 0.06], [0.19, 0.085, 0.045], [0.26, 0.025, 0.02]], 7, 'y'), TX.fur, s * 0.3, 0.25, -0.03, head); ear.rotation.z = -s * 0.42;
+    const inner = part(loft([[-0.02, 0.09, 0.03], [0.07, 0.085, 0.03], [0.18, 0.03, 0.02]], 6, 'y'), TX.furDark, s * 0.3, 0.25, 0.02, head); inner.rotation.z = -s * 0.42;
+    const brow = part(egg(0.17, 0.06, 0.07, 8, 5), TX.white, s * 0.18, 0.145, 0.275, head); brow.rotation.set(-0.2, s * 0.5, s * 0.16);
+    const patch = part(egg(0.185, 0.105, 0.09, 9, 6), TX.furDark, s * 0.18, 0.02, 0.27, head); patch.rotation.set(0, s * 0.5, -s * 0.28);
+    part(egg(0.068, 0.072, 0.04, 8, 5), TX.white, s * 0.135, 0.045, 0.35, head).rotation.y = s * 0.3;
+    part(egg(0.032, 0.042, 0.02, 6, 4), TX.cap, s * 0.125, 0.045, 0.388, head);
+    const lid = part(egg(0.08, 0.026, 0.045, 7, 4), TX.furDark, s * 0.14, 0.103, 0.352, head); lid.rotation.z = s * 0.3;      // half shut and up to something
+    for (const [y, l, a] of [[-0.06, 0.2, 1.95], [-0.15, 0.17, 2.3]]) { const t = part(loft([[0, 0.085, 0.05], [l * 0.5, 0.065, 0.04], [l, 0.012, 0.01]], 6, 'y'), TX.white, s * 0.33, y, 0.1, head); t.rotation.z = -s * a; }
   }
-  const muzzle = part(CONE(0.17, 0.3, 7), TX.white, 0, -0.11, 0.37, head); muzzle.rotation.x = Math.PI / 2;
-  part(SPH(0.07, 6, 4), TX.cap, 0, -0.1, 0.53, head);
-  // sideways snapback: crown plus flat brim turned 35 degrees
+  part(loft([[0.16, 0.22, 0.13, -0.11], [0.3, 0.17, 0.115, -0.115], [0.43, 0.105, 0.085, -0.105], [0.5, 0.05, 0.045, -0.095]], 9), TX.white, 0, 0, 0, head);
+  part(egg(0.075, 0.058, 0.06, 8, 6), TX.cap, 0, -0.055, 0.5, head);
+  part(egg(0.055, 0.01, 0.03, 7, 4), TX.cap, 0.03, -0.152, 0.45, head).rotation.set(0, 0.35, 0.25);      // the smirk
+  // sideways snapback: crown plus a curved brim turned 35 degrees
   const hat = pivot(0, 0.2, -0.02, head); hat.rotation.y = 0.61;
-  part(new THREE.SphereGeometry(0.31, 8, 4, 0, 6.283, 0, Math.PI / 2), TX.cap, 0, 0.03, 0, hat).scale.y = 0.85;
-  part(CYL(0.315, 0.315, 0.09), TX.cap, 0, 0.04, 0, hat);
-  part(BOX(0.36, 0.05, 0.3), TX.cap, 0, 0.02, 0.4, hat);
-  part(BOX(0.12, 0.08, 0.03), TX.sole, 0, 0.14, 0.285, hat);
+  part(loft([[-0.02, 0.33, 0.33], [0.06, 0.35, 0.35], [0.17, 0.3, 0.3], [0.25, 0.19, 0.19], [0.285, 0.05, 0.05]], 12, 'y'), TX.cap, 0, 0, 0, hat);
+  part(egg(0.035, 0.022, 0.035, 6, 4), TX.sole, 0, 0.29, 0, hat);
+  part(loft([[0.2, 0.25, 0.035, 0.05], [0.36, 0.24, 0.032, 0.045], [0.5, 0.17, 0.026, 0.02], [0.56, 0.06, 0.018, 0.005]], 10), TX.cap, 0, 0, 0, hat);
+  part(egg(0.095, 0.06, 0.03, 8, 5), TX.sole, 0, 0.145, 0.315, hat).rotation.x = -0.35;
 
   const arms = [], legs = [];
   for (const s of [-1, 1]) {
     const a = pivot(s * 0.41, 0.54, 0, torso); a.rotation.z = s * 0.25;
-    part(CYL(0.12, 0.14, 0.26), TX.shirt, 0, -0.1, 0, a);
-    part(CYL(0.08, 0.07, 0.3), TX.fur, 0, -0.33, 0, a);
-    part(SPH(0.11, 6, 5), TX.furDark, 0, -0.52, 0, a);
+    part(loft([[-0.27, 0.1, 0.1], [-0.25, 0.14, 0.14], [-0.1, 0.145, 0.145], [0.02, 0.125, 0.125], [0.08, 0.06, 0.06]], 8, 'y'), TX.shirt, 0, 0, 0, a);
+    part(loft([[-0.47, 0.065, 0.065], [-0.36, 0.085, 0.085], [-0.2, 0.08, 0.08]], 7, 'y'), TX.fur, 0, 0, 0, a);
+    part(egg(0.105, 0.125, 0.11, 8, 6), TX.furDark, 0, -0.54, 0.01, a); part(egg(0.045, 0.07, 0.045, 6, 5), TX.furDark, -s * 0.07, -0.51, 0.08, a).rotation.x = -0.5;
     arms.push(a);
     const l = pivot(s * 0.19, -0.06, 0, body);
-    part(CYL(0.16, 0.14, 0.3), TX.shorts, 0, -0.13, 0, l);
-    part(CYL(0.08, 0.08, 0.24), TX.fur, 0, -0.36, 0, l);
-    part(BOX(0.3, 0.2, 0.46), TX.shoe, 0, -0.54, 0.08, l);
-    part(BOX(0.32, 0.07, 0.48), TX.sole, 0, -0.635, 0.08, l);
-    legs.push(l);
+    part(loft([[-0.31, 0.12, 0.13], [-0.29, 0.17, 0.18], [-0.12, 0.17, 0.18], [0.05, 0.12, 0.13]], 8, 'y'), TX.shorts, 0, 0, 0, l);
+    part(loft([[-0.5, 0.085, 0.09], [-0.38, 0.075, 0.08], [-0.25, 0.09, 0.09]], 7, 'y'), TX.fur, 0, 0, 0, l);
+    shoe(l, 0, -0.68, 0); legs.push(l);
   }
-  const tail = []; let p = body;
+  const tail = []; let p = body; const fat = [0.09, 0.15, 0.195, 0.215, 0.205, 0.17, 0.115, 0.02];
   for (let i = 0; i < 7; i++) {
-    const seg = pivot(0, i ? 0 : 0.02, i ? -0.17 : -0.3, p);
-    const r = [0.11, 0.15, 0.18, 0.19, 0.17, 0.14, 0.1][i];
-    const m = part(CYL(r, r * 0.92, 0.2), i % 2 ? TX.furDark : TX.fur, 0, 0, -0.09, seg); m.rotation.x = Math.PI / 2;
+    const seg = pivot(0, i ? 0 : 0.02, i ? -0.17 : -0.3, p), a = fat[i], b = fat[i + 1];
+    part(loft([[-0.195, b * 0.94, b * 0.94], [-0.1, (a + b) / 2 * 1.06, (a + b) / 2 * 1.06], [0.01, a, a]], 9), i % 2 ? TX.furDark : TX.fur, 0, 0, 0, seg);
     tail.push(seg); p = seg;
   }
   root.scale.setScalar(1.02);
@@ -6770,18 +6803,21 @@ function land(mag) {
 /* ================== ENEMIES & PROJECTILES ============================ */
 function humanoid(shirt, legs, hat, scale) {
   const root = new THREE.Group(), body = pivot(0, 0.95, 0, root);
-  part(BOX(0.6, 0.72, 0.34), shirt, 0, 0.36, 0, body);
+  part(loft([[-0.02, 0.26, 0.17], [0.06, 0.31, 0.215, 0.02], [0.22, 0.32, 0.23, 0.035], [0.45, 0.31, 0.19], [0.62, 0.33, 0.165], [0.72, 0.22, 0.13], [0.79, 0.11, 0.1]], 10, 'y'), shirt, 0, 0, 0, body);      // a bit of a gut
   const head = pivot(0, 0.95, 0, body);
-  part(BOX(0.34, 0.38, 0.34), TX.skin, 0, 0, 0, head);
-  for (const s of [-1, 1]) part(BOX(0.06, 0.05, 0.02), TX.cap, s * 0.08, 0.02, 0.18, head);
-  part(BOX(0.2, 0.05, 0.02), TX.boot, 0, -0.11, 0.18, head);
-  part(BOX(0.38, 0.16, 0.38), hat, 0, 0.24, 0, head); part(BOX(0.36, 0.04, 0.22), hat, 0, 0.18, 0.28, head);
-  part(BOX(0.22, 0.14, 0.02), TX.white, 0, 0.25, 0.2, head);
+  part(loft([[-0.24, 0.08, 0.08, 0.02], [-0.19, 0.14, 0.14, 0.03], [-0.08, 0.175, 0.175, 0.01], [0.06, 0.18, 0.185], [0.18, 0.17, 0.18], [0.26, 0.09, 0.1]], 10, 'y'), TX.skin, 0, 0, 0, head);
+  part(egg(0.045, 0.05, 0.06, 7, 5), TX.skin, 0, -0.03, 0.195, head);
+  for (const s of [-1, 1]) { part(egg(0.045, 0.045, 0.025, 7, 5), TX.white, s * 0.075, 0.035, 0.165, head); part(egg(0.02, 0.025, 0.015, 6, 4), TX.cap, s * 0.07, 0.03, 0.188, head); part(egg(0.065, 0.018, 0.025, 6, 4), TX.boot, s * 0.08, 0.085, 0.175, head).rotation.z = s * 0.3; part(egg(0.03, 0.055, 0.035, 6, 4), TX.skin, s * 0.185, 0, 0, head); }
+  part(loft([[-0.42, 0.03, 0.03, 0.15], [-0.33, 0.11, 0.08, 0.13], [-0.2, 0.18, 0.15, 0.07], [-0.1, 0.195, 0.165, 0.045], [-0.03, 0.19, 0.12, 0.02]], 9, 'y'), TX.bark, 0, 0, 0, head); part(egg(0.05, 0.016, 0.02, 6, 4), TX.cap, 0, -0.13, 0.208, head);      // a bird could live in that beard
+  part(loft([[0.11, 0.2, 0.21], [0.26, 0.2, 0.21, 0.01], [0.37, 0.17, 0.16, 0.02], [0.4, 0.06, 0.06, 0.02]], 10, 'y'), hat, 0, 0, 0, head); part(loft([[0.12, 0.17, 0.02, 0.14], [0.3, 0.18, 0.02, 0.14], [0.42, 0.15, 0.015, 0.125]], 8), hat, 0, 0, 0, head);      // tall foam trucker hat
+  for (const q of [-1, 0, 1]) part(egg(0.05, 0.12, 0.05, 6, 4), TX.bark, q * 0.1, -0.08 - (q ? 0 : 0.06), -0.17, head);
   const arms = [], lg = [];
   for (const s of [-1, 1]) {
-    const a = pivot(s * 0.4, 0.66, 0, body); part(BOX(0.18, 0.4, 0.2), shirt, 0, -0.16, 0, a); part(BOX(0.13, 0.3, 0.14), TX.skin, 0, -0.5, 0, a); arms.push(a);
-    const l = pivot(s * 0.17, 0, 0, body); part(BOX(0.24, 0.82, 0.26), legs, 0, -0.41, 0, l); part(BOX(0.27, 0.16, 0.42), TX.boot, 0, -0.87, 0.07, l); lg.push(l);
+    const a = pivot(s * 0.4, 0.66, 0, body); part(loft([[-0.38, 0.085, 0.09], [-0.34, 0.105, 0.11], [-0.12, 0.115, 0.12], [0.02, 0.11, 0.115], [0.08, 0.05, 0.06]], 8, 'y'), shirt, 0, 0, 0, a); part(loft([[-0.58, 0.055, 0.06], [-0.45, 0.08, 0.08], [-0.34, 0.07, 0.07]], 7, 'y'), TX.skin, 0, 0, 0, a); part(egg(0.07, 0.085, 0.08, 7, 5), TX.skin, 0, -0.62, 0.01, a); arms.push(a);
+    const l = pivot(s * 0.17, 0, 0, body); part(loft([[-0.82, 0.1, 0.11], [-0.78, 0.125, 0.135], [-0.42, 0.11, 0.12], [-0.1, 0.145, 0.15], [0.04, 0.12, 0.13]], 8, 'y'), legs, 0, 0, 0, l);
+    part(loft([[-0.14, 0.09, 0.06], [-0.05, 0.12, 0.09, 0.01], [0.12, 0.125, 0.075, -0.01], [0.26, 0.09, 0.045, -0.03]], 8), TX.boot, 0, -0.86, 0.02, l); lg.push(l);
   }
+  for (const g of [body, head, ...arms, ...lg]) bake(g);
   root.scale.setScalar(scale);
   return { root, body, head, arms, legs: lg };
 }
@@ -6859,7 +6895,7 @@ class Enemy {
 class Plinker extends Enemy {
   constructor(x, y, z, a, b) {
     super(x, y, z); this.a = a; this.b = b; this.dir = 1; this.r = 0.45; this.h = 2.15; this.target = new V3();
-    const m = humanoid(TX.flannel, TX.denim, TX.sole, 1); this.parts = m; this.model = m.root; World.group.add(m.root);
+    const m = humanoid(TX.flannel, TX.denim, TX.lawn, 1); this.parts = m; this.model = m.root; World.group.add(m.root);
     const rifle = new THREE.Group(); part(BOX(0.1, 0.12, 0.5), TX.wood, 0, 0, -0.05, rifle); part(BOX(0.05, 0.05, 0.85), TX.tire, 0, 0.05, 0.55, rifle);
     rifle.position.set(0.22, 0.45, 0.35); m.body.add(rifle); this.rifle = rifle;
     this.line = new THREE.Mesh(BOX(0.05, 0.05, 1), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.75 }));
@@ -6903,17 +6939,21 @@ function pushAway(p, from, min) { const dx = p.x - from.x, dz = p.z - from.z, d 
 
 function quadruped(fur, size, isCat) {
   const root = new THREE.Group(), body = pivot(0, 0.42, 0, root);
-  part(BOX(0.42, 0.36, 0.8), fur, 0, 0, 0, body);
-  const head = pivot(0, 0.2, 0.48, body);
-  part(BOX(0.36, 0.3, 0.3), fur, 0, 0, 0, head);
-  for (const s of [-1, 1]) {
-    part(isCat ? CONE(0.09, 0.18, 4) : SPH(0.11, 6, 4), isCat ? fur : TX.pink, s * 0.14, 0.2, 0, head);
-    const e = new THREE.Mesh(BOX(0.08, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: isCat ? 0xc8ff40 : 0xff3020 })); e.position.set(s * 0.09, 0.03, 0.16); head.add(e);
+  const skin = isCat ? fur : TX.pink, head = pivot(0, 0.2, 0.48, body), legs = [], tail = pivot(0, 0.08, -0.4, body), eye = (x, y, z, a, b) => { const e = new THREE.Mesh(egg(a, b, 0.03, 6, 4), mat(TX.plain, isCat ? 0xc8ff40 : 0xff3020, { emissive: isCat ? 0x9ad020 : 0xe01808 })); e.position.set(x, y, z); head.add(e); return e; };
+  if (isCat) {
+    part(loft([[-0.45, 0.07, 0.07, 0.04], [-0.38, 0.17, 0.17, 0.02], [-0.15, 0.2, 0.19], [0.1, 0.19, 0.19, 0.01], [0.28, 0.19, 0.2, 0.03], [0.4, 0.13, 0.15, 0.09], [0.48, 0.08, 0.09, 0.13]], 9), fur, 0, 0, 0, body);
+    part(egg(0.215, 0.185, 0.185, 9, 6), fur, 0, 0.02, 0, head); for (const s of [-1, 1]) { part(egg(0.075, 0.055, 0.06, 6, 4), TX.white, s * 0.05, -0.06, 0.165, head); part(loft([[-0.05, 0.085, 0.045], [0.06, 0.06, 0.03], [0.17, 0.012, 0.01]], 6, 'y'), fur, s * 0.13, 0.17, -0.01, head).rotation.z = -s * 0.2; part(loft([[-0.02, 0.05, 0.02], [0.11, 0.015, 0.01]], 6, 'y'), TX.pink, s * 0.13, 0.17, 0.025, head).rotation.z = -s * 0.2; eye(s * 0.09, 0.045, 0.16, 0.055, 0.04).rotation.z = s * 0.35; part(egg(0.012, 0.036, 0.012, 5, 4), TX.cap, s * 0.088, 0.045, 0.19, head); }
+    part(egg(0.03, 0.022, 0.025, 6, 4), TX.pink, 0, -0.025, 0.215, head);
+    part(loft([[0.02, 0.05, 0.05], [-0.1, 0.05, 0.05, 0.06], [-0.2, 0.048, 0.048, 0.22], [-0.24, 0.05, 0.05, 0.4], [-0.33, 0.045, 0.045, 0.54], [-0.4, 0.02, 0.02, 0.56]].reverse(), 7), fur, 0, 0, 0, tail);
+  } else {
+    // one mean, hunched piece from rump to shoulders
+    part(loft([[-0.5, 0.09, 0.09, 0.02], [-0.36, 0.225, 0.22, 0.01], [-0.1, 0.255, 0.265, 0.05], [0.2, 0.2, 0.21, 0.07], [0.46, 0.11, 0.12, 0.15]], 8), fur, 0, 0, 0, body);
+    part(loft([[-0.14, 0.11, 0.11, 0.01], [-0.02, 0.18, 0.16, 0.02], [0.14, 0.13, 0.115, -0.02], [0.37, 0.04, 0.035, -0.07]], 8), fur, 0, 0, 0, head);
+    part(egg(0.045, 0.038, 0.035, 5, 4), TX.pink, 0, -0.05, 0.385, head); for (const s of [-1, 1]) { const ear = (k, tex, z) => { const m = part(new THREE.CircleGeometry(k, 8).scale(1, 1.1, 1), tex, s * 0.165, 0.19, z, head); m.rotation.y = s * 0.35 + (z < -0.02 ? 3.14159 : 0); }; ear(0.12, fur, -0.03); ear(0.12, TX.pink, -0.012); eye(s * 0.1, 0.06, 0.115, 0.045, 0.045); part(egg(0.075, 0.024, 0.035, 4, 3), TX.furDark, s * 0.1, 0.11, 0.125, head).rotation.z = s * 0.5; part(CONE(0.018, 0.1, 3), TX.white, s * 0.02, -0.14, 0.34, head).rotation.x = 3.14159; }
+    part(loft([[-0.78, 0.008, 0.008, 0.1], [-0.52, 0.025, 0.025, -0.03], [-0.24, 0.042, 0.042, -0.08], [0.02, 0.06, 0.06]], 5), TX.pink, 0, 0, 0, tail);
   }
-  if (!isCat) { const n = part(CONE(0.11, 0.24, 6), fur, 0, -0.06, 0.24, head); n.rotation.x = Math.PI / 2; }
-  const legs = [];
-  for (const x of [-0.15, 0.15]) for (const z of [-0.28, 0.28]) { const l = pivot(x, -0.1, z, body); part(BOX(0.11, 0.34, 0.11), fur, 0, -0.16, 0, l); legs.push(l); }
-  const tail = pivot(0, 0.08, -0.4, body); const t = part(CYL(0.045, 0.06, 0.7, 5), isCat ? fur : TX.pink, 0, isCat ? 0.26 : 0, -0.22, tail); t.rotation.x = isCat ? -0.7 : -1.5;
+  for (const x of [-0.15, 0.15]) for (const z of [-0.28, 0.28]) { const l = pivot(x, -0.1, z, body), k = z < 0 && !isCat ? 1.35 : 1; part(loft([[-0.3, 0.042, 0.045], [-0.17, 0.045, 0.05], [-0.04, 0.065 * k, 0.085 * k], [0.08, 0.035, 0.045]], 6, 'y'), fur, 0, 0, 0, l); part(egg(0.055, 0.035, 0.085, 5, 4), skin, 0, -0.292, 0.035, l); bake(l); legs.push(l); }
+  bake(body); bake(head);
   root.scale.setScalar(size);
   return { root, body, head, legs, tail };
 }
@@ -6946,10 +6986,10 @@ class Critter extends Enemy {
 class Bruiser extends Enemy {
   constructor(x, y, z) {
     super(x, y, z); this.r = 0.85; this.h = 2.7; this.hp = 3; this.invuln = 0;
-    const m = humanoid(TX.flannel, TX.denim, TX.denim, 1.35); this.parts = m; this.model = m.root; World.group.add(m.root);
+    const m = humanoid(TX.flannel, TX.denim, TX.furDark, 1.35); this.parts = m; this.model = m.root; World.group.add(m.root);
     m.body.scale.set(1.45, 1, 1.45); m.head.scale.set(0.75, 1, 0.75);
-    part(BOX(0.64, 0.42, 0.06), TX.denim, 0, 0.22, 0.18, m.body);
-    for (const s of [-1, 1]) part(BOX(0.09, 0.4, 0.04), TX.denim, s * 0.2, 0.6, 0.18, m.body);
+    part(loft([[-0.04, 0.29, 0.19], [0.06, 0.325, 0.23, 0.02], [0.2, 0.335, 0.245, 0.035], [0.26, 0.33, 0.235, 0.03]], 10, 'y'), TX.denim, 0, 0, 0, m.body); part(loft([[0.2, 0.2, 0.06, 0.2], [0.34, 0.19, 0.05, 0.19], [0.5, 0.17, 0.04, 0.165], [0.53, 0.14, 0.02, 0.16]], 8, 'y'), TX.denim, 0, 0, 0, m.body);
+    for (const s of [-1, 1]) { const b = part(loft([[0.48, 0.035, 0.02, 0.185], [0.66, 0.035, 0.02, 0.15], [0.76, 0.035, 0.02, 0.06], [0.72, 0.035, 0.02, -0.12]].slice(0, 3), 5, 'y'), TX.denim, s * 0.14, 0, 0.005, m.body); part(egg(0.03, 0.03, 0.02, 5, 4), TX.cheese, s * 0.14, 0.49, 0.212, m.body); }
     this.birds = pivot(0, 2.35, 0, m.root);
     for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), new THREE.MeshBasicMaterial({ color: 0xffe040 })); b.position.set(Math.cos(i * 2.09) * 0.55, 0, Math.sin(i * 2.09) * 0.55); this.birds.add(b); }
   }
@@ -7827,9 +7867,10 @@ function tintOf(tex) {
 }
 const isBit = m => m.material.map && [TX.white, TX.cap, TX.coal, TX.carrot].includes(m.material.map);
 function bake(group) {
-  const by = new Map(); for (const m of [...group.children]) if (m.isMesh && !m.isInstancedMesh && !m.children.length) { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); let mt = m.material; if (isBit(m)) { const c = tintOf(mt.map), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); mt = vmat(TX.plain); } if (!by.has(mt)) by.set(mt, []); by.get(mt).push(g); group.remove(m); m.geometry.dispose(); }
+  const by = new Map(); for (const m of [...group.children]) if (m.isMesh && !m.isInstancedMesh && !m.children.length) { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && m.material.vertexColors)) g.deleteAttribute(k); let mt = m.material; if (isBit(m)) { const c = tintOf(mt.map), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); mt = vmat(TX.plain); } if (!by.has(mt)) by.set(mt, []); by.get(mt).push(g); group.remove(m); m.geometry.dispose(); }
   for (const [mt, list] of by) group.add(new THREE.Mesh(THREE.mergeGeometries(list), mt));
 }
+reggie.root.traverse(g => { if (g.isGroup) bake(g); });      // Reggie too: each joint becomes one or two pieces to draw instead of a dozen
 const angryFace = (parent, y, z, s) => { // white eyes under slanted brows: mad, never happy
   for (const k of [-1, 1]) { part(BOX(0.24 * s, 0.26 * s, 0.08 * s), TX.white, k * 0.2 * s, y, z, parent); part(BOX(0.1 * s, 0.13 * s, 0.06 * s), TX.cap, k * 0.16 * s, y - 0.03 * s, z + 0.05 * s, parent); part(BOX(0.36 * s, 0.1 * s, 0.12 * s), TX.cap, k * 0.21 * s, y + 0.17 * s, z + 0.05 * s, parent).rotation.z = k * 0.5; }
   const m = part(BOX(0.34 * s, 0.07 * s, 0.06 * s), TX.cap, 0, y - 0.32 * s, z + 0.08 * s, parent); for (const k of [-1, 1]) part(BOX(0.07 * s, 0.14 * s, 0.06 * s), TX.cap, k * 0.18 * s, y - 0.37 * s, z + 0.08 * s, parent); return m;
@@ -7868,7 +7909,7 @@ class Poop extends Enemy {
 class PottyMouth extends Enemy {
   constructor(x, y, z) {
     super(x, y, z); this.r = 1; this.h = 2.3; this.t = rand(0, 1); const root = this.model = new THREE.Group(), P = TX.porcelain; World.group.add(root);
-    part(CYL(0.55, 0.75, 0.7, 10), P, 0, 0.35, 0.1, root); part(CYL(0.95, 0.6, 0.6, 12), P, 0, 0.95, 0.2, root).scale.z = 1.15; part(BOX(1.7, 1.5, 0.6), P, 0, 1.7, -0.75, root); part(BOX(1.85, 0.16, 0.75), P, 0, 2.5, -0.75, root); part(BOX(0.35, 0.1, 0.1), TX.tin, -0.5, 2.1, -0.4, root);
+    part(loft([[0, 0.74, 0.74, 0.1], [0.1, 0.72, 0.74, 0.1], [0.3, 0.5, 0.55, 0.06], [0.6, 0.56, 0.64, 0.12], [0.95, 0.84, 0.98, 0.2], [1.17, 0.97, 1.12, 0.2], [1.25, 0.93, 1.08, 0.2]], 12, 'y'), P, 0, 0, 0, root); Soft.on = false; part(new THREE.CylinderGeometry(1.24, 1.13, 1.5, 4, 1).rotateY(0.7854).scale(0.97, 1, 0.36), P, 0, 1.7, -0.75, root); part(BOX(1.85, 0.16, 0.75), P, 0, 2.5, -0.75, root); Soft.on = true; part(BOX(0.35, 0.1, 0.1), TX.tin, -0.5, 2.1, -0.4, root);
     part(CYL(0.72, 0.72, 0.08, 12), TX.soup, 0, 1.24, 0.2, root).scale.z = 1.15; const lid = this.lid = pivot(0, 1.28, -0.5, root); part(CYL(0.98, 0.98, 0.12, 12), P, 0, 0.06, 0.75, lid).scale.z = 1.1;
     for (let i = -2; i <= 2; i++) part(CONE(0.11, 0.26, 4), TX.white, i * 0.27, 0, 1.55 - Math.abs(i) * 0.12, lid).rotation.x = Math.PI; angryFace(root, 0.9, 1.2, 0.95); bake(root); bake(lid);
   }
@@ -8931,7 +8972,8 @@ class Gull extends Enemy {                                        // circles, sc
   bump() { if (this.state === 'attack' && hurtPlayer(1, this.pos.x, this.pos.z)) { this.rest = 3; this.set('fly'); } }
 }
 
-function plowModel() {                                          // returns the machine and the bits of it that move
+function plowModel() { Soft.on = false; try { return plowParts(); } finally { Soft.on = true; } }      // machines keep their corners
+function plowParts() {                                          // returns the machine and the bits of it that move
   const top = new THREE.Group(), root = pivot(0, 0, 0, top); const Y = TX.dozer, T = TX.tire, S = TX.tin;
   for (const s of [-1, 1]) { part(BOX(1.5, 1.7, 7), T, s * 2.6, 1.1, 0, root); for (const e of [-1, 1]) { const w = part(CYL(0.95, 0.95, 1.6, 12), T, s * 2.6, 1.05, e * 3.4, root); w.rotation.z = 1.5708; } for (const q of [-2.6, -0.9, 0.9, 2.6]) { const w = part(CYL(0.6, 0.6, 1.75, 10), S, s * 2.6, 0.95, q, root); w.rotation.z = 1.5708; } for (let q = -3; q <= 3; q++) part(BOX(1.65, 0.2, 0.35), S, s * 2.6, 2, q, root); }
   part(BOX(4.4, 1.9, 6.4), Y, 0, 2.6, -0.1, root); part(BOX(4.6, 0.5, 6.6), TX.hazard, 0, 1.75, -0.1, root); part(BOX(3.8, 2, 2.6), Y, 0, 4.2, -2, root);
@@ -9363,9 +9405,9 @@ const panMat = new THREE.MeshBasicMaterial({ vertexColors: true }); panMat.userD
 class LineCook extends Enemy {
   constructor(x, z, a, b, y = 0) { // walks between a and b along z
     super(x, y, z); this.a = a; this.b = b; this.dir = 1; this.r = 0.75; this.h = 2.9; const T = this.model = new THREE.Group(), R = 0xd02a1c, B = this.body = pivot(0, 0, 0, T); T.scale.setScalar(0.95); this.legs = [];
-    for (const q of [-1, 1]) { const l = pivot(q * 0.35, 0.8, 0, T); bit(BOX(0.4, 0.8, 0.5), 0x2a2024, 0, -0.4, 0, l); melt(l); this.legs.push(l); bit(CONE(0.2, 0.75, 6), 0xf4e6c0, q * 0.55, 2.95, 0.1, B, 0, 0, -q * 0.4); }
-    bit(SPH(0.26), R, -0.95, 1.5, 0.2, B); bit(SPH(0.78, 10, 8), R, 0, 1.25, 0, B).scale.set(1, 1, 0.85); bit(BOX(1.05, 1.1, 0.2), 0xf6f0e4, 0, 1.15, 0.62, B); bit(SPH(0.72, 12, 9), R, 0, 2.35, 0, B); scowl(B, 2.45, 0.66, 1); bit(BOX(0.8, 0.14, 0.12), 0x3a0c08, 0, 2.02, 0.66, B); for (const q of [-0.25, 0, 0.25]) bit(CONE(0.07, 0.16, 4), 0xffffff, q, 2.02, 0.74, B, Math.PI); bit(CYL(0.5, 0.45, 0.5, 10), 0xf6f0e4, 0, 3.05, 0, B); bit(SPH(0.62, 10, 7), 0xf6f0e4, 0, 3.45, 0, B).scale.y = 0.65; melt(B);
-    const arm = this.arm = pivot(0.85, 1.7, 0.1, T); bit(BOX(0.26, 0.9, 0.26), R, 0.1, 0.4, 0, arm); bit(CYL(0.09, 0.09, 1.1, 6), 0x2a2628, 0.1, 1.2, 0.1, arm); bit(CYL(0.62, 0.5, 0.2, 12), 0x3a363c, 0.1, 2.1, 0.1, arm, 1.5708); fire(0.1, 1.95, 0.25, 0.5, arm); melt(arm); World.group.add(T);
+    for (const q of [-1, 1]) { const l = pivot(q * 0.35, 0.8, 0, T); bit(loft([[-0.8, 0.2, 0.3, 0.1], [-0.68, 0.22, 0.34, 0.1], [-0.55, 0.15, 0.18], [-0.1, 0.24, 0.27], [0.1, 0.16, 0.2]], 8, 'y'), 0x2a2024, 0, 0, 0, l); melt(l); this.legs.push(l); bit(CONE(0.2, 0.75, 6), 0xf4e6c0, q * 0.55, 2.95, 0.1, B, 0, 0, -q * 0.4); }
+    bit(loft([[-0.62, 0.17, 0.17], [-0.3, 0.13, 0.13], [0, 0.17, 0.17], [0.1, 0.1, 0.1]], 7, 'y'), R, -0.72, 1.72, 0.05, B, -0.35, 0, -0.5); bit(SPH(0.22), R, -1.05, 1.15, 0.27, B); bit(loft([[0.55, 0.45, 0.4], [0.72, 0.72, 0.6], [1.1, 0.86, 0.76, 0.05], [1.5, 0.72, 0.6], [1.85, 0.5, 0.42]], 10, 'y'), R, 0, 0, 0, B); bit(loft([[0.5, 0.5, 0.3, 0.38], [0.75, 0.6, 0.34, 0.44], [1.1, 0.64, 0.36, 0.5], [1.5, 0.42, 0.28, 0.4], [1.68, 0.3, 0.16, 0.36]], 9, 'y'), 0xf6f0e4, 0, 0, 0, B); bit(SPH(0.72, 12, 9), R, 0, 2.35, 0, B); scowl(B, 2.45, 0.66, 1); bit(BOX(0.8, 0.14, 0.12), 0x3a0c08, 0, 2.02, 0.66, B); for (const q of [-0.25, 0, 0.25]) bit(CONE(0.07, 0.16, 4), 0xffffff, q, 2.02, 0.74, B, Math.PI); bit(CYL(0.5, 0.45, 0.5, 10), 0xf6f0e4, 0, 3.05, 0, B); bit(SPH(0.62, 10, 7), 0xf6f0e4, 0, 3.45, 0, B).scale.y = 0.65; melt(B);
+    const arm = this.arm = pivot(0.85, 1.7, 0.1, T); bit(loft([[-0.1, 0.16, 0.16], [0.3, 0.17, 0.17], [0.75, 0.13, 0.13], [0.98, 0.17, 0.17], [1.08, 0.1, 0.1]], 8, 'y'), R, 0.1, 0, 0, arm); bit(CYL(0.09, 0.09, 1.1, 6), 0x2a2628, 0.1, 1.2, 0.1, arm); bit(CYL(0.62, 0.5, 0.2, 12), 0x3a363c, 0.1, 2.1, 0.1, arm, 1.5708); fire(0.1, 1.95, 0.25, 0.5, arm); melt(arm); World.group.add(T);
   }
   sees() { if (this.distToPlayer() > 19 || Math.abs(Player.pos.y - this.pos.y) > 4.5) return false; return rayBlocked(new V3(this.pos.x, this.pos.y + 2, this.pos.z), new V3(Player.pos.x, Player.pos.y + 0.9, Player.pos.z)) >= 1; }
   think(dt) {
@@ -10413,7 +10455,7 @@ function poseSkate(dt) {
 }
 // his everyday legs are one stiff piece each, so on the lid he gets a pair with knees: feet planted, hips free, knees worked out from the two
 const skLegs = new THREE.Group(); skLegs.visible = false; reggie.root.add(skLegs);
-const skLeg = [-1, 1].map(s => { const L = { s, thigh: new THREE.Group(), shin: new THREE.Group(), foot: new THREE.Group() }; part(CYL(0.13, 0.17, 0.36).rotateX(Math.PI / 2), TX.shorts, 0, 0, 0, L.thigh); part(CYL(0.085, 0.09, 0.34).rotateX(Math.PI / 2), TX.fur, 0, 0, 0, L.shin); part(SPH(0.135, 7, 5), TX.shorts, 0, 0, 0.17, L.thigh); part(BOX(0.28, 0.2, 0.44), TX.shoe, 0, 0.13, 0.07, L.foot); part(BOX(0.3, 0.07, 0.46), TX.sole, 0, 0.035, 0.07, L.foot); skLegs.add(L.thigh, L.shin, L.foot); return L; });
+const skLeg = [-1, 1].map(s => { const L = { s, thigh: new THREE.Group(), shin: new THREE.Group(), foot: new THREE.Group() }; part(loft([[-0.18, 0.15, 0.15], [0, 0.17, 0.17], [0.17, 0.14, 0.14], [0.21, 0.09, 0.09]], 8), TX.shorts, 0, 0, 0, L.thigh); part(loft([[-0.17, 0.09, 0.09], [0, 0.085, 0.085], [0.17, 0.085, 0.085]], 7), TX.fur, 0, 0, 0, L.shin); shoe(L.foot, 0, 0, 0); bake(L.foot); skLegs.add(L.thigh, L.shin, L.foot); return L; });
 const LV = { hip: new V3(), foot: new V3(), knee: new V3(), dir: new V3(), pole: new V3(), at: new V3() };
 function bendLegs(wide, tuck) {
   const b = reggie.body, yaw = b.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw), A = 0.33, B = 0.32, V = LV; for (const l of reggie.legs) l.visible = false; skLegs.visible = true;
@@ -11214,7 +11256,7 @@ class Bat extends Enemy {
   bump() { if (this.state === 'attack' && !overVoid()) hurtPlayer(1, this.pos.x, this.pos.z); }
 }
 Bat.skin = new THREE.MeshLambertMaterial({ color: 0x8a66bc, side: THREE.DoubleSide }); Bat.skin.userData.keep = true;
-class CaveRat extends SewerRat { constructor(x, z, y) { super(x, z, y); this.model.scale.setScalar(1.6); this.r = 0.6; for (const s of [-1, 1]) lit(SPH(0.075, 5, 4), 0xff3828, s * 0.09, 0.05, 0.17, this.parts.head); } }
+class CaveRat extends SewerRat { constructor(x, z, y) { super(x, z, y); this.model.scale.setScalar(1.6); this.r = 0.6; for (const s of [-1, 1]) lit(SPH(0.05, 7, 5), 0xff3828, s * 0.1, 0.06, 0.12, this.parts.head); } }
 
 /* ---------- the drowned crew ----------
    Two hits each. The captain hides behind his shield: go round him, or wait for the swing. The gunner lobs fire, and it can be whipped back. */
@@ -11222,16 +11264,16 @@ const fuse = g => { melt(g); for (const m of g.children) if (m.isMesh) m.userDat
 class Bones extends Enemy {
   constructor(x, y, z, gun) {
     super(x, y, z); this.gun = gun; this.hp = 2; this.guard = !gun; this.wait = 0; this.r = 0.6; this.h = 2.4; this.yaw = rand(0, 6); const root = this.model = new THREE.Group(), bone = 0xe8e4d0, dk = 0x140c14, g = this.body = pivot(0, 0, 0, root); World.group.add(root); root.scale.setScalar(1.08);
-    this.legs = [-1, 1].map(s => { const l = pivot(s * 0.2, 0.85, 0, g); bit(CYL(0.07, 0.07, 0.75, 6), bone, 0, -0.4, 0, l); bit(SPH(0.1, 6, 4), bone, 0, 0, 0, l); bit(BOX(0.2, 0.12, 0.38), gun ? 0x2a2440 : dk, 0, -0.78, 0.07, l); return fuse(l); });
-    const h = this.head = pivot(0, 2.05, 0.04, g); bit(SPH(0.33, 10, 8), bone, 0, 0.05, 0, h); this.jaw = pivot(0, -0.2, 0.05, h); bit(BOX(0.38, 0.2, 0.3), bone, 0, -0.04, 0.04, this.jaw); for (let i = -1; i < 2; i++) bit(BOX(0.03, 0.13, 0.02), dk, i * 0.1, -0.02, 0.2, this.jaw); fuse(this.jaw);
+    this.legs = [-1, 1].map(s => { const l = pivot(s * 0.2, 0.85, 0, g); bit(loft([[-0.72, 0.09, 0.09], [-0.62, 0.055, 0.055], [-0.42, 0.055, 0.055], [-0.36, 0.1, 0.1], [-0.28, 0.06, 0.06], [-0.06, 0.06, 0.06], [0.04, 0.11, 0.11]], 6, 'y'), bone, 0, 0, 0, l); bit(loft([[-0.14, 0.09, 0.07], [0.02, 0.12, 0.1, 0.02], [0.2, 0.12, 0.06, -0.02], [0.3, 0.07, 0.035, -0.04]], 7), gun ? 0x2a2440 : dk, 0, -0.77, 0, l); return fuse(l); });
+    const h = this.head = pivot(0, 2.05, 0.04, g); bit(loft([[-0.2, 0.17, 0.17, 0.09], [-0.1, 0.24, 0.24, 0.04], [0.06, 0.33, 0.33], [0.24, 0.3, 0.32, -0.02], [0.37, 0.13, 0.15, -0.02]], 10, 'y'), bone, 0, 0, 0, h); this.jaw = pivot(0, -0.2, 0.05, h); bit(soft(BOX(0.36, 0.2, 0.32)), bone, 0, -0.04, 0.04, this.jaw); for (let i = -1; i < 2; i++) bit(BOX(0.03, 0.13, 0.02), dk, i * 0.1, -0.02, 0.2, this.jaw); fuse(this.jaw);
     for (const s of [-1, 1]) { bit(SPH(0.11, 7, 5), dk, s * 0.14, 0.05, 0.26, h); if (gun || s < 0) lit(SPH(0.05, 6, 4), gun ? 0xff7a20 : 0x60e0ff, s * 0.14, 0.05, 0.36, h); }
     if (gun) { bit(new THREE.SphereGeometry(0.36, 10, 5, 0, 6.3, 0, 1.5), 0xb02a2a, 0, 0.1, -0.02, h); bit(CYL(0.365, 0.365, 0.09, 12), 0xb02a2a, 0, 0.14, -0.02, h); bit(CONE(0.1, 0.42, 4), 0xb02a2a, 0.34, 0.05, -0.22, h, 0, 0, 0.9); }
-    else { bit(CYL(0.34, 0.36, 0.24, 10), 0x2a2440, 0, 0.36, 0, h); for (const s of [-1, 1]) bit(BOX(1.15, 0.3, 0.1), 0x2a2440, 0, 0.42, s * 0.2, h); bit(BOX(1.15, 0.06, 0.12), 0xe0a830, 0, 0.57, 0.2, h); bit(SPH(0.09, 6, 4), bone, 0, 0.44, 0.28, h); bit(SPH(0.13, 7, 5), dk, 0.14, 0.05, 0.28, h); bit(BOX(0.72, 0.05, 0.02), dk, 0, 0.17, 0.31, h, 0, 0, -0.25); } fuse(h);
-    this.arms = [-1, 1].map(s => { const a = pivot(s * 0.42, 1.64, 0, g); bit(CYL(0.055, 0.055, 0.8, 6), bone, 0, -0.4, 0, a); bit(SPH(0.1, 6, 4), bone, 0, -0.82, 0, a); return a; });
+    else { bit(CYL(0.34, 0.36, 0.24, 10), 0x2a2440, 0, 0.36, 0, h); for (const s of [-1, 1]) bit(loft([[-0.62, 0.05, 0.05, 0.04], [-0.4, 0.07, 0.13], [0, 0.07, 0.24, 0.06], [0.4, 0.07, 0.13], [0.62, 0.05, 0.05, 0.04]], 7).rotateY(1.5708), 0x2a2440, 0, 0.42, s * 0.2, h); for (const q of [-1, 1]) bit(CYL(0.035, 0.035, 0.66, 5), 0xe0a830, q * 0.31, 0.59, 0.2, h, 0, 0, q * 1.16); bit(SPH(0.09, 6, 4), bone, 0, 0.44, 0.28, h); bit(SPH(0.13, 7, 5), dk, 0.14, 0.05, 0.28, h); bit(BOX(0.72, 0.05, 0.02), dk, 0, 0.17, 0.31, h, 0, 0, -0.25); } fuse(h);
+    this.arms = [-1, 1].map(s => { const a = pivot(s * 0.42, 1.64, 0, g); bit(loft([[-0.78, 0.07, 0.07], [-0.68, 0.045, 0.045], [-0.44, 0.045, 0.045], [-0.38, 0.085, 0.085], [-0.3, 0.05, 0.05], [-0.06, 0.05, 0.05], [0.05, 0.1, 0.1]], 6, 'y'), bone, 0, 0, 0, a); bit(SPH(0.1, 6, 4), bone, 0, -0.82, 0, a); return a; });
     if (gun) { this.coal = pivot(0, -1.1, 0, this.arms[1]); lit(SPH(0.3, 8, 6), 0xfff0a0, 0, 0, 0, this.coal); shine(0, 0, 0, 2.2, 0xff7a18, 0.9, this.coal); }
     else { const w = pivot(0, -0.85, 0, this.arms[1]); w.rotation.x = 1.75; bit(BOX(0.1, 1.25, 0.24), 0xc4ccd8, 0, 0.72, 0, w); bit(CONE(0.17, 0.35, 4), 0xc4ccd8, 0, 1.5, 0, w); bit(BOX(0.12, 0.1, 0.5), 0xe0a830, 0, 0.12, 0, w); const d = this.shield = pivot(0, -0.85, 0.05, this.arms[0]); d.rotation.x = 2.75; bit(CYL(0.66, 0.66, 0.1, 14), 0x8a5e34, 0, -0.05, 0, d); bit(new THREE.TorusGeometry(0.66, 0.07, 5, 16), 0xe0a830, 0, -0.05, 0, d, Math.PI / 2); bit(SPH(0.17, 8, 5), 0xe0a830, 0, -0.1, 0, d); fuse(d); }
     for (const a of this.arms) fuse(a);
-    bit(CYL(0.3, 0.24, 0.22, 8), gun ? 0xb02a2a : 0x2c4a90, 0, 0.92, 0, g); bit(CYL(0.07, 0.07, 0.75, 6), bone, 0, 1.3, -0.04, g); for (let i = 0; i < 3; i++) bit(new THREE.TorusGeometry(0.29 - i * 0.04, 0.05, 5, 10), bone, 0, 1.52 - i * 0.17, 0.02, g, Math.PI / 2); bit(BOX(0.75, 0.09, 0.12), bone, 0, 1.66, 0, g); fuse(g);
+    bit(CYL(0.3, 0.24, 0.22, 8), gun ? 0xb02a2a : 0x2c4a90, 0, 0.92, 0, g); bit(CYL(0.07, 0.07, 0.75, 6), bone, 0, 1.3, -0.04, g); for (let i = 0; i < 3; i++) bit(new THREE.TorusGeometry(0.29 - i * 0.04, 0.05, 5, 10), bone, 0, 1.52 - i * 0.17, 0.02, g, Math.PI / 2); bit(soft(BOX(0.84, 0.13, 0.17)), bone, 0, 1.66, 0, g); fuse(g);
   }
   center() { return new V3(this.pos.x, this.pos.y + 1.4, this.pos.z); }
   sees(d) { const P = Player; return d < 17 && Math.abs(P.pos.y - this.pos.y) < 4 && rayBlocked(this.center().add(new V3(0, 0.7, 0)), new V3(P.pos.x, P.pos.y + 1.1, P.pos.z)) >= 1; }

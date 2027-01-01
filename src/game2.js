@@ -1,7 +1,7 @@
 
 /* ================= REGGIE MODEL & ANIMATION ========================== */
 function part(geo, tex, x, y, z, parent) {
-  const m = new THREE.Mesh(geo, mat(tex)); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+  const m = new THREE.Mesh(soft(geo), mat(tex)); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
 }
 const pivot = (x, y, z, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
 const BOX = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -9,53 +9,58 @@ const CYL = (a, b, h, n = 7) => new THREE.CylinderGeometry(a, b, h, n);
 const SPH = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
 const CONE = (r, h, n = 5) => new THREE.ConeGeometry(r, h, n);
 
+function shoe(l, x, y, z) { // a fat skate shoe; y is the ground
+  part(loft([[-0.17, 0.08, 0.07, 0.02], [-0.11, 0.125, 0.115, 0.03], [0.03, 0.14, 0.12, 0.02], [0.17, 0.155, 0.085, -0.015], [0.28, 0.13, 0.065, -0.03], [0.33, 0.06, 0.035, -0.045]], 9), TX.shoe, x, y + 0.13, z, l);
+  part(loft([[-0.19, 0.08, 0.03], [-0.13, 0.14, 0.038], [0.1, 0.15, 0.038], [0.24, 0.16, 0.038], [0.33, 0.11, 0.036], [0.36, 0.05, 0.028]], 9), TX.sole, x, y + 0.038, z, l);
+  part(egg(0.075, 0.035, 0.1, 7, 5), TX.sole, x, y + 0.235, z + 0.06, l).rotation.x = 0.35;
+}
 function makeReggie() {
   const root = new THREE.Group();
   const body = pivot(0, 0.72, 0, root);                 // flips rotate around the hips
   const torso = pivot(0, 0, 0, body);
-  part(CYL(0.34, 0.4, 0.6, 8), TX.shirt, 0, 0.34, 0, torso);
-  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.2), new THREE.MeshLambertMaterial({ map: signTexture(['SK8', 'TRASH'], '#181818') }));
-  logo.position.set(0, 0.38, 0.385); torso.add(logo);
-  part(CYL(0.33, 0.35, 0.22, 8), TX.shorts, 0, -0.02, 0, body);
+  part(loft([[0, 0.34, 0.29], [0.05, 0.415, 0.355], [0.12, 0.4, 0.345], [0.3, 0.405, 0.345, 0.01], [0.48, 0.37, 0.3], [0.6, 0.27, 0.23], [0.68, 0.15, 0.15]], 10, 'y'), TX.shirt, 0, 0, 0, torso);
+  const logo = new THREE.Mesh((() => { const g = new THREE.PlaneGeometry(0.26, 0.19, 4, 1), v = g.attributes.position; for (let i = 0; i < v.count; i++) v.setZ(i, v.getX(i) ** 2 * -1.2); return g; })(), new THREE.MeshLambertMaterial({ map: signTexture(['SK8', 'TRASH'], '#181818') }));
+  logo.position.set(0, 0.34, 0.357); torso.add(logo);
+  part(loft([[-0.15, 0.3, 0.26], [-0.08, 0.36, 0.31], [0.05, 0.36, 0.31], [0.09, 0.3, 0.26]], 10, 'y'), TX.shorts, 0, 0, 0, body);
 
   const head = pivot(0, 0.86, 0, torso);
-  part(SPH(0.34, 10, 7), TX.fur, 0, 0, 0, head).scale.set(1.12, 0.95, 1);
+  part(loft([[-0.31, 0.12, 0.13, 0.02], [-0.24, 0.27, 0.25, 0.02], [-0.11, 0.4, 0.33, 0.01], [0.03, 0.41, 0.35], [0.17, 0.35, 0.32, -0.01], [0.28, 0.22, 0.22, -0.02], [0.33, 0.09, 0.09, -0.02]], 12, 'y'), TX.fur, 0, 0, 0, head);
   for (const s of [-1, 1]) {
-    const ear = part(CONE(0.14, 0.28, 4), TX.fur, s * 0.3, 0.28, -0.02, head); ear.rotation.z = -s * 0.45;
-    const inner = part(CONE(0.07, 0.17, 4), TX.furDark, s * 0.3, 0.27, 0.05, head); inner.rotation.z = -s * 0.45;
-    const patch = part(BOX(0.25, 0.17, 0.1), TX.furDark, s * 0.16, 0.04, 0.29, head); patch.rotation.z = -s * 0.28; patch.rotation.y = s * 0.3;
-    part(BOX(0.09, 0.09, 0.04), TX.white, s * 0.13, 0.06, 0.35, head);
-    part(BOX(0.045, 0.055, 0.04), TX.cap, s * 0.12, 0.055, 0.37, head);
-    const tuft = part(CONE(0.1, 0.22, 4), TX.white, s * 0.38, -0.12, 0.08, head); tuft.rotation.z = s * -2.1;
+    const ear = part(loft([[-0.06, 0.15, 0.07], [0.06, 0.14, 0.06], [0.19, 0.085, 0.045], [0.26, 0.025, 0.02]], 7, 'y'), TX.fur, s * 0.3, 0.25, -0.03, head); ear.rotation.z = -s * 0.42;
+    const inner = part(loft([[-0.02, 0.09, 0.03], [0.07, 0.085, 0.03], [0.18, 0.03, 0.02]], 6, 'y'), TX.furDark, s * 0.3, 0.25, 0.02, head); inner.rotation.z = -s * 0.42;
+    const brow = part(egg(0.17, 0.06, 0.07, 8, 5), TX.white, s * 0.18, 0.145, 0.275, head); brow.rotation.set(-0.2, s * 0.5, s * 0.16);
+    const patch = part(egg(0.185, 0.105, 0.09, 9, 6), TX.furDark, s * 0.18, 0.02, 0.27, head); patch.rotation.set(0, s * 0.5, -s * 0.28);
+    part(egg(0.068, 0.072, 0.04, 8, 5), TX.white, s * 0.135, 0.045, 0.35, head).rotation.y = s * 0.3;
+    part(egg(0.032, 0.042, 0.02, 6, 4), TX.cap, s * 0.125, 0.045, 0.388, head);
+    const lid = part(egg(0.08, 0.026, 0.045, 7, 4), TX.furDark, s * 0.14, 0.103, 0.352, head); lid.rotation.z = s * 0.3;      // half shut and up to something
+    for (const [y, l, a] of [[-0.06, 0.2, 1.95], [-0.15, 0.17, 2.3]]) { const t = part(loft([[0, 0.085, 0.05], [l * 0.5, 0.065, 0.04], [l, 0.012, 0.01]], 6, 'y'), TX.white, s * 0.33, y, 0.1, head); t.rotation.z = -s * a; }
   }
-  const muzzle = part(CONE(0.17, 0.3, 7), TX.white, 0, -0.11, 0.37, head); muzzle.rotation.x = Math.PI / 2;
-  part(SPH(0.07, 6, 4), TX.cap, 0, -0.1, 0.53, head);
-  // sideways snapback: crown plus flat brim turned 35 degrees
+  part(loft([[0.16, 0.22, 0.13, -0.11], [0.3, 0.17, 0.115, -0.115], [0.43, 0.105, 0.085, -0.105], [0.5, 0.05, 0.045, -0.095]], 9), TX.white, 0, 0, 0, head);
+  part(egg(0.075, 0.058, 0.06, 8, 6), TX.cap, 0, -0.055, 0.5, head);
+  part(egg(0.055, 0.01, 0.03, 7, 4), TX.cap, 0.03, -0.152, 0.45, head).rotation.set(0, 0.35, 0.25);      // the smirk
+  // sideways snapback: crown plus a curved brim turned 35 degrees
   const hat = pivot(0, 0.2, -0.02, head); hat.rotation.y = 0.61;
-  part(new THREE.SphereGeometry(0.31, 8, 4, 0, 6.283, 0, Math.PI / 2), TX.cap, 0, 0.03, 0, hat).scale.y = 0.85;
-  part(CYL(0.315, 0.315, 0.09), TX.cap, 0, 0.04, 0, hat);
-  part(BOX(0.36, 0.05, 0.3), TX.cap, 0, 0.02, 0.4, hat);
-  part(BOX(0.12, 0.08, 0.03), TX.sole, 0, 0.14, 0.285, hat);
+  part(loft([[-0.02, 0.33, 0.33], [0.06, 0.35, 0.35], [0.17, 0.3, 0.3], [0.25, 0.19, 0.19], [0.285, 0.05, 0.05]], 12, 'y'), TX.cap, 0, 0, 0, hat);
+  part(egg(0.035, 0.022, 0.035, 6, 4), TX.sole, 0, 0.29, 0, hat);
+  part(loft([[0.2, 0.25, 0.035, 0.05], [0.36, 0.24, 0.032, 0.045], [0.5, 0.17, 0.026, 0.02], [0.56, 0.06, 0.018, 0.005]], 10), TX.cap, 0, 0, 0, hat);
+  part(egg(0.095, 0.06, 0.03, 8, 5), TX.sole, 0, 0.145, 0.315, hat).rotation.x = -0.35;
 
   const arms = [], legs = [];
   for (const s of [-1, 1]) {
     const a = pivot(s * 0.41, 0.54, 0, torso); a.rotation.z = s * 0.25;
-    part(CYL(0.12, 0.14, 0.26), TX.shirt, 0, -0.1, 0, a);
-    part(CYL(0.08, 0.07, 0.3), TX.fur, 0, -0.33, 0, a);
-    part(SPH(0.11, 6, 5), TX.furDark, 0, -0.52, 0, a);
+    part(loft([[-0.27, 0.1, 0.1], [-0.25, 0.14, 0.14], [-0.1, 0.145, 0.145], [0.02, 0.125, 0.125], [0.08, 0.06, 0.06]], 8, 'y'), TX.shirt, 0, 0, 0, a);
+    part(loft([[-0.47, 0.065, 0.065], [-0.36, 0.085, 0.085], [-0.2, 0.08, 0.08]], 7, 'y'), TX.fur, 0, 0, 0, a);
+    part(egg(0.105, 0.125, 0.11, 8, 6), TX.furDark, 0, -0.54, 0.01, a); part(egg(0.045, 0.07, 0.045, 6, 5), TX.furDark, -s * 0.07, -0.51, 0.08, a).rotation.x = -0.5;
     arms.push(a);
     const l = pivot(s * 0.19, -0.06, 0, body);
-    part(CYL(0.16, 0.14, 0.3), TX.shorts, 0, -0.13, 0, l);
-    part(CYL(0.08, 0.08, 0.24), TX.fur, 0, -0.36, 0, l);
-    part(BOX(0.3, 0.2, 0.46), TX.shoe, 0, -0.54, 0.08, l);
-    part(BOX(0.32, 0.07, 0.48), TX.sole, 0, -0.635, 0.08, l);
-    legs.push(l);
+    part(loft([[-0.31, 0.12, 0.13], [-0.29, 0.17, 0.18], [-0.12, 0.17, 0.18], [0.05, 0.12, 0.13]], 8, 'y'), TX.shorts, 0, 0, 0, l);
+    part(loft([[-0.5, 0.085, 0.09], [-0.38, 0.075, 0.08], [-0.25, 0.09, 0.09]], 7, 'y'), TX.fur, 0, 0, 0, l);
+    shoe(l, 0, -0.68, 0); legs.push(l);
   }
-  const tail = []; let p = body;
+  const tail = []; let p = body; const fat = [0.09, 0.15, 0.195, 0.215, 0.205, 0.17, 0.115, 0.02];
   for (let i = 0; i < 7; i++) {
-    const seg = pivot(0, i ? 0 : 0.02, i ? -0.17 : -0.3, p);
-    const r = [0.11, 0.15, 0.18, 0.19, 0.17, 0.14, 0.1][i];
-    const m = part(CYL(r, r * 0.92, 0.2), i % 2 ? TX.furDark : TX.fur, 0, 0, -0.09, seg); m.rotation.x = Math.PI / 2;
+    const seg = pivot(0, i ? 0 : 0.02, i ? -0.17 : -0.3, p), a = fat[i], b = fat[i + 1];
+    part(loft([[-0.195, b * 0.94, b * 0.94], [-0.1, (a + b) / 2 * 1.06, (a + b) / 2 * 1.06], [0.01, a, a]], 9), i % 2 ? TX.furDark : TX.fur, 0, 0, 0, seg);
     tail.push(seg); p = seg;
   }
   root.scale.setScalar(1.02);
@@ -640,18 +645,21 @@ function land(mag) {
 /* ================== ENEMIES & PROJECTILES ============================ */
 function humanoid(shirt, legs, hat, scale) {
   const root = new THREE.Group(), body = pivot(0, 0.95, 0, root);
-  part(BOX(0.6, 0.72, 0.34), shirt, 0, 0.36, 0, body);
+  part(loft([[-0.02, 0.26, 0.17], [0.06, 0.31, 0.215, 0.02], [0.22, 0.32, 0.23, 0.035], [0.45, 0.31, 0.19], [0.62, 0.33, 0.165], [0.72, 0.22, 0.13], [0.79, 0.11, 0.1]], 10, 'y'), shirt, 0, 0, 0, body);      // a bit of a gut
   const head = pivot(0, 0.95, 0, body);
-  part(BOX(0.34, 0.38, 0.34), TX.skin, 0, 0, 0, head);
-  for (const s of [-1, 1]) part(BOX(0.06, 0.05, 0.02), TX.cap, s * 0.08, 0.02, 0.18, head);
-  part(BOX(0.2, 0.05, 0.02), TX.boot, 0, -0.11, 0.18, head);
-  part(BOX(0.38, 0.16, 0.38), hat, 0, 0.24, 0, head); part(BOX(0.36, 0.04, 0.22), hat, 0, 0.18, 0.28, head);
-  part(BOX(0.22, 0.14, 0.02), TX.white, 0, 0.25, 0.2, head);
+  part(loft([[-0.24, 0.08, 0.08, 0.02], [-0.19, 0.14, 0.14, 0.03], [-0.08, 0.175, 0.175, 0.01], [0.06, 0.18, 0.185], [0.18, 0.17, 0.18], [0.26, 0.09, 0.1]], 10, 'y'), TX.skin, 0, 0, 0, head);
+  part(egg(0.045, 0.05, 0.06, 7, 5), TX.skin, 0, -0.03, 0.195, head);
+  for (const s of [-1, 1]) { part(egg(0.045, 0.045, 0.025, 7, 5), TX.white, s * 0.075, 0.035, 0.165, head); part(egg(0.02, 0.025, 0.015, 6, 4), TX.cap, s * 0.07, 0.03, 0.188, head); part(egg(0.065, 0.018, 0.025, 6, 4), TX.boot, s * 0.08, 0.085, 0.175, head).rotation.z = s * 0.3; part(egg(0.03, 0.055, 0.035, 6, 4), TX.skin, s * 0.185, 0, 0, head); }
+  part(loft([[-0.42, 0.03, 0.03, 0.15], [-0.33, 0.11, 0.08, 0.13], [-0.2, 0.18, 0.15, 0.07], [-0.1, 0.195, 0.165, 0.045], [-0.03, 0.19, 0.12, 0.02]], 9, 'y'), TX.bark, 0, 0, 0, head); part(egg(0.05, 0.016, 0.02, 6, 4), TX.cap, 0, -0.13, 0.208, head);      // a bird could live in that beard
+  part(loft([[0.11, 0.2, 0.21], [0.26, 0.2, 0.21, 0.01], [0.37, 0.17, 0.16, 0.02], [0.4, 0.06, 0.06, 0.02]], 10, 'y'), hat, 0, 0, 0, head); part(loft([[0.12, 0.17, 0.02, 0.14], [0.3, 0.18, 0.02, 0.14], [0.42, 0.15, 0.015, 0.125]], 8), hat, 0, 0, 0, head);      // tall foam trucker hat
+  for (const q of [-1, 0, 1]) part(egg(0.05, 0.12, 0.05, 6, 4), TX.bark, q * 0.1, -0.08 - (q ? 0 : 0.06), -0.17, head);
   const arms = [], lg = [];
   for (const s of [-1, 1]) {
-    const a = pivot(s * 0.4, 0.66, 0, body); part(BOX(0.18, 0.4, 0.2), shirt, 0, -0.16, 0, a); part(BOX(0.13, 0.3, 0.14), TX.skin, 0, -0.5, 0, a); arms.push(a);
-    const l = pivot(s * 0.17, 0, 0, body); part(BOX(0.24, 0.82, 0.26), legs, 0, -0.41, 0, l); part(BOX(0.27, 0.16, 0.42), TX.boot, 0, -0.87, 0.07, l); lg.push(l);
+    const a = pivot(s * 0.4, 0.66, 0, body); part(loft([[-0.38, 0.085, 0.09], [-0.34, 0.105, 0.11], [-0.12, 0.115, 0.12], [0.02, 0.11, 0.115], [0.08, 0.05, 0.06]], 8, 'y'), shirt, 0, 0, 0, a); part(loft([[-0.58, 0.055, 0.06], [-0.45, 0.08, 0.08], [-0.34, 0.07, 0.07]], 7, 'y'), TX.skin, 0, 0, 0, a); part(egg(0.07, 0.085, 0.08, 7, 5), TX.skin, 0, -0.62, 0.01, a); arms.push(a);
+    const l = pivot(s * 0.17, 0, 0, body); part(loft([[-0.82, 0.1, 0.11], [-0.78, 0.125, 0.135], [-0.42, 0.11, 0.12], [-0.1, 0.145, 0.15], [0.04, 0.12, 0.13]], 8, 'y'), legs, 0, 0, 0, l);
+    part(loft([[-0.14, 0.09, 0.06], [-0.05, 0.12, 0.09, 0.01], [0.12, 0.125, 0.075, -0.01], [0.26, 0.09, 0.045, -0.03]], 8), TX.boot, 0, -0.86, 0.02, l); lg.push(l);
   }
+  for (const g of [body, head, ...arms, ...lg]) bake(g);
   root.scale.setScalar(scale);
   return { root, body, head, arms, legs: lg };
 }
@@ -729,7 +737,7 @@ class Enemy {
 class Plinker extends Enemy {
   constructor(x, y, z, a, b) {
     super(x, y, z); this.a = a; this.b = b; this.dir = 1; this.r = 0.45; this.h = 2.15; this.target = new V3();
-    const m = humanoid(TX.flannel, TX.denim, TX.sole, 1); this.parts = m; this.model = m.root; World.group.add(m.root);
+    const m = humanoid(TX.flannel, TX.denim, TX.lawn, 1); this.parts = m; this.model = m.root; World.group.add(m.root);
     const rifle = new THREE.Group(); part(BOX(0.1, 0.12, 0.5), TX.wood, 0, 0, -0.05, rifle); part(BOX(0.05, 0.05, 0.85), TX.tire, 0, 0.05, 0.55, rifle);
     rifle.position.set(0.22, 0.45, 0.35); m.body.add(rifle); this.rifle = rifle;
     this.line = new THREE.Mesh(BOX(0.05, 0.05, 1), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.75 }));
@@ -773,17 +781,21 @@ function pushAway(p, from, min) { const dx = p.x - from.x, dz = p.z - from.z, d 
 
 function quadruped(fur, size, isCat) {
   const root = new THREE.Group(), body = pivot(0, 0.42, 0, root);
-  part(BOX(0.42, 0.36, 0.8), fur, 0, 0, 0, body);
-  const head = pivot(0, 0.2, 0.48, body);
-  part(BOX(0.36, 0.3, 0.3), fur, 0, 0, 0, head);
-  for (const s of [-1, 1]) {
-    part(isCat ? CONE(0.09, 0.18, 4) : SPH(0.11, 6, 4), isCat ? fur : TX.pink, s * 0.14, 0.2, 0, head);
-    const e = new THREE.Mesh(BOX(0.08, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: isCat ? 0xc8ff40 : 0xff3020 })); e.position.set(s * 0.09, 0.03, 0.16); head.add(e);
+  const skin = isCat ? fur : TX.pink, head = pivot(0, 0.2, 0.48, body), legs = [], tail = pivot(0, 0.08, -0.4, body), eye = (x, y, z, a, b) => { const e = new THREE.Mesh(egg(a, b, 0.03, 6, 4), mat(TX.plain, isCat ? 0xc8ff40 : 0xff3020, { emissive: isCat ? 0x9ad020 : 0xe01808 })); e.position.set(x, y, z); head.add(e); return e; };
+  if (isCat) {
+    part(loft([[-0.45, 0.07, 0.07, 0.04], [-0.38, 0.17, 0.17, 0.02], [-0.15, 0.2, 0.19], [0.1, 0.19, 0.19, 0.01], [0.28, 0.19, 0.2, 0.03], [0.4, 0.13, 0.15, 0.09], [0.48, 0.08, 0.09, 0.13]], 9), fur, 0, 0, 0, body);
+    part(egg(0.215, 0.185, 0.185, 9, 6), fur, 0, 0.02, 0, head); for (const s of [-1, 1]) { part(egg(0.075, 0.055, 0.06, 6, 4), TX.white, s * 0.05, -0.06, 0.165, head); part(loft([[-0.05, 0.085, 0.045], [0.06, 0.06, 0.03], [0.17, 0.012, 0.01]], 6, 'y'), fur, s * 0.13, 0.17, -0.01, head).rotation.z = -s * 0.2; part(loft([[-0.02, 0.05, 0.02], [0.11, 0.015, 0.01]], 6, 'y'), TX.pink, s * 0.13, 0.17, 0.025, head).rotation.z = -s * 0.2; eye(s * 0.09, 0.045, 0.16, 0.055, 0.04).rotation.z = s * 0.35; part(egg(0.012, 0.036, 0.012, 5, 4), TX.cap, s * 0.088, 0.045, 0.19, head); }
+    part(egg(0.03, 0.022, 0.025, 6, 4), TX.pink, 0, -0.025, 0.215, head);
+    part(loft([[0.02, 0.05, 0.05], [-0.1, 0.05, 0.05, 0.06], [-0.2, 0.048, 0.048, 0.22], [-0.24, 0.05, 0.05, 0.4], [-0.33, 0.045, 0.045, 0.54], [-0.4, 0.02, 0.02, 0.56]].reverse(), 7), fur, 0, 0, 0, tail);
+  } else {
+    // one mean, hunched piece from rump to shoulders
+    part(loft([[-0.5, 0.09, 0.09, 0.02], [-0.36, 0.225, 0.22, 0.01], [-0.1, 0.255, 0.265, 0.05], [0.2, 0.2, 0.21, 0.07], [0.46, 0.11, 0.12, 0.15]], 8), fur, 0, 0, 0, body);
+    part(loft([[-0.14, 0.11, 0.11, 0.01], [-0.02, 0.18, 0.16, 0.02], [0.14, 0.13, 0.115, -0.02], [0.37, 0.04, 0.035, -0.07]], 8), fur, 0, 0, 0, head);
+    part(egg(0.045, 0.038, 0.035, 5, 4), TX.pink, 0, -0.05, 0.385, head); for (const s of [-1, 1]) { const ear = (k, tex, z) => { const m = part(new THREE.CircleGeometry(k, 8).scale(1, 1.1, 1), tex, s * 0.165, 0.19, z, head); m.rotation.y = s * 0.35 + (z < -0.02 ? 3.14159 : 0); }; ear(0.12, fur, -0.03); ear(0.12, TX.pink, -0.012); eye(s * 0.1, 0.06, 0.115, 0.045, 0.045); part(egg(0.075, 0.024, 0.035, 4, 3), TX.furDark, s * 0.1, 0.11, 0.125, head).rotation.z = s * 0.5; part(CONE(0.018, 0.1, 3), TX.white, s * 0.02, -0.14, 0.34, head).rotation.x = 3.14159; }
+    part(loft([[-0.78, 0.008, 0.008, 0.1], [-0.52, 0.025, 0.025, -0.03], [-0.24, 0.042, 0.042, -0.08], [0.02, 0.06, 0.06]], 5), TX.pink, 0, 0, 0, tail);
   }
-  if (!isCat) { const n = part(CONE(0.11, 0.24, 6), fur, 0, -0.06, 0.24, head); n.rotation.x = Math.PI / 2; }
-  const legs = [];
-  for (const x of [-0.15, 0.15]) for (const z of [-0.28, 0.28]) { const l = pivot(x, -0.1, z, body); part(BOX(0.11, 0.34, 0.11), fur, 0, -0.16, 0, l); legs.push(l); }
-  const tail = pivot(0, 0.08, -0.4, body); const t = part(CYL(0.045, 0.06, 0.7, 5), isCat ? fur : TX.pink, 0, isCat ? 0.26 : 0, -0.22, tail); t.rotation.x = isCat ? -0.7 : -1.5;
+  for (const x of [-0.15, 0.15]) for (const z of [-0.28, 0.28]) { const l = pivot(x, -0.1, z, body), k = z < 0 && !isCat ? 1.35 : 1; part(loft([[-0.3, 0.042, 0.045], [-0.17, 0.045, 0.05], [-0.04, 0.065 * k, 0.085 * k], [0.08, 0.035, 0.045]], 6, 'y'), fur, 0, 0, 0, l); part(egg(0.055, 0.035, 0.085, 5, 4), skin, 0, -0.292, 0.035, l); bake(l); legs.push(l); }
+  bake(body); bake(head);
   root.scale.setScalar(size);
   return { root, body, head, legs, tail };
 }
@@ -816,10 +828,10 @@ class Critter extends Enemy {
 class Bruiser extends Enemy {
   constructor(x, y, z) {
     super(x, y, z); this.r = 0.85; this.h = 2.7; this.hp = 3; this.invuln = 0;
-    const m = humanoid(TX.flannel, TX.denim, TX.denim, 1.35); this.parts = m; this.model = m.root; World.group.add(m.root);
+    const m = humanoid(TX.flannel, TX.denim, TX.furDark, 1.35); this.parts = m; this.model = m.root; World.group.add(m.root);
     m.body.scale.set(1.45, 1, 1.45); m.head.scale.set(0.75, 1, 0.75);
-    part(BOX(0.64, 0.42, 0.06), TX.denim, 0, 0.22, 0.18, m.body);
-    for (const s of [-1, 1]) part(BOX(0.09, 0.4, 0.04), TX.denim, s * 0.2, 0.6, 0.18, m.body);
+    part(loft([[-0.04, 0.29, 0.19], [0.06, 0.325, 0.23, 0.02], [0.2, 0.335, 0.245, 0.035], [0.26, 0.33, 0.235, 0.03]], 10, 'y'), TX.denim, 0, 0, 0, m.body); part(loft([[0.2, 0.2, 0.06, 0.2], [0.34, 0.19, 0.05, 0.19], [0.5, 0.17, 0.04, 0.165], [0.53, 0.14, 0.02, 0.16]], 8, 'y'), TX.denim, 0, 0, 0, m.body);
+    for (const s of [-1, 1]) { const b = part(loft([[0.48, 0.035, 0.02, 0.185], [0.66, 0.035, 0.02, 0.15], [0.76, 0.035, 0.02, 0.06], [0.72, 0.035, 0.02, -0.12]].slice(0, 3), 5, 'y'), TX.denim, s * 0.14, 0, 0.005, m.body); part(egg(0.03, 0.03, 0.02, 5, 4), TX.cheese, s * 0.14, 0.49, 0.212, m.body); }
     this.birds = pivot(0, 2.35, 0, m.root);
     for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), new THREE.MeshBasicMaterial({ color: 0xffe040 })); b.position.set(Math.cos(i * 2.09) * 0.55, 0, Math.sin(i * 2.09) * 0.55); this.birds.add(b); }
   }

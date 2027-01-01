@@ -335,9 +335,10 @@ function tintOf(tex) {
 }
 const isBit = m => m.material.map && [TX.white, TX.cap, TX.coal, TX.carrot].includes(m.material.map);
 function bake(group) {
-  const by = new Map(); for (const m of [...group.children]) if (m.isMesh && !m.isInstancedMesh && !m.children.length) { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); let mt = m.material; if (isBit(m)) { const c = tintOf(mt.map), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); mt = vmat(TX.plain); } if (!by.has(mt)) by.set(mt, []); by.get(mt).push(g); group.remove(m); m.geometry.dispose(); }
+  const by = new Map(); for (const m of [...group.children]) if (m.isMesh && !m.isInstancedMesh && !m.children.length) { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && m.material.vertexColors)) g.deleteAttribute(k); let mt = m.material; if (isBit(m)) { const c = tintOf(mt.map), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); mt = vmat(TX.plain); } if (!by.has(mt)) by.set(mt, []); by.get(mt).push(g); group.remove(m); m.geometry.dispose(); }
   for (const [mt, list] of by) group.add(new THREE.Mesh(THREE.mergeGeometries(list), mt));
 }
+reggie.root.traverse(g => { if (g.isGroup) bake(g); });      // Reggie too: each joint becomes one or two pieces to draw instead of a dozen
 const angryFace = (parent, y, z, s) => { // white eyes under slanted brows: mad, never happy
   for (const k of [-1, 1]) { part(BOX(0.24 * s, 0.26 * s, 0.08 * s), TX.white, k * 0.2 * s, y, z, parent); part(BOX(0.1 * s, 0.13 * s, 0.06 * s), TX.cap, k * 0.16 * s, y - 0.03 * s, z + 0.05 * s, parent); part(BOX(0.36 * s, 0.1 * s, 0.12 * s), TX.cap, k * 0.21 * s, y + 0.17 * s, z + 0.05 * s, parent).rotation.z = k * 0.5; }
   const m = part(BOX(0.34 * s, 0.07 * s, 0.06 * s), TX.cap, 0, y - 0.32 * s, z + 0.08 * s, parent); for (const k of [-1, 1]) part(BOX(0.07 * s, 0.14 * s, 0.06 * s), TX.cap, k * 0.18 * s, y - 0.37 * s, z + 0.08 * s, parent); return m;
@@ -376,7 +377,7 @@ class Poop extends Enemy {
 class PottyMouth extends Enemy {
   constructor(x, y, z) {
     super(x, y, z); this.r = 1; this.h = 2.3; this.t = rand(0, 1); const root = this.model = new THREE.Group(), P = TX.porcelain; World.group.add(root);
-    part(CYL(0.55, 0.75, 0.7, 10), P, 0, 0.35, 0.1, root); part(CYL(0.95, 0.6, 0.6, 12), P, 0, 0.95, 0.2, root).scale.z = 1.15; part(BOX(1.7, 1.5, 0.6), P, 0, 1.7, -0.75, root); part(BOX(1.85, 0.16, 0.75), P, 0, 2.5, -0.75, root); part(BOX(0.35, 0.1, 0.1), TX.tin, -0.5, 2.1, -0.4, root);
+    part(loft([[0, 0.74, 0.74, 0.1], [0.1, 0.72, 0.74, 0.1], [0.3, 0.5, 0.55, 0.06], [0.6, 0.56, 0.64, 0.12], [0.95, 0.84, 0.98, 0.2], [1.17, 0.97, 1.12, 0.2], [1.25, 0.93, 1.08, 0.2]], 12, 'y'), P, 0, 0, 0, root); Soft.on = false; part(new THREE.CylinderGeometry(1.24, 1.13, 1.5, 4, 1).rotateY(0.7854).scale(0.97, 1, 0.36), P, 0, 1.7, -0.75, root); part(BOX(1.85, 0.16, 0.75), P, 0, 2.5, -0.75, root); Soft.on = true; part(BOX(0.35, 0.1, 0.1), TX.tin, -0.5, 2.1, -0.4, root);
     part(CYL(0.72, 0.72, 0.08, 12), TX.soup, 0, 1.24, 0.2, root).scale.z = 1.15; const lid = this.lid = pivot(0, 1.28, -0.5, root); part(CYL(0.98, 0.98, 0.12, 12), P, 0, 0.06, 0.75, lid).scale.z = 1.1;
     for (let i = -2; i <= 2; i++) part(CONE(0.11, 0.26, 4), TX.white, i * 0.27, 0, 1.55 - Math.abs(i) * 0.12, lid).rotation.x = Math.PI; angryFace(root, 0.9, 1.2, 0.95); bake(root); bake(lid);
   }

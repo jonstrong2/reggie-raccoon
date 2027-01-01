@@ -244,7 +244,7 @@ function poseSkate(dt) {
 }
 // his everyday legs are one stiff piece each, so on the lid he gets a pair with knees: feet planted, hips free, knees worked out from the two
 const skLegs = new THREE.Group(); skLegs.visible = false; reggie.root.add(skLegs);
-const skLeg = [-1, 1].map(s => { const L = { s, thigh: new THREE.Group(), shin: new THREE.Group(), foot: new THREE.Group() }; part(CYL(0.13, 0.17, 0.36).rotateX(Math.PI / 2), TX.shorts, 0, 0, 0, L.thigh); part(CYL(0.085, 0.09, 0.34).rotateX(Math.PI / 2), TX.fur, 0, 0, 0, L.shin); part(SPH(0.135, 7, 5), TX.shorts, 0, 0, 0.17, L.thigh); part(BOX(0.28, 0.2, 0.44), TX.shoe, 0, 0.13, 0.07, L.foot); part(BOX(0.3, 0.07, 0.46), TX.sole, 0, 0.035, 0.07, L.foot); skLegs.add(L.thigh, L.shin, L.foot); return L; });
+const skLeg = [-1, 1].map(s => { const L = { s, thigh: new THREE.Group(), shin: new THREE.Group(), foot: new THREE.Group() }; part(loft([[-0.18, 0.15, 0.15], [0, 0.17, 0.17], [0.17, 0.14, 0.14], [0.21, 0.09, 0.09]], 8), TX.shorts, 0, 0, 0, L.thigh); part(loft([[-0.17, 0.09, 0.09], [0, 0.085, 0.085], [0.17, 0.085, 0.085]], 7), TX.fur, 0, 0, 0, L.shin); shoe(L.foot, 0, 0, 0); bake(L.foot); skLegs.add(L.thigh, L.shin, L.foot); return L; });
 const LV = { hip: new V3(), foot: new V3(), knee: new V3(), dir: new V3(), pole: new V3(), at: new V3() };
 function bendLegs(wide, tuck) {
   const b = reggie.body, yaw = b.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw), A = 0.33, B = 0.32, V = LV; for (const l of reggie.legs) l.visible = false; skLegs.visible = true;

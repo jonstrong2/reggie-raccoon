@@ -151,7 +151,8 @@ class Gull extends Enemy {                                        // circles, sc
   bump() { if (this.state === 'attack' && hurtPlayer(1, this.pos.x, this.pos.z)) { this.rest = 3; this.set('fly'); } }
 }
 
-function plowModel() {                                          // returns the machine and the bits of it that move
+function plowModel() { Soft.on = false; try { return plowParts(); } finally { Soft.on = true; } }      // machines keep their corners
+function plowParts() {                                          // returns the machine and the bits of it that move
   const top = new THREE.Group(), root = pivot(0, 0, 0, top); const Y = TX.dozer, T = TX.tire, S = TX.tin;
   for (const s of [-1, 1]) { part(BOX(1.5, 1.7, 7), T, s * 2.6, 1.1, 0, root); for (const e of [-1, 1]) { const w = part(CYL(0.95, 0.95, 1.6, 12), T, s * 2.6, 1.05, e * 3.4, root); w.rotation.z = 1.5708; } for (const q of [-2.6, -0.9, 0.9, 2.6]) { const w = part(CYL(0.6, 0.6, 1.75, 10), S, s * 2.6, 0.95, q, root); w.rotation.z = 1.5708; } for (let q = -3; q <= 3; q++) part(BOX(1.65, 0.2, 0.35), S, s * 2.6, 2, q, root); }
   part(BOX(4.4, 1.9, 6.4), Y, 0, 2.6, -0.1, root); part(BOX(4.6, 0.5, 6.6), TX.hazard, 0, 1.75, -0.1, root); part(BOX(3.8, 2, 2.6), Y, 0, 4.2, -2, root);
