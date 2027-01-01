@@ -73,7 +73,7 @@ const Opener = {
   },
   dust(x, y, z, c, n, v) { const k = World.effects.length; puff(x, y, z, c, n, v); for (const e of World.effects.slice(k)) e.m.scale.setScalar(0.3 + Math.random() * 0.4); },
   puffs(dt) { World.effects = World.effects.filter(e => { e.life -= dt; if (!e.ring) { e.v.y -= e.gravity * dt; e.m.position.addScaledVector(e.v, dt); } if (e.life <= 0) { World.group.remove(e.m); return false; } return true; }); },
-  words(t) { let s = ''; for (const k in CUE.voice) { const v = CUE.voice[k]; if (t >= v.t - 0.05 && t < v.t + v.d + 0.35) s = v.say; } if (s !== this.line) { this.line = s; $('opener').querySelector('p').textContent = s; } },
+  words(t) { let s = ''; for (const k in CUE.voice) { const v = CUE.voice[k]; if (v.say && t >= v.t - 0.05 && t < v.t + v.d + 0.35) s = v.say; } if (s !== this.line) { this.line = s; $('opener').querySelector('p').textContent = s; } },
   loud(who, t) { let k = 0; for (const id in CUE.voice) if (id[0] === who) { const v = CUE.voice[id], i = (t - v.t) * 30; if (i >= 0 && i < v.env.length - 1) k = lerp(+v.env[i | 0], +v.env[(i | 0) + 1], i % 1) / 9; } return k; },
   once(name, t, at) { if (t >= at && !this.done[name]) { this.done[name] = true; return true; } return false; },
 
