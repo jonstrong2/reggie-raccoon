@@ -1156,7 +1156,7 @@ const Game = {
       });
     }
     where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : buildLevel();
-    if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
+    wandCans(where); if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     $('boss').style.display = 'none'; Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
@@ -1247,7 +1247,7 @@ const Game = {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
-      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv !== 8 && starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
+      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open in every level now.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');

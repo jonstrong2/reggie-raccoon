@@ -79,6 +79,21 @@ function keepAbove() {
 /* ---------- a can with an item in it wears that item's colour, so he can spot it from down the street ---------- */
 const CAN_TINT = Object.fromEntries(Object.entries({ lid: 0xffb400, jet: 0xff3c14, wand: 0x2a8cff, rabid: 0x58f010 }).map(([k, c]) => [k, { c: new THREE.Color(c), body: new THREE.MeshLambertMaterial({ map: TX.tin, color: c }), halo: new THREE.SpriteMaterial({ map: haloTex, color: c, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }) }]));
 function paintCan(can, kind) { const t = CAN_TINT[kind], [body, lid, glow] = can.g.children; body.material = lid.children[0].material = t.body; glow.material = t.halo; can.halo = glow; }
+// Two of each level's own cans hold a wand. They stay chained shut until Mama in the basement is beaten.
+const WAND_CANS = { level: [[6, 56], [-14, -54]], sewer: [[13.7, 13.9], [-87, -24]], snow: [[32, 118], [-11.9, -139.1]], dump: [[-8.6, -35.7], [-92, -56]], diner: [[28, 146], [24, -170]], bay: [[-24, 88], [96, 52]], cave: [[-46.8, 9.2, 32], [0, -32, 16]] };
+const wandDull = new THREE.MeshLambertMaterial({ map: TX.tin, color: 0x3c6a9c });
+function wandCans(where) {
+  const W = World; for (const [x, z, y] of WAND_CANS[where] || []) {
+    const can = W.cans.find(c => Math.hypot(c.x - x, c.z - z) < 1 && (y === undefined || Math.abs(c.y - y) < 1)); if (!can) continue;
+    paintCan(can, 'wand'); (W.items = W.items || []).push({ can, kind: 'wand', drop: null, refill: false, refills: 0 }); if (W.trickCaps === undefined) { W.trickCaps = 0; W.trickLife = false; } if (!stars[CE.lid]) chainUp(can);
+  }
+}
+function chainUp(can) { // two loops of chain and a padlock
+  const g = new THREE.Group(), link = new THREE.TorusGeometry(0.13, 0.04, 4, 7); can.locked = true; can.halo.visible = false; can.g.children[0].material = can.g.children[1].children[0].material = wandDull; can.g.children[1].rotation.z = 0; can.g.children[1].position.set(0, 1.25, 0);
+  for (const s of [-1, 1]) for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283, y = 0.66 + Math.sin(a) * s * 0.36, r = 0.63 + (y - 0.66) * 0.09; bit(link.clone(), 0xb4bcc6, Math.cos(a) * r, y, Math.sin(a) * r, g, i % 2 ? 1.57 : 0, -a + 1.57, s * 0.5); }
+  for (const a of [0, Math.PI]) { const q = nest(Math.cos(a) * 0.74, 0.55, Math.sin(a) * 0.74, Math.PI / 2 - a, g); bit(BOX(0.36, 0.32, 0.14), 0xe8b020, 0, -0.1, 0, q); bit(new THREE.TorusGeometry(0.12, 0.035, 5, 10, Math.PI), 0xc4ccd6, 0, 0.06, 0, q); bit(BOX(0.07, 0.12, 0.03), 0x201810, 0, -0.1, 0.08, q); } link.dispose(); melt(g); can.g.add(g);
+}
+function rattle(c) { if (Game.time - (c.rattled || -9) < 0.6) return; c.rattled = Game.time; Sound.plink(); Sound.noise(0.22, 3200, 0.35); puff(c.x, c.y + 0.9, c.z, 0xffe9a0, 5, 4); HUD.toast('Chained shut. Something in a basement on your street has the key.', 3); }
 function glowCans(t) {
   const s = Math.sin(t * 3.4); for (const k in CAN_TINT) { const q = CAN_TINT[k]; q.body.emissive.copy(q.c).multiplyScalar(0.34 + s * 0.12); q.halo.opacity = 0.62 + s * 0.2; }
   for (const it of World.items || []) if (it.can.live) it.can.halo.scale.setScalar(clamp(Math.hypot(it.can.x - Player.pos.x, it.can.z - Player.pos.z) * 0.13, 3.2, 7));      // grows with distance, so far away it is still a dot of colour

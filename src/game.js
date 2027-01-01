@@ -717,7 +717,7 @@ function addCan(x, z, y) {
   World.cans.push({ x, y, z, g, solid, live: true });
 }
 function breakCan(c) {
-  if (!c.live) return;
+  if (!c.live) return; if (c.locked) { rattle(c); return; }
   c.live = false; World.group.remove(c.g);
   World.solids.splice(World.solids.indexOf(c.solid), 1);
   Sound.crash(); puff(c.x, c.y + 0.9, c.z, 0xd0d6dc, 12, 5);
