@@ -155,7 +155,7 @@ function pollInput() {
     if (edge(9)) { Input.pressed.pause = true; Input.pressed.start = true; }
     if (edge(0)) Input.pressed.start = true;
     if (edge(8)) Input.pressed[Player.sk ? 'drop' : 'fps'] = true;
-    Input.prevPad = b;
+    Cheat.pad(b, edge, lx, ly); Input.prevPad = b;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
   Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab; Input.grindHeld = rail;

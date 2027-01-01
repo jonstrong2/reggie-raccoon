@@ -4693,7 +4693,7 @@ function pollInput() {
     if (edge(9)) { Input.pressed.pause = true; Input.pressed.start = true; }
     if (edge(0)) Input.pressed.start = true;
     if (edge(8)) Input.pressed[Player.sk ? 'drop' : 'fps'] = true;
-    Input.prevPad = b;
+    Cheat.pad(b, edge, lx, ly); Input.prevPad = b;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
   Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab; Input.grindHeld = rail;
@@ -7447,7 +7447,7 @@ function spin(dt) {
   for (const c of World.caps) if (c.live) c.m.rotation.y += dt * 4;
   drawCaps(px, pz);
   for (const c of World.cans) if (c.live) c.g.visible = Math.abs(c.x - px) < 85 && Math.abs(c.z - pz) < 85;
-  glowMat.opacity = 0.45 + Math.sin(t * 3.4) * 0.3; canMat.emissive.setScalar(0.12 + Math.sin(t * 3.4) * 0.09);
+  glowMat.opacity = 0.45 + Math.sin(t * 3.4) * 0.3; canMat.emissive.setScalar(0.12 + Math.sin(t * 3.4) * 0.09); glowCans(t);
   for (const c of World.slices) { c.m.rotation.y += dt * 2; }
   for (const s of World.stars) if (s.live) { s.delay -= dt; s.m.rotation.y += dt * 2.2; s.m.position.y = s.y + Math.sin(t * 2.5) * 0.2; if (Math.random() < dt * 8 && !stars[s.i]) puff(s.m.position.x + rand(-1, 1), s.m.position.y + rand(-1, 1), s.m.position.z + rand(-1, 1), 0xfff4a0, 1, 0.5); }
 }
@@ -10196,7 +10196,7 @@ let boardGlow = null, boardTail = null;
 
 /* ---------- items in cans ---------- */
 function itemCan(x, z, y, kind = 'lid') {
-  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, kind, drop: null, refill: false, refills: 0 }; (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
+  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, kind, drop: null, refill: false, refills: 0 }; paintCan(can, kind); (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
 }
 function dropBoard(it, x, y, z) { it.drop = lootModel(it.kind); it.drop.position.set(x, y + 0.9, z); it.drop.userData.y = y + 0.9; it.drop.userData.wait = 0.5; World.group.add(it.drop); }
 function stepItems(dt, playing) {
@@ -10671,6 +10671,54 @@ function edgeTurn(dt) {
 function keepAbove() {
   const P = Player; if (World.cliffs || !World.terrain || ['hang', 'climb', 'pole', 'handstand', 'swim', 'flush'].includes(P.state)) { P.over = false; return; }
   const h = terrainAt(P.pos.x, P.pos.z), deep = h - P.pos.y; if (P.over && deep > 0.3 && deep < 20) { P.pos.y = h; if (P.vel.y < 0) P.vel.y = -1; } P.over = P.pos.y >= h - 0.3;
+}
+
+/* ---------- a can with an item in it wears that item's colour, so he can spot it from down the street ---------- */
+const CAN_TINT = Object.fromEntries(Object.entries({ lid: 0xffb400, jet: 0xff3c14, wand: 0x2a8cff, rabid: 0x58f010 }).map(([k, c]) => [k, { c: new THREE.Color(c), body: new THREE.MeshLambertMaterial({ map: TX.tin, color: c }), halo: new THREE.SpriteMaterial({ map: haloTex, color: c, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }) }]));
+function paintCan(can, kind) { const t = CAN_TINT[kind], [body, lid, glow] = can.g.children; body.material = lid.children[0].material = t.body; glow.material = t.halo; can.halo = glow; }
+function glowCans(t) {
+  const s = Math.sin(t * 3.4); for (const k in CAN_TINT) { const q = CAN_TINT[k]; q.body.emissive.copy(q.c).multiplyScalar(0.34 + s * 0.12); q.halo.opacity = 0.62 + s * 0.2; }
+  for (const it of World.items || []) if (it.can.live) it.can.halo.scale.setScalar(clamp(Math.hypot(it.can.x - Player.pos.x, it.can.z - Player.pos.z) * 0.13, 3.2, 7));      // grows with distance, so far away it is still a dot of colour
+}
+
+/* ---------- the code: up down up down (or up up down down) left right left right B A: one of each item can, round his feet ---------- */
+const Cheat = {
+  codes: ['UDUDLRLRba', 'UUDDLRLRba'], typed: '', at: 0, src: '', dir: '',
+  key(k, src) {
+    const now = performance.now(), gap = now - this.at; if (k === this.typed.slice(-1) && src !== this.src && gap < 150) return;      // some TV boxes send the pad as arrow keys as well
+    if (Game.state !== 'play' || gap > 3000) this.typed = ''; this.at = now; this.src = src; if (Game.state !== 'play') return;
+    this.typed = (this.typed + k).slice(-10); if (this.codes.includes(this.typed)) { this.typed = ''; cheatCans(); }
+  },
+  pad(b, edge, lx, ly) {
+    const x = (b[15] ? 1 : 0) - (b[14] ? 1 : 0) || lx, y = (b[13] ? 1 : 0) - (b[12] ? 1 : 0) || ly, ax = Math.abs(x), ay = Math.abs(y), m = Math.max(ax, ay);
+    if (m < 0.35) this.dir = ''; else if (m > 0.55 && m > 1.5 * Math.min(ax, ay)) { const d = ax > ay ? (x > 0 ? 'R' : 'L') : (y > 0 ? 'D' : 'U'); if (d !== this.dir) { this.dir = d; this.key(d, 'pad'); } }
+    if (edge(1)) this.key('b', 'pad'); if (edge(0)) this.key('a', 'pad');
+  }
+};
+addEventListener('keydown', e => { const k = { ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', KeyB: 'b', KeyA: 'a' }[e.code]; if (k && !e.repeat) Cheat.key(k, 'key'); });
+// one spot on the way out from him: null if he can not walk there, and .fits says whether a can has room on it
+function roomFor(x, y, z) {
+  const W = World, g = groundAt(x, y + 0.7, z), s = g.s, h = g.h; if (!(h > y - 1.3) || h < W.lava + 0.5 || (s && (s.wire || s.spin || 'dx' in s || s.can || (W.neon && W.neon.some(n => n.s === s))))) return null;
+  if (W.waters.some(w => w.inside(x, z) && w.y > h + 0.6 && !(w.lo > h + 0.5 || w.hi < h)) || (W.spaces && !inSpace(x, h + 0.5, z, 0.42))) return null;
+  const p = new V3(x, h, z), clear = r => { pushOut(p.set(x, h, z), r, 1.4); return Math.hypot(p.x - x, p.z - z) < 0.01; }; if (!clear(0.4)) return null;
+  p.fits = clear(0.75) && !(W.spaces && !inSpace(x, h + 0.5, z, 0.62)); for (const [a, b] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) if (Math.abs(groundAt(x + a, h + 0.5, z + b).h - h) > 0.5) p.fits = false;      // no cans half over an edge
+  return p.set(x, h, z);
+}
+function cheatCans() {
+  const W = World, P = Player, held = it => it === P.item || it === W.board || (it === P.sip && buzzing());
+  for (const it of (W.items || []).filter(i => i.cheat)) {      // the last set goes, so there are never more than four
+    if (it.can.live) { it.can.live = false; W.group.remove(it.can.g); W.solids.splice(W.solids.indexOf(it.can.solid), 1); } W.cans.splice(W.cans.indexOf(it.can), 1); if (it.drop) { W.group.remove(it.drop); it.drop = null; }
+    if (held(it)) { it.refill = it.cheat = false; it.used = true; } else W.items.splice(W.items.indexOf(it), 1);
+  }
+  const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h, seen = new Set(['0,0']), todo = [[0, 0, g]], spots = []; if (!(g > P.pos.y - 6)) return HUD.toast('Stand on solid ground first!', 2);
+  for (let n = 0; n < todo.length && n < 900; n++) { const [i, j, y] = todo[n]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, k = u + ',' + v; if (seen.has(k) || Math.hypot(u, v) > 15) continue; const p = roomFor(P.pos.x + u, y, P.pos.z + v); if (!p) continue; seen.add(k); todo.push([u, v, p.y]); if (p.fits) spots.push(p); } }
+  const caps = W.trickCaps, life = W.trickLife, put = []; let n = 0;
+  for (const [kind, a] of [['lid', 0.785], ['jet', -0.785], ['wand', 2.356], ['rabid', -2.356]]) {
+    const x = P.pos.x + Math.sin(Cam.yaw + a) * 4.4, z = P.pos.z + Math.cos(Cam.yaw + a) * 4.4; let best = null, bd = 1e9;
+    for (const p of spots) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > 1.9 && put.every(q => Math.hypot(p.x - q.x, p.z - q.z) > 2.2)) { bd = d; best = p; } }
+    if (!best) continue; put.push(best); n++; Object.assign(itemCan(best.x, best.z, best.y, kind), { cheat: true, refill: true, refills: 1 }); puff(best.x, best.y + 0.8, best.z, CAN_TINT[kind].c.getHex(), 14, 6);      // refills: 1, so their caps heal but never count toward the hundred
+  }
+  if (caps !== undefined) { W.trickCaps = caps; W.trickLife = life; } if (n) { Sound.appear(); Sound.triple(); } HUD.toast(n === 4 ? 'ITEM CANS!' : n ? 'Only room for ' + n + ' here' : 'No room for cans here. Find some dry, flat ground!', 2);
 }
 /* ===================== RABID POP! ====================================
    Energy for animals. One can, one second to drink it, and then sixteen seconds, eleven bars of his song, of nothing being able to stop him. */

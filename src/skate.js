@@ -27,7 +27,7 @@ let boardGlow = null, boardTail = null;
 
 /* ---------- items in cans ---------- */
 function itemCan(x, z, y, kind = 'lid') {
-  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, kind, drop: null, refill: false, refills: 0 }; (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
+  addCan(x, z, y); const W = World, can = W.cans[W.cans.length - 1], it = { can, kind, drop: null, refill: false, refills: 0 }; paintCan(can, kind); (W.items = W.items || []).push(it); W.trickCaps = 0; W.trickLife = false; return it;
 }
 function dropBoard(it, x, y, z) { it.drop = lootModel(it.kind); it.drop.position.set(x, y + 0.9, z); it.drop.userData.y = y + 0.9; it.drop.userData.wait = 0.5; World.group.add(it.drop); }
 function stepItems(dt, playing) {
