@@ -6,7 +6,7 @@ const PF = { lid: 43, key: 42, buzz: 8, hall: { x: 176, z: 0, r: 37 }, half: 42,
   waves: [[6, 0], [4, 3], [3, 6]], go: 4, slow: 3, hot: 6.5, grip: 4.6, roof: 3 };
 Object.assign(TX, {
   plate: canvasTex(64, 64, g => { speckle(g, 64, 64, '#626b74', ['#586068', '#6c757e', '#525a62'], 240, 3); g.strokeStyle = '#353b42'; g.lineWidth = 2; g.strokeRect(0, 0, 64, 64); g.fillStyle = '#8d97a0'; for (const a of [6, 58]) for (const b of [6, 32, 58]) g.fillRect(a - 1.5, b - 1.5, 3, 3); g.fillStyle = 'rgba(120,60,20,.25)'; for (let i = 0; i < 5; i++) g.fillRect(srand() * 64, srand() * 30, 2, 10 + srand() * 24); }),
-  tread: canvasTex(32, 32, g => { speckle(g, 32, 32, '#4a5158', ['#424950', '#525a62'], 60, 2); g.strokeStyle = '#788189'; g.lineWidth = 2; for (const [a, b, c] of [[4, 12, 1], [20, 12, 0], [4, 28, 0], [20, 28, 1]]) { g.beginPath(); g.moveTo(a, c ? b : b - 8); g.lineTo(a + 8, c ? b - 8 : b); g.stroke(); } }),
+  deckPlate: canvasTex(32, 32, g => { speckle(g, 32, 32, '#4a5158', ['#424950', '#525a62'], 60, 2); g.strokeStyle = '#788189'; g.lineWidth = 2; for (const [a, b, c] of [[4, 12, 1], [20, 12, 0], [4, 28, 0], [20, 28, 1]]) { g.beginPath(); g.moveTo(a, c ? b : b - 8); g.lineTo(a + 8, c ? b - 8 : b); g.stroke(); } }),
   stripe: canvasTex(64, 64, g => { g.fillStyle = '#f2b90c'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#17161a'; for (let i = -1; i < 3; i++) { g.beginPath(); g.moveTo(i * 32, 64); g.lineTo(i * 32 + 16, 64); g.lineTo(i * 32 + 80, 0); g.lineTo(i * 32 + 64, 0); g.fill(); } g.fillStyle = 'rgba(60,40,20,.25)'; for (let i = 0; i < 40; i++) g.fillRect(srand() * 64, srand() * 64, 3, 2); })
 });
 const beltTex = c => canvasTex(32, 32, g => { speckle(g, 32, 32, '#26262c', ['#303038', '#1e1e24'], 70, 2); g.fillStyle = '#42424c'; g.fillRect(0, 0, 3, 32); g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.moveTo(11, 7); g.lineTo(21, 16); g.lineTo(11, 25); g.stroke(); });
@@ -104,7 +104,7 @@ function popBelt(x0, x1, y, z, v, w, tex, alongZ) { // v: which way it runs, and
   return s;
 }
 function popDeck(x0, x1, y, z0, z1) { // somewhere to stand. Falling in the slime puts him back on the last one
-  const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, s = block(x, y - 1, z, w, 1, d, TX.tread, { tile: 3 }); s.deck = { x, y, z }; for (const k of [-1, 1]) { deco(boxGeo(w + 0.1, 0.5, 0.25, 2), TX.stripe, x, y - 0.3, z + k * (d / 2 + 0.06)); deco(boxGeo(0.25, 0.5, d + 0.1, 2), TX.stripe, x + k * (w / 2 + 0.06), y - 0.3, z); }
+  const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, s = block(x, y - 1, z, w, 1, d, TX.deckPlate, { tile: 3 }); s.deck = { x, y, z }; for (const k of [-1, 1]) { deco(boxGeo(w + 0.1, 0.5, 0.25, 2), TX.stripe, x, y - 0.3, z + k * (d / 2 + 0.06)); deco(boxGeo(0.25, 0.5, d + 0.1, 2), TX.stripe, x + k * (w / 2 + 0.06), y - 0.3, z); }
   for (const a of [-1, 1]) for (const b of [-1, 1]) deco(boxGeo(1.2, y - PF.slime, 1.2, 3), TX.plate, x + a * (w / 2 - 1), (y + PF.slime) / 2 - 1, z + b * (d / 2 - 1)); return s;
 }
 function popPress(x, y, z, back, cyc, phase) { // back: the side he gets thrown out on

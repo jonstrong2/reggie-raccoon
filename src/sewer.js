@@ -17,7 +17,7 @@ Object.assign(TX, {
     g.filter = 'blur(1px)'; streak(['#6f4a14', '#7a5a16'], 9, 3, 46); streak(['#cdc95a', '#dedb84'], 11, 1.6, 30);
     g.filter = 'none'; for (let i = 0; i < 26; i++) { g.strokeStyle = 'rgba(240,238,170,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(srand() * 128, srand() * 128, 1 + srand() * 2.4, 0, 7); g.stroke(); }
   }),
-  muck: canvasTex(64, 64, g => { speckle(g, 64, 64, '#6e4316', ['#5c360f', '#83531d', '#4c2c0c', '#96662a'], 300, 7); for (let i = 0; i < 14; i++) { g.strokeStyle = '#c08a3c'; g.lineWidth = 1.5; g.beginPath(); g.arc(srand() * 64, srand() * 64, 2 + srand() * 4, 0, 7); g.stroke(); } }),
+  crud: canvasTex(64, 64, g => { speckle(g, 64, 64, '#6e4316', ['#5c360f', '#83531d', '#4c2c0c', '#96662a'], 300, 7); for (let i = 0; i < 14; i++) { g.strokeStyle = '#c08a3c'; g.lineWidth = 1.5; g.beginPath(); g.arc(srand() * 64, srand() * 64, 2 + srand() * 4, 0, 7); g.stroke(); } }),
   bathtile: canvasTex(32, 32, g => { speckle(g, 32, 32, '#c9d3bd', ['#b8c4aa', '#d6dec8', '#b7b98a'], 90, 2); g.fillStyle = '#7d8768'; for (let i = 0; i < 32; i += 8) { g.fillRect(0, i, 32, 1); g.fillRect(i, 0, 1, 32); } g.fillStyle = 'rgba(120,130,30,.4)'; g.fillRect(9, 0, 3, 22); g.fillRect(24, 6, 2, 26); }),
   belt: canvasTex(32, 32, g => { g.fillStyle = '#33343a'; g.fillRect(0, 0, 32, 32); g.strokeStyle = '#e8b818'; g.lineWidth = 4; g.beginPath(); g.moveTo(4, 24); g.lineTo(16, 10); g.lineTo(28, 24); g.stroke(); }),
   poop: canvasTex(16, 16, g => speckle(g, 16, 16, '#7a4a1c', ['#6a3e14', '#8a5826', '#5e3610'], 40, 2)),
@@ -202,7 +202,7 @@ function flushRoom() {
   flatWall('x', 44, 1, 32, 158, 60, [], tex, -9, [exit]); flatWall('x', 138, -1, 32, 158, 60, [], tex, -9); flatWall('z', 158, -1, 44, 138, 60, [], tex, -9);
   flatWall('z', 32, 1, 66, 138, 60, [], tex, -9); flatWall('z', 32, 1, 44, 46, 60, [], tex, -9);
   flatWall('x', 46, 1, 9, 32, 60, [], tex, -9, [[[9.05, 35.6], [19, 35.6], [19, 45.6], [9.05, 45.6]]]); flatWall('x', 66, -1, 9, 32, 60, [], tex, -9); flatWall('z', 9, 1, 46, 66, 60, [], tex, -9);
-  for (const [x0, x1, z0, z1] of [[44, 138, 32, 158], [46, 66, 9, 32]]) { slab(x0, x1, z0, z1, -9, 1, TX.muck); slab(x0, x1, z0, z1, 60, -1, tex); }
+  for (const [x0, x1, z0, z1] of [[44, 138, 32, 158], [46, 66, 9, 32]]) { slab(x0, x1, z0, z1, -9, 1, TX.crud); slab(x0, x1, z0, z1, 60, -1, tex); }
   // the short pipe between the two rooms, from the flat wall to the round one
   const pos = [], uv = [], at = (i, k) => { const t = i / n * 6.28319, w = a + Math.asin(Math.cos(t) * r / D.r), y = cy + Math.sin(t) * r; return [lerp(D.x + Math.sin(w) * D.r, 44, k), y, lerp(D.z + Math.cos(w) * D.r, cz - Math.cos(t) * 8.6, k)]; };
   for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) { const v = [[i, k / 2], [i + 1, k / 2], [i + 1, (k + 1) / 2], [i, (k + 1) / 2]]; for (const j of [0, 1, 2, 0, 2, 3]) { pos.push(...at(...v[j])); uv.push(v[j][0] / 4, v[j][1] * 1.6); } }
@@ -505,11 +505,11 @@ function buildSewer() {
     for (const l of flows) { const q = nearPath(l, x, z); if (q.d < 6) return { x: q.dx * 2.2, z: q.dz * 2.2 }; }
     return z < -70 && Math.abs(x) < 34 ? { x: 0, z: 1.4 } : { x: 0, z: 0 };
   } });
-  W.movers.push({ update: t => { TX.soup.offset.y = -t * 0.28 % 1; TX.belt.offset.y = -t * 0.9 % 1; TX.muck.offset.set(Math.sin(t * 0.3) * 0.2, t * 0.04 % 1); } });
+  W.movers.push({ update: t => { TX.soup.offset.y = -t * 0.28 % 1; TX.belt.offset.y = -t * 0.9 % 1; TX.crud.offset.set(Math.sin(t * 0.3) * 0.2, t * 0.04 % 1); } });
 
   /* ---- the Junction ---- */
   const dr = [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(a => ({ a, r: SW.pipeR, cy: SW.pipeY }));
-  roundWall(0, 0, J.r, 0, J.top, [...dr, { a: Math.atan2(26, 14), r: 5, cy: J.deck + 4 }]); disc(0, 0, 0, J.r, TX.sewer, J.sump); roundWall(0, 0, J.sump, -9, 0); disc(0, -9, 0, J.sump, TX.muck); disc(0, J.top, 0, J.r, TX.sewer, 3, true);
+  roundWall(0, 0, J.r, 0, J.top, [...dr, { a: Math.atan2(26, 14), r: 5, cy: J.deck + 4 }]); disc(0, 0, 0, J.r, TX.sewer, J.sump); roundWall(0, 0, J.sump, -9, 0); disc(0, -9, 0, J.sump, TX.crud); disc(0, J.top, 0, J.r, TX.sewer, 3, true);
   soupFlat(new THREE.CircleGeometry(J.r + 0.3, 48), 0, 0);
   { const g = new THREE.TorusGeometry(J.sump, 0.35, 5, 40); g.rotateX(Math.PI / 2); deco(g, TX.rust, 0, 0, 0); }
   for (const y of [18, 30, 48]) { const g = new THREE.TorusGeometry(J.r - 0.1, 0.6, 5, 44); g.rotateX(Math.PI / 2); deco(g, TX.rust, 0, y, 0); }
@@ -556,8 +556,8 @@ function buildSewer() {
   sign(-66.4, 17, 0, ['RAT NEST', 'keep out!'], 6, -Math.PI / 2);
 
   /* ---- Sludge Works: belts over hot sludge ---- */
-  boxRoom(66, 122, -28, 28, 30, { w: [0] }, TX.tin, TX.muck); soupFlat(new THREE.PlaneGeometry(11, 56), 71.5, 0); block(77.6, 0, 0, 1.4, 1.5, 56, TX.hazard, { tile: 3 });
-  { const m = new THREE.Mesh(new THREE.PlaneGeometry(44, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: TX.muck })); const uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6, uv.getY(i) * 7); m.position.set(100, 0.45, 0); World.group.add(m); W.hot = [78.3, 122, -28, 28];
+  boxRoom(66, 122, -28, 28, 30, { w: [0] }, TX.tin, TX.crud); soupFlat(new THREE.PlaneGeometry(11, 56), 71.5, 0); block(77.6, 0, 0, 1.4, 1.5, 56, TX.hazard, { tile: 3 });
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(44, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: TX.crud })); const uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6, uv.getY(i) * 7); m.position.set(100, 0.45, 0); World.group.add(m); W.hot = [78.3, 122, -28, 28];
     W.movers.push({ update: () => { if (Math.random() < 0.12 && Player.pos.x > 60) puff(rand(80, 120), 0.6, rand(-26, 26), 0xc08a3c, 2, 3); } }); }
   const belt = (x, z, w, d, y, bx, bz) => {
     const s = block(x, y - 0.8, z, w, 0.8, d, null); s.belt = { x: bx, z: bz }; paint(boxGeo(w, 0.78, d, 0, 0.6), 0x6a6e74, x, y - 0.45, z); const m = new THREE.Mesh(new THREE.PlaneGeometry(bx ? d : w, bx ? w : d).rotateX(-Math.PI / 2).rotateY(bx ? (bx > 0 ? -Math.PI / 2 : Math.PI / 2) : bz > 0 ? Math.PI : 0), mat(TX.belt)), uv = m.geometry.attributes.uv, L = bx ? w : d, C = bx ? d : w; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.round(C / 3), uv.getY(i) * Math.round(L / 3)); m.position.set(x, y + 0.01, z); World.group.add(m);
@@ -570,7 +570,7 @@ function buildSewer() {
   for (const z of [-20, 12]) { beam([78, 24, z], [121, 24, z], 1.5, TX.rust); beam([100, 24, z], [100, 30, z], 1, TX.rust); }
 
   /* ---- the Deep ---- */
-  roundWall(D.x, D.z, D.r, 0, D.top, [{ a: Math.PI, r: SW.pipeR, cy: SW.pipeY }, { a: -Math.PI / 2, r: SW.pipeR, cy: SW.pipeY }, { a: Math.atan2(36.5, 14), r: 7.5, cy: 10.5 }]); disc(D.x, 0, D.z, D.r, TX.sewer, D.pool); roundWall(D.x, D.z, D.pool, D.floor, 0); disc(D.x, D.floor, D.z, D.pool, TX.muck); disc(D.x, D.top, D.z, D.r, TX.sewer, 0, true);
+  roundWall(D.x, D.z, D.r, 0, D.top, [{ a: Math.PI, r: SW.pipeR, cy: SW.pipeY }, { a: -Math.PI / 2, r: SW.pipeR, cy: SW.pipeY }, { a: Math.atan2(36.5, 14), r: 7.5, cy: 10.5 }]); disc(D.x, 0, D.z, D.r, TX.sewer, D.pool); roundWall(D.x, D.z, D.pool, D.floor, 0); disc(D.x, D.floor, D.z, D.pool, TX.crud); disc(D.x, D.top, D.z, D.r, TX.sewer, 0, true);
   soupFlat(new THREE.CircleGeometry(D.r + 0.3, 56), D.x, D.z);
   for (const y of [18, 32]) { const g = new THREE.TorusGeometry(D.r - 0.1, 0.7, 5, 52); g.rotateX(Math.PI / 2); deco(g, TX.rust, D.x, y, D.z); }
   for (let i = 0; i < 7; i++) lampAt(D.x + Math.sin(i * 0.9 + 0.5) * 33, 19, D.z + Math.cos(i * 0.9 + 0.5) * 33, 15);
@@ -594,7 +594,7 @@ function buildSewer() {
   { const { pts, N: n, half, y } = FLUSH, cols = 8, pos = [], uv = [], col = [], at = (i, c) => { const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), u = (c / cols * 2 - 1) * half, open = inRange(FLUSH.open, i / n); return [p.x - (b.z - a.z) / l * u, y(i / n) + (open ? 0.05 : 0.15) * u * u, p.z + (b.x - a.x) / l * u]; };
     for (let i = 0; i < n; i += 2) { const j = Math.min(n, i + 2); if (inRange(FLUSH.gaps, (i + 1) / n)) continue; for (let c = 0; c < cols; c++) { const v = [at(i, c), at(i, c + 1), at(j, c + 1), at(j, c)], t = [[c / 3, i / 7], [(c + 1) / 3, i / 7], [(c + 1) / 3, j / 7], [c / 3, j / 7]], e = c === 0 || c === cols - 1 ? 0.7 : 1; for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(...v[k]); uv.push(...t[k]); col.push(e, e, e); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.muck, vertexColors: true, side: THREE.DoubleSide, emissive: 0x3a2208 })); m.frustumCulled = false; W.group.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.crud, vertexColors: true, side: THREE.DoubleSide, emissive: 0x3a2208 })); m.frustumCulled = false; W.group.add(m);
     for (let i = 12; i < n - 6; i += 24) { const p = pts[i], h = y(i / n); paint(new THREE.CylinderGeometry(0.8, 1.1, h + 12, 8), 0x5a5444, p.x, (h - 12) / 2 - 0.5, p.z); if (i % 48 === 12) { const o = at(i, i % 96 === 12 ? 0 : cols); paint(boxGeo(0.25, 5, 0.25, 0), 0x3a3c36, o[0], o[1] + 2, o[2]); lampAt(o[0], o[1] + 4.6, o[2], 12); } }
     for (const [a] of FLUSH.gaps) { const i = Math.round((a - 0.035) * n); for (const c of [0, cols]) { const o = at(i, c); paint(boxGeo(0.25, 4, 0.25, 0), 0x3a3c36, o[0], o[1] + 1.5, o[2]); } const p = pts[i], q = pts[i + 2]; sign(p.x, y(i / n) + 5.4, p.z, ['JUMP!'], 4.4, Math.atan2(p.x - q.x, p.z - q.z)); }
     for (const f of [0.08, 0.13, 0.18, 0.23, 0.28, 0.34, 0.37, 0.39, 0.435, 0.48, 0.53, 0.57, 0.63, 0.66, 0.69, 0.74, 0.8, 0.85, 0.89, 0.924]) { const i = Math.round(f * n), gap = inRange(FLUSH.gaps, f), o = at(i, 4 + (gap ? 0 : Math.round(Math.sin(f * 40) * 1.6))); addCap(o[0], o[2], o[1] + (gap ? 3 : 0.8)); }
