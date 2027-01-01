@@ -27,7 +27,7 @@ const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOW
   'HELL PEPPERS', 'LONG HAUL', 'SIGN OF THE BEAST', 'KITCHEN NIGHTMARE', 'HIGHWAY TO HELL',
   'LIGHT THE LAMP', "DEAD MAN'S CARGO", 'HOLD ON TIGHT', 'TAKE OUT THE TRASH', '8 BLACK PEARLS',
   'REPO MAN', 'RAT RACE', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS',
-  'MIND THE GAP', 'OFF THE DEEP END', 'WATCH YOUR STEP', 'BUCKET LIST', 'CLUB GRUNK', '100 BOTTLECAPS'];
+  'MIND THE GAP', 'OFF THE DEEP END', 'WATCH YOUR STEP', 'BUCKET LIST', 'CLUB GRUNK', '100 BOTTLECAPS', 'EVICTION NOTICE'];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
   'Bonus! Grab 100 bottlecaps in one visit.',
@@ -67,15 +67,16 @@ const STAR_HINTS = [
   'One room has no door. Drop in, and beat everyone buried there.',
   'Ride the buckets over the void and jump at the right moment.',
   'Stomp your way down to the cave beast. Get his club stuck in a pillar.',
-  'Bonus! Grab 100 bottlecaps in one visit.'
+  'Bonus! Grab 100 bottlecaps in one visit.',
+  'The run-down rental has a broken window round the back. Something in there keeps having babies.'
 ];
 // Each level's five goals and its bonus lid, by their place in the save. New ones go on the end of the lists above, so old saves still line up.
-const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41] };
+const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42] };
 const BONUS_LID = { 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35, 7: 41 };   // a hundred caps in one visit
-const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT' };
+const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT" };
 // Hidden lids: put the name on the end of STAR_NAMES (and an empty hint) and its number here. The pause menu only ever shows how many there are.
 const SECRET_LIDS = [], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
-const LEVEL_ORDER = [1, 3, 4, 5, 2, 7, 6];
+const LEVEL_ORDER = [1, 3, 4, 5, 2, 7, 6, 8];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -260,7 +261,7 @@ const Sound = {
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
-    const now = this.ctx.currentTime, want = World.fight > 0 ? 'boss' : World.day ? 'hub' : World.mood === 'cave' ? 'sewer' : ['sewer', 'snow', 'dump', 'diner', 'bay'].includes(World.mood) ? World.mood : 'level';
+    const now = this.ctx.currentTime, want = World.fight > 0 ? 'boss' : World.day ? 'hub' : World.mood === 'cave' || World.mood === 'cellar' ? 'sewer' : ['sewer', 'snow', 'dump', 'diner', 'bay'].includes(World.mood) ? World.mood : 'level';
     // unpacked, a song is 30 MB: only the one that is playing stays open
     if (!this.songs[want] && !this.opening && this.packed[want]) { this.opening = want; const done = b => { this.opening = ''; if (b) this.songs = { [want]: b }; else delete this.packed[want]; }; this.ctx.decodeAudioData(this.packed[want].slice(0), done, () => done(null)); }
     if (want !== this.song && this.songs[want]) {
@@ -458,7 +459,7 @@ const cloudTex = canvasTex(128, 64, g => {
 const sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, '#ffffff'); r.addColorStop(0.3, '#fff6c0'); r.addColorStop(0.42, 'rgba(255,236,150,.45)'); r.addColorStop(1, 'rgba(255,230,140,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, false), transparent: true, depthWrite: false, fog: false }));
 sunDisc.scale.setScalar(120); scene.add(sunDisc);
 const Mood = { fog: new THREE.Color(), near: 65, far: 175, under: false };
-const indoors = () => World.mood === 'sewer' || World.mood === 'cave';     // no sky down here
+const indoors = () => World.mood === 'sewer' || World.mood === 'cave' || World.mood === 'cellar';     // no sky down here
 function setMood(day) {
   const sewer = World.mood === 'sewer'; sky.visible = !indoors();
   sky.material.map = day ? daySky : duskSky; sunDisc.visible = day;
@@ -467,6 +468,7 @@ function setMood(day) {
   Mood.fog.set(day ? 0xc2e4f8 : 0xf0a878); Mood.near = day ? 190 : 65; Mood.far = day ? 560 : 175; Mood.under = null;
   if (sewer) { hemi.color.set(0xe4f0c0); hemi.groundColor.set(0x5c6a34); hemi.intensity = 1.7; sun.color.set(0xfff0c8); sun.intensity = 0.9; Mood.fog.set(0x1a2412); Mood.near = 34; Mood.far = 135; }
   if (World.mood === 'cave') { hemi.color.set(0xd2daf0); hemi.groundColor.set(0x6c748c); hemi.intensity = 2.3; sun.color.set(0xdce6ff); sun.intensity = 1.1; Mood.fog.set(0x04060c); Mood.near = 26; Mood.far = 96; }
+  if (World.mood === 'cellar') { hemi.color.set(0xe8e6d4); hemi.groundColor.set(0x6c6a60); hemi.intensity = 1.75; sun.color.set(0xffe4b4); sun.intensity = 1; Mood.fog.set(0x0c0e0e); Mood.near = 34; Mood.far = 105; }
   if (World.mood === 'dump') { sky.material.map = nightSky; hemi.color.set(0xd2d2ee); hemi.groundColor.set(0x6a5a48); hemi.intensity = 1.55; sun.color.set(0xffeccc); sun.intensity = 1.35; Mood.fog.set(0x3c4066); Mood.near = 90; Mood.far = 430; }
   if (World.mood === 'diner') { sky.material.map = hellSky; hemi.color.set(0xffc8a8); hemi.groundColor.set(0xe0501c); hemi.intensity = 1.7; sun.color.set(0xffc890); sun.intensity = 1.35; Mood.fog.set(0x8a2414); Mood.near = 110; Mood.far = 460; }
   if (World.mood === 'bay') { sky.material.map = baySky; hemi.color.set(0xd8b4d8); hemi.groundColor.set(0x6a4a6a); hemi.intensity = 1.6; sun.color.set(0xffb48c); sun.intensity = 1.1; Mood.fog.set(0xc85a58); Mood.near = 130; Mood.far = 430; }

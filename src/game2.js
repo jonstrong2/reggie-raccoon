@@ -154,7 +154,7 @@ function animateReggie(dt) {
 
   poseSkate(dt); poseRabid(dt);
   const g = groundAt(P.pos.x, P.pos.y, P.pos.z, 0.2);
-  const wet = waterAt(P.pos.x, P.pos.z); blob.visible = g.h > -Infinity && !(wet && wet.y > g.h + 0.2 && World.level === 2);
+  const wet = waterAt(P.pos.x, P.pos.z); blob.visible = g.h > -Infinity && !(wet && wet.y > g.h + 0.2 && (World.level === 2 || World.level === 8));
   if (blob.visible) {
     const sl = g.s === null ? slopeAt(P.pos.x, P.pos.z) : { x: 0, z: 0 };
     blob.position.set(P.pos.x, g.h + (World.day ? 0.12 : 0.06), P.pos.z);
@@ -720,7 +720,7 @@ class Enemy {
   shadow() {
     if (!this.blob) { this.blob = new THREE.Mesh(blob.geometry, blob.material); this.blob.rotation.x = -Math.PI / 2; this.blob.renderOrder = 2; World.group.add(this.blob); }
     const h = groundAt(this.pos.x, this.pos.y + 0.3, this.pos.z, 0.2).h;
-    this.blob.visible = this.model.visible && !this.dead && h > -Infinity; { const w = this.blob.visible && World.level === 2 && waterAt(this.pos.x, this.pos.z); if (w && w.y > h + 0.2) this.blob.visible = false; }
+    this.blob.visible = this.model.visible && !this.dead && h > -Infinity; { const w = this.blob.visible && (World.level === 2 || World.level === 8) && waterAt(this.pos.x, this.pos.z); if (w && w.y > h + 0.2) this.blob.visible = false; }
     if (this.blob.visible) { this.blob.position.set(this.pos.x, h + 0.09, this.pos.z); this.blob.scale.setScalar(this.r * 1.9); }
   }
   update(dt) {
@@ -1138,7 +1138,7 @@ const HUD = {
     const two = n => String(n).padStart(2, '0');
     $('caps').textContent = 'x ' + two(World.capCount);
     $('pie').textContent = snow ? World.gemCount + '/5' : sewer ? World.valves.filter(v => v.on).length + '/3' : World.sliceCount + '/8'; $('pie').previousElementSibling.textContent = snow ? '◆' : sewer ? '⊕' : World.level === 6 ? '●' : '▼'; $('pie').previousElementSibling.style.color = snow ? '#ff7ad0' : World.level === 5 ? '#ff5a18' : World.level === 6 ? '#b48cff' : '';
-    $('pierow').style.display = inLevel && World.level !== 7 ? '' : 'none'; $('caprow').style.display = inLevel || riding ? '' : 'none';
+    $('pierow').style.display = inLevel && World.level < 7 ? '' : 'none'; $('caprow').style.display = inLevel || riding ? '' : 'none';
     $('starcount').textContent = 'x ' + two(stars.filter(Boolean).length);
   }
 };
@@ -1155,10 +1155,10 @@ const Game = {
         for (const m of o.material ? [].concat(o.material) : []) if (m.map && !keep.has(m.map)) m.map.dispose();      // signs and other one-off pictures
       });
     }
-    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : buildLevel();
+    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : buildLevel();
     if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
-    Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
+    $('boss').style.display = 'none'; Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
     this.pendingStar = null; HUD.last = '';
   },
@@ -1223,6 +1223,8 @@ const Game = {
           if (Math.hypot(P.pos.x - d.gx, P.pos.z - d.gz) < 2.9 && P.pos.y > 4.8 && P.pos.y < 6.6) { Sound.appear(); this.load('diner'); HUD.toast("Dante's Diner. Eat here, burn forever! Pause to see the six golden lids.", 4); break; }
         } else if (d.enter === 'cave') {                       // past the bars and into the dark
           const [a, b] = caveLocal(P.pos.x, P.pos.z); if (Math.abs(a) < 9 && b < -16 && b > -24 && P.pos.y < d.y + 8) { Sound.appear(); this.load('cave'); HUD.toast('The Undercroft. Light grey breaks. Pause to see the six golden lids.', 4); break; }
+        } else if (d.enter === 'window') {                     // through the broken glass
+          if (Math.abs(P.pos.z - d.z) < 2.4 && Math.abs(P.pos.x - CE.win.x) < 1.35 && P.pos.y < 2.2 && P.vel.x > 0.5 && ['ground', 'air', 'dive', 'slide', 'rollout'].includes(P.state)) { Sound.appear(); Sound.plink(); this.load('cellar'); HUD.toast('Something is squeaking down here. Smash the blue can!', 4); break; }
         } else if (d.enter === 'drop') {                       // down the manhole
           if (dist < 1.95 && P.pos.y < -0.15) {
             const k = Math.min(1, 1.35 / (dist || 1)); P.pos.x = d.x + (P.pos.x - d.x) * k; P.pos.z = d.z + (P.pos.z - d.z) * k;
@@ -1245,7 +1247,7 @@ const Game = {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
-      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
+      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv !== 8 && starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');
@@ -1256,6 +1258,7 @@ const Game = {
     if (World.level === 5 && !World.frozen) stepDiner(dt, this.state === 'play');
     if (World.level === 6) stepBay(dt, this.state === 'play');
     if (World.level === 7) stepCave(dt, this.state === 'play');
+    if (World.level === 8) stepCellar();
     if (World.sinking) stepSinking(dt);
     // pellets
     for (let i = World.pellets.length - 1; i >= 0; i--) {

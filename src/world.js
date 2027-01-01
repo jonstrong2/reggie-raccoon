@@ -537,7 +537,7 @@ function buildHub() {
   for (const [p, lean] of [[-13, 0.05], [-5, -0.03], [5, 0.04], [13, -0.09]]) { const [x, z] = a.at(p, 9.4); paint(boxGeo(0.7, 9.4, 0.7, 0, 0.8), 0xe6dcc0, x, 5.9, z, 0, lean); }
   for (const s of [-1, 1]) { a.dab(s * 9, 3.6, 9.3, 8, 0.25, 0.25, 0xe6dcc0); for (let i = 0; i < 7; i++) if ((i + s) % 5) a.dab(s * (5.6 + i * 1.1), 1.2, 9.35, 0.2, 2.5, 0.2, 0xe6dcc0); }
   a.solid(-9.5, 1.2, 1.2, 7.4, 1.5, 3, TX.flannel, { tile: 2 }); a.solid(-9.5, 1.2, 0.5, 7.4, 3.2, 0.9, TX.flannel, { tile: 2 });   // porch couch
-  downspout(a, -25.5, 0, 24.5); downspout(A.B, 25, 0, 24.5); chimney(-119, 26, 27, 42);
+  cellarWindow(); downspout(a, -25.5, 0, 24.5); downspout(A.B, 25, 0, 24.5); chimney(-119, 26, 27, 42);
   // washer, then fridge, then the porch roof
   { const [x, z] = a.at(20.5, 5); paint(boxGeo(3.4, 3.7, 3.4, 0, 0.85), 0xe8ecee, x, 1.85, z); World.solids.push({ x0: x - 1.7, x1: x + 1.7, z0: z - 1.7, z1: z + 1.7, y0: 0, y1: 3.7 }); paint(new THREE.CylinderGeometry(1.1, 1.1, 0.2, 14).rotateZ(Math.PI / 2), 0x49606e, x + 1.72, 1.8, z); groundShade(x, z, 5, 5); }
   { const [x, z] = a.at(16.7, 5.4); paint(boxGeo(3.4, 7.5, 3.6, 0, 0.85), 0xd9c9a0, x, 3.75, z); World.solids.push({ x0: x - 1.7, x1: x + 1.7, z0: z - 1.8, z1: z + 1.8, y0: 0, y1: 7.5 }); paint(boxGeo(0.1, 0.12, 3.5, 0), 0x6a5e40, x + 1.72, 4.6, z); paint(boxGeo(0.2, 1.4, 0.2, 0), 0x55595e, x + 1.8, 5.6, z + 1.3); groundShade(x, z, 5, 5); }

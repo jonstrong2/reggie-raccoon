@@ -23,6 +23,7 @@ canvas{display:block}
 #caprow b{color:#d8e0ee}#pierow b{color:#ff9a3c}#starrow b{color:#ffd428}
 #toast{position:absolute;left:0;right:0;bottom:11vh;text-align:center;font-size:4.2vh;color:#ffe060;transition:opacity .25s;opacity:0}
 #bal{display:none;position:absolute;left:50%;bottom:19vh;width:36vh;margin-left:-18vh;height:2vh;border-radius:1vh;border:.4vh solid #141018;background:linear-gradient(90deg,#e01818,#ffd428 25%,#3ecc60 42%,#3ecc60 58%,#ffd428 75%,#e01818)}#bal.tall{transform:rotate(-90deg);left:50%;margin-left:4vh;bottom:42vh}#needle{position:absolute;top:-1.1vh;width:1.2vh;height:3.6vh;margin-left:-.6vh;background:#fff;border:.35vh solid #141018;border-radius:.5vh}
+#boss{display:none;position:absolute;left:50%;bottom:3.5vh;width:60vh;margin-left:-30vh;text-align:center;font-size:3vh;color:#ff8a78;text-shadow:0 .3vh 0 #141018}#boss i{display:block;height:1.9vh;border:.4vh solid #141018;border-radius:1.2vh;background:#3a1418;overflow:hidden}#boss u{display:block;height:100%;width:100%;background:#ff4a38;transition:width .12s}
 #fade{position:fixed;inset:0;background:#0c0814;opacity:0;pointer-events:none}
 #wet{position:fixed;inset:0;background:radial-gradient(rgba(60,190,220,.05),rgba(0,50,90,.45));opacity:0;pointer-events:none}
 #flash{position:fixed;inset:0;background:#e02010;opacity:0;pointer-events:none}
@@ -88,6 +89,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <div class="o" id="pierow"><b>▼</b> <span id="pie">0/8</span></div>
   </div>
   <div id="bal"><i id="needle"></i></div>
+  <div id="boss"><b>MAMA</b><i><u id="bossbar"></u></i></div>
   <div class="o" id="toast"></div>
 </div>
 <div id="flash"></div>
