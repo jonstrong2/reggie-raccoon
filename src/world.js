@@ -573,7 +573,7 @@ function buildHub() {
     q([[px0, -7.5, pz0], [px0, -7.5, pz1], [px0, 0.05, pz1], [px0, 0.05, pz0]], [1, 0, 0], d, 7.5, 0.9); q([[px1, -7.5, pz0], [px1, -7.5, pz1], [px1, 0.05, pz1], [px1, 0.05, pz0]], [-1, 0, 0], d, 7.5, 0.9);
     for (const [x, z, bw, bd] of [[(px0 + px1) / 2, pz0 - 0.5, w + 2, 1], [(px0 + px1) / 2, pz1 + 0.5, w + 2, 1], [px0 - 0.5, (pz0 + pz1) / 2, 1, d], [px1 + 0.5, (pz0 + pz1) / 2, 1, d]]) paint(boxGeo(bw, 0.24, bd, 0, 0.9), 0xffffff, x, 0.06, z);
     waterSheet(new THREE.PlaneGeometry(w, d, 1, 1), (px0 + px1) / 2, -0.5, (pz0 + pz1) / 2, 12, 0xa8f4ff, 0.6);
-    World.waters.push({ inside: (x, z) => inRect(x, z, POOL), y: -0.5, bank: [-4, -112], fog: 0x4cc4e4 }); }
+    World.waters.push({ inside: (x, z) => inRect(x, z, POOL), y: -0.5, fog: 0x4cc4e4 }); }
   block(20, 0.9, -126, 13, 0.4, 2.6, TX.plain, { tile: 3 }); for (const x of [19, 24]) paint(boxGeo(0.5, 0.9, 2, 0), 0x9aa3a6, x, 0.45, -126);      // diving board
   for (const x of [-16, -8, 4]) { block(x, 0.05, -112.6, 2.8, 1.3, 6, TX.plain, { tile: 3, grind: false }); paint(boxGeo(2.8, 0.3, 3, 0), 0x3aa0d8, x, 2, -110.6); paint(boxGeo(2.9, 0.1, 6.1, 0), 0x3aa0d8, x, 1.4, -112.6); }
   addPole(-12, -111, 0, 11, TX.plain, 0.18); paint(new THREE.ConeGeometry(5.6, 2.2, 8, 1), 0xff6a4a, -12, 10, -111);
@@ -626,7 +626,7 @@ function buildHub() {
 
   /* ---- the reservoir ---- */
   const rw = waterSheet(new THREE.CircleGeometry(1, 48).scale(RES.rx, RES.rz, 1), RES.x, RES.y, RES.z, 16, 0xbfe4ff, 0.78);
-  World.waters.push({ inside: (x, z) => resE(x, z) < 1, y: RES.y, bank: [4, -162.2], fog: 0x1f5a78 });
+  World.waters.push({ inside: (x, z) => resE(x, z) < 1, y: RES.y, fog: 0x1f5a78 });
   World.movers.push({ update: t => { TX.water.offset.set(Math.sin(t * 0.25) * 0.25, t * 0.02); rw.position.y = RES.y + Math.sin(t * 0.9) * 0.04; } });
   block(-52, 0.1, -170, 5, 0.5, 26, TX.wood, { tile: 3, grind: false }); for (const k of [-54.5, -49.5]) for (const z of [-180.5, -171.5]) ledgeLine(k, z, k, z + 8, 0.6);      // between the piles
   for (const z of [-181, -172, -163]) for (const s of [-2.4, 2.4]) { paint(new THREE.CylinderGeometry(0.4, 0.4, 13, 7), 0x6a4526, -52 + s, -4.4, z); }

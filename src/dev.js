@@ -90,8 +90,8 @@ const Dev = {
   clip() { // at any moment the older of two overlapping recordings holds at least the last 30 seconds
     if (this.reel) return this.say('Already recording'); if (!this.keep) return this.say(this.canRecord() ? 'Switch on KEEP LAST 30 SECONDS in the menu first' : 'This browser can not record', 3.5); const T = this.loops.shift(); if (!T) return; this.finish(T, true); this.dropLoops();
   },
-  save(T) {
-    if (!T.chunks.length) return this.say('Nothing was recorded', 3); const mp4 = T.type.includes('mp4'), blob = new Blob(T.chunks, { type: mp4 ? 'video/mp4' : 'video/webm' }), d = new Date(), h = d.getHours(), two = n => String(n).padStart(2, '0');
+  async save(T) {
+    if (!T.chunks.length) return this.say('Nothing was recorded', 3); const mp4 = T.type.includes('mp4'), raw = new Blob(T.chunks, { type: mp4 ? 'video/mp4' : 'video/webm' }); let blob = raw; try { blob = await (mp4 ? Mux.mp4(raw) : Mux.webm(raw, T.t)); } catch (e) { console.warn('kept the video as the browser wrote it', e); } const d = new Date(), h = d.getHours(), two = n => String(n).padStart(2, '0');
     const name = 'reggie-' + ({ hub: 'street', level: 'trailer-park', snow: 'snow-globe', cave: 'undercroft', cellar: 'basement', skate: 'night-grind' }[T.where] || T.where) + '-' + two(h % 12 || 12) + two(d.getMinutes()) + (h < 12 ? 'am' : 'pm') + (mp4 ? '.mp4' : '.webm');
     const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); this.last = { blob, name }; this.say('Saved to Downloads', 4, name + ' · ' + this.clock(T.t) + ' · ' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB');
   },

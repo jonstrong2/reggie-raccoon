@@ -130,11 +130,11 @@ function deathCamera(dt) {
 }
 
 /* ---------- coming round ----------
-   Lost in the sewers or out at the bay, he is spat out of the reservoir's outflow: limp, until the cold water brings him back.
-   Won there, he bursts up out of the water and lands on the bank. */
+   Drowned, wherever it was, he is spat out of the reservoir's outflow: limp, until the cold water brings him back.
+   With a lid from the bay, and only from there, he bursts up out of the water and lands on the bank. */
 const LIMP = { wake: 2.3, end: 2.9, from: [47.6, -5.4, -200] }, RES_BANK = [4, -162.2];
 function spatOut() {
-  const P = Player; P.reset(new V3(...LIMP.from), -Math.PI / 2); P.under = true; P.set('limp'); World.bank = RES_BANK; P.vel.set(-4.6, 0.5, 0); Cam.yaw = Math.PI / 2 + 0.25; Cam.pitch = 0.16; Cam.idle = 0; updateCamera(0.016, true); Sound.rumble(); bubbles(4);
+  const P = Player; P.reset(new V3(...LIMP.from), -Math.PI / 2); P.under = true; P.set('limp'); P.vel.set(-4.6, 0.5, 0); Cam.yaw = Math.PI / 2 + 0.25; Cam.pitch = 0.16; Cam.idle = 0; updateCamera(0.016, true); Sound.rumble(); bubbles(4);
 }
 function stepLimp(dt) {
   const P = Player, I = Input; if (P.stateT > 0.9 && P.stateT < LIMP.wake && (I.pressed.jump || I.pressed.attack)) P.stateT = LIMP.wake;
@@ -144,5 +144,5 @@ function stepLimp(dt) {
 }
 function leapOut() {
   const P = Player, T = 1.12, to = new V3(RES_BANK[0], terrainAt(...RES_BANK), RES_BANK[1]), y = RES.y - 0.9, z = to.z - 9.5; P.reset(new V3(to.x, y, z), 0); P.set('eject'); P.vel.set(0, (to.y - y) / T + 16 * T, 9.5 / T);
-  Cam.yaw = Math.PI; Cam.pitch = 0.3; Cam.idle = 0; updateCamera(0.016, true); Sound.triple(); splash(P.pos.x, RES.y, P.pos.z, 24); splash(P.pos.x, RES.y, P.pos.z, 12); World.bank = RES_BANK;
+  Cam.yaw = Math.PI; Cam.pitch = 0.3; Cam.idle = 0; updateCamera(0.016, true); Sound.triple(); splash(P.pos.x, RES.y, P.pos.z, 24); splash(P.pos.x, RES.y, P.pos.z, 12);
 }

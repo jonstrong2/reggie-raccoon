@@ -257,7 +257,7 @@ function enterWater(w) {
   const P = Player, fast = P.vel.y < -3;
   if (P.state !== 'ground' || fast) splash(P.pos.x, w.y, P.pos.z, fast ? 18 : 8);
   P.sink = P.state === 'pound' ? -9 : Math.max(-9, P.vel.y * 0.4); P.swimV = Math.min(7, Math.hypot(P.vel.x, P.vel.z)); P.pitch = P.sink < -3 ? -0.6 : 0;
-  P.set('swim'); P.jumpType = ''; P.whipT = 0; P.crouching = false; P.ground = null; P.chain = 0; P.buffer = 0; P.strokeT = 9; P.air = 0; World.bank = w.bank;
+  P.set('swim'); P.jumpType = ''; P.whipT = 0; P.crouching = false; P.ground = null; P.chain = 0; P.buffer = 0; P.strokeT = 9; P.air = 0;
 }
 function updateSwim(dt) {
   const P = Player, I = Input, w = waterAt(P.pos.x, P.pos.z);
@@ -1304,14 +1304,14 @@ const Game = {
   doorCd: 0,
   // after a death: back on the street, by whatever way he was thrown out
   comeRound() {
-    const was = this.where, bank = was === 'hub' ? World.bank : was === 'sewer' || was === 'bay' ? RES_BANK : null, lv = World.level || 1;
-    this.state = 'play'; this.load('hub'); this.noFade(); if (!bank) this.arrive('died', lv); else if (bank[1] === RES_BANK[1]) spatOut(); else this.washUp(bank);
+    const lv = World.level || 1, how = Player.fate && Player.fate.kind, water = how === 'drown' || how === 'freeze' || lv === 6;      // the bay has no way in that he could be thrown out of, so it is always the water
+    this.state = 'play'; this.load('hub'); this.noFade(); if (water) spatOut(); else this.arrive('died', lv);
   },
   goHome() { const lv = World.level || 1; this.state = 'leave'; Wipe.go(() => { this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('walk', lv); }); },
   noFade() { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 0; },      // the lid is over the picture already
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind, level = 1) {
-    if (kind === 'star' && (level === 2 || level === 6)) return leapOut();
+    if (kind === 'star' && level === 6) return leapOut();
     if (level === 6) return this.washUp(RES_BANK);          // nobody ever sees where he comes out
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
     const x = d.x + n.x * out, z = d.z + n.z * out;
@@ -1321,7 +1321,7 @@ const Game = {
     if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * (level === 7 ? 15 : 10), level === 7 ? 11 : 8, n.z * (level === 7 ? 15 : 10)); P.bounced = false; P.tossed = true; Sound.hurt(); }
     Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; Cam.idle = 0; updateCamera(0.016, true);
   },
-  // washed up on the bank, coughing up water (the sewer will use this too)
+  // washed up on the bank, coughing up water
   washUp(bank) {
     const P = Player; P.reset(new V3(bank[0], terrainAt(...bank), bank[1]), 0); P.set('getup'); Cam.yaw = Math.PI; Cam.pitch = 0.35; Cam.idle = 0; updateCamera(0.016, true);
     Sound.splash(); Sound.gasp(); puff(P.pos.x, P.pos.y + 0.6, P.pos.z, 0xbfeaff, 12, 4);
