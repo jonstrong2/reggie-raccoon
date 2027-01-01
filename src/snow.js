@@ -486,7 +486,7 @@ function frostTree(x, z, h, k) {
 }
 function candyLamp(x, z) { const y = terrainAt(x, z); addPole(x, z, y, y + 7, TX.candy, 0.3); deco(new THREE.SphereGeometry(0.9, 9, 7), TX.litWin, x, y + 7.6, z); deco(new THREE.ConeGeometry(1.15, 0.8, 9), TX.snow, x, y + 8.6, z); halo(x, y + 7.6, z, 9, 0xffc860, 0.6); }
 function cottage(x, z, axis, wall, roof) {                         // Reggie-sized, 11 by 9
-  const y = GL.base, W = axis === 'x' ? 11 : 9, D = axis === 'x' ? 9 : 11; block(x, y - 0.6, z, W, 7.6, D, wall, { tile: 4 }); groundShade(x, z, W + 4, D + 4);
+  const y = GL.base, W = axis === 'x' ? 11 : 9, D = axis === 'x' ? 9 : 11; block(x, y - 0.6, z, W, 7.6, D, wall, { tile: 4, grind: false }); groundShade(x, z, W + 4, D + 4);
   pitchedRoof(x, z, y + 7, 6.7, 5.7, 5.4, axis, roof, wall, 1.2);
   const P = (u, h, v) => axis === 'x' ? [x + u, h, z + v] : [x + v, h, z + u];
   for (const s of [-1, 1]) { const a = 0.12, b = 0.72, e = 0.32, hint = axis === 'x' ? [0, 1, s] : [s, 1, 0]; addStatic(quadGeo([P(-6.8, y + 7 + 5.4 * (1 - b) + e, s * 5.7 * b), P(6.8, y + 7 + 5.4 * (1 - b) + e, s * 5.7 * b), P(6.8, y + 12.4 + e, 0), P(-6.8, y + 12.4 + e, 0)], hint, [[0, 0], [2, 0], [2, 1], [0, 1]]), vmat(TX.snow)); for (let i = 0; i < 6; i++) { const [px, py, pz] = P(-5.6 + i * 2.25, y + 7 + 5.4 * (1 - b) + 0.12, s * 5.7 * b); deco(new THREE.IcosahedronGeometry(1.1, 1).scale(1, 0.38, 0.8), TX.snow, px, py, pz); } }

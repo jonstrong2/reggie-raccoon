@@ -507,9 +507,10 @@ function flushStatics() { // merge geometry per material to keep draw calls low
 const vmat = (tex, color) => mat(tex, color, { vertexColors: true });
 
 // A solid block: centre x/z, bottom y, size. Returns its collision record.
+const ROUGH = ['crag', 'snow', 'scrapHill', 'ice', 'leaves', 'bark', 'glass'];       // pictures of rock, snow, junk, hedge, branch and car window: never a clean edge, whatever the box says
 function block(x, y, z, w, h, d, tex, opts = {}) {
   const s = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + h };
-  if (!opts.ghost) World.solids.push(s);
+  if (!opts.ghost) { World.solids.push(s); s.grind = !!tex && opts.grind !== false && !ROUGH.some(k => TX[k] === tex); }      // what is drawn square and smooth can be ground
   if (tex && y <= 0.05 && y >= -0.5 && h > 0.6 && w < 22 && d < 22) groundShade(x, z, w * 1.3 + 0.5, d * 1.3 + 0.5);
   if (tex) { const g = boxGeo(w, h, d, opts.tile || 2); g.translate(x, y + h / 2, z); addStatic(g, vmat(tex)); }
   return s;
@@ -541,7 +542,7 @@ function car(x, z, tex, alongX = true, y) {
 }
 function crate(x, z, size, y = 0) { block(x, y, z, size, size, size, TX.crate, { tile: size }); }
 function dumpster(x, z) {
-  block(x, 0, z, 3, 1.5, 1.8, TX.green);
+  block(x, 0, z, 3, 1.5, 1.8, TX.green, { grind: false }); for (const k of [-0.95, 0.95]) ledgeLine(x - 1.55, z + k, x + 1.55, z + k, 1.62);
   deco(boxGeo(3.1, 0.14, 1.9), TX.tin, x, 1.55, z);
 }
 function barrel(x, z, y = 0) {

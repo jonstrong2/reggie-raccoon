@@ -96,7 +96,7 @@ class Forklift extends Enemy {
 
 /* ---------- machinery ---------- */
 function popBelt(x0, x1, y, z, v, w, tex, alongZ) { // v: which way it runs, and how fast
-  const L = x1 - x0, c = (x0 + x1) / 2, s = alongZ ? block(z, y - 1, c, w, 1, L, null) : block(c, y - 1, z, L, 1, w, null); s.belt = alongZ ? { x: 0, z: v } : { x: v, z: 0 }; s.fast = Math.abs(v) === PF.hot; World.belts.push(s);
+  const L = x1 - x0, c = (x0 + x1) / 2, s = alongZ ? block(z, y - 1, c, w, 1, L, null) : block(c, y - 1, z, L, 1, w, null); s.belt = alongZ ? { x: 0, z: v } : { x: v, z: 0 }; s.fast = Math.abs(v) === PF.hot; s.grind = !alongZ; World.belts.push(s);
   const g = new THREE.PlaneGeometry(L, w - 1.6).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * L / 4, u.getY(i) * Math.max(1, Math.round((w - 1.6) / 4)));
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; m.rotation.y = (alongZ ? -Math.PI / 2 : 0) + (v < 0 ? Math.PI : 0); alongZ ? m.position.set(z, y + 0.03, c) : m.position.set(c, y + 0.03, z); World.group.add(m); if (alongZ) { for (const k of [-1, 1]) deco(boxGeo(0.8, 0.1, L, 2.6), TX.stripe, z + k * (w / 2 - 0.4), y, c); return s; }
   for (const k of [-1, 1]) { deco(boxGeo(L, 1.3, 0.8, 2.6), TX.stripe, c, y - 0.64, z + k * (w / 2 - 0.4)); for (let i = x0 + 2; i < x1; i += 4) paint(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 8).rotateX(Math.PI / 2), 0x8a949c, i, y - 0.6, z + k * (w / 2 + 0.2)); }
@@ -143,6 +143,7 @@ function popRig(x, y, z, ry, kind, foot = 0) {
 }
 // a thin glass pipe with the stuff bubbling along it. from and to differ along one axis only
 function popPipe(x0, y0, z0, x1, y1, z1, r = 0.42) {
+  if (y0 === y1 && r > 0.4) ledgeLine(x0, z0, x1, z1, y0 + r);
   const L = Math.abs(x1 - x0) + Math.abs(y1 - y0) + Math.abs(z1 - z0), g = new THREE.CylinderGeometry(r, r, L, 9, 1, true), u = g.attributes.uv, ax = x1 !== x0 ? 'x' : z1 !== z0 ? 'z' : ''; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i), u.getY(i) * L / 5); const lay = q => ax === 'x' ? q.rotateZ(Math.PI / 2) : ax === 'z' ? q.rotateX(Math.PI / 2) : q, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
   vatGlow(lay(g), 0x58b814, mx, my, mz, vatMat); const n = Math.max(2, Math.round(L / 7)); for (let i = 0; i <= n; i++) { const k = i / n; paint(lay(new THREE.CylinderGeometry(r + 0.13, r + 0.13, 0.4, 9)), 0x59636c, lerp(x0, x1, k), lerp(y0, y1, k), lerp(z0, z1, k)); }
 }
@@ -198,7 +199,7 @@ function buildFactory() {
   bx(M.stripe, X0 + 0.3, 5.2, z1, 0.8, 6.4, 5.4, 2.4); vatGlow(new THREE.BoxGeometry(0.3, 5, 4), 0xd8ff70, X0 + 0.75, 8.4, z1); shine(X0 + 1.6, 8.4, z1, 12, 0x8cff20, 0.55, W.group);
   // cans going the other way, overhead, forever
   const n = 22, body = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.95, 0.95, 2.6, 14), new THREE.MeshLambertMaterial({ map: M.rabid, emissiveMap: M.rabid, emissive: 0x404040 }), n), lids = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.76, 0.95, 2.95, 14), mat(M.plain, 0xc8ccd4), n), O = new THREE.Object3D(); body.frustumCulled = lids.frustumCulled = false; W.group.add(body, lids);
-  for (const k of [33.5, -36]) { deco(boxGeo(L, 0.5, 3, 4), M.plate, mx, 8.2, k); for (const q of [-1, 1]) deco(boxGeo(L, 0.9, 0.4, 2), M.stripe, mx, 8.3, k + q * 1.6); for (let x = X0 + 6; x < X1; x += 16) deco(boxGeo(0.7, 18, 0.7, 3), M.plate, x, -1, k); }
+  ledgeLine(X0, -34.4, X1, -34.4, 8.75); for (const k of [33.5, -36]) { deco(boxGeo(L, 0.5, 3, 4), M.plate, mx, 8.2, k); for (const q of [-1, 1]) deco(boxGeo(L, 0.9, 0.4, 2), M.stripe, mx, 8.3, k + q * 1.6); for (let x = X0 + 6; x < X1; x += 16) deco(boxGeo(0.7, 18, 0.7, 3), M.plate, x, -1, k); }
   W.movers.push({ update: t => { for (let i = 0; i < n; i++) { const f = i % 2, u = ((i * L / n + t * 4) % L), x = f ? X0 + u : X1 - u; O.position.set(x, 9.85, f ? 33.5 : -36); O.rotation.y = i * 1.3; O.updateMatrix(); body.setMatrixAt(i, O.matrix); lids.setMatrixAt(i, O.matrix); } body.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true; } });
 
   /* the magnet */

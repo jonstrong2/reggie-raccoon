@@ -268,7 +268,7 @@ function tireRolls(dt, playing) {
 // trash compactors over a belt that runs the wrong way
 function addCrusher(x, y, z, w, cyc, phase) {
   const s = { x0: x - w / 2, x1: x + w / 2, z0: z - 3, z1: z + 3, y0: y + 6, y1: y + 18, noCam: true }, m = new THREE.Group(); part(boxGeo(w, 11, 6, 3), TX.tin, 0, 6.5, 0, m); part(boxGeo(w + 0.1, 1.2, 6.1, 3), TX.hazard, 0, 0.6, 0, m); for (let i = -1; i <= 1; i++) for (const k of [-2, 0, 2]) part(CONE(0.35, 0.5, 4), TX.white, i * w * 0.3, -0.1, k, m).rotation.x = Math.PI; for (const q of [-1, 1]) { const f = pivot(0, 3.4, 0, m); f.rotation.y = q * Math.PI / 2; angryFace(f, 0, w / 2, 3.2); bake(f); } bake(m); World.group.add(m); World.solids.push(s);
-  for (const k of [-1, 1]) block(x, 0, z + k * 3.7, 1.4, y + 20, 1.2, TX.rust, { tile: 3 }).noCam = true; block(x, y + 19, z, w + 1, 2.2, 8.6, TX.rust, { tile: 3 }).noCam = true;
+  for (const k of [-1, 1]) block(x, 0, z + k * 3.7, 1.4, y + 20, 1.2, TX.rust, { tile: 3 }).noCam = true; block(x, y + 19, z, w + 1, 2.2, 8.6, TX.rust, { tile: 3, grind: false }).noCam = true;
   World.crushers.push({ m, s, x, y, z, w, cyc, t: phase * cyc, was: 6 });
 }
 function crushers(dt, playing) {
@@ -326,7 +326,7 @@ function buildDump() {
   for (let i = 0; i < 150; i++) { const x = -190 + srand() * 380, z = -235 + srand() * 400; if (!open(x, z, 4) || trod(x, z)) continue; const n = 1 + srand() * 4 | 0; for (let k = 0; k < n; k++) trashBag(x + srand() * 3, 0, z + srand() * 3, 0.6 + srand() * 0.6); }
 
   /* ---- the yard by the gate ---- */
-  const wreck = (x, z, along, tex, up = 0) => { bigCarAt(x, up, z, along, tex); }, bigCarAt = (x, y, z, ax, tex) => { const w = ax ? 8 : 3.6, d = ax ? 3.6 : 8; oldCar(x, y, z, ax ? 0 : Math.PI / 2, 0, tex); W.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + 2 }, { x0: x - (ax ? 1.9 : 1.6), x1: x + (ax ? 2.5 : 1.6), z0: z - (ax ? 1.6 : 2.5), z1: z + (ax ? 1.6 : 1.9), y0: y + 2, y1: y + 3.5 }); };
+  const wreck = (x, z, along, tex, up = 0) => { bigCarAt(x, up, z, along, tex); }, bigCarAt = (x, y, z, ax, tex) => { const w = ax ? 8 : 3.6, d = ax ? 3.6 : 8; oldCar(x, y, z, ax ? 0 : Math.PI / 2, 0, tex); W.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + 2 }, { x0: x - (ax ? 1.9 : 1.6), x1: x + (ax ? 2.5 : 1.6), z0: z - (ax ? 1.6 : 2.5), z1: z + (ax ? 1.6 : 1.9), y0: y + 2, y1: y + 3.5, grind: true }); };
   wreck(-26, 116, true, TX.car[0]); wreck(18, 126, false, TX.car[1]); wreck(18, 116, true, TX.car[3]); wreck(18.4, 116, true, TX.car[2], 3.5); addSlice(18.6, 8.6, 116); wreck(-20, 60, false, TX.car[2]); wreck(28, 52, true, TX.car[0]); wreck(-104, 104, true, TX.car[1]); wreck(150, 90, false, TX.car[3]);
   for (const [x, z, s] of [[-31, 120, 2.6], [-12, 92, 2], [14, 74, 2.4]]) crate(x, z, s, 0);
   floodlight(-34, 88, 24, -4, 60); floodlight(20, 92, 24, 10, 60); floodlight(-62, -22, 26, -80, 10); floodlight(64, -30, 26, 84, 0); floodlight(24, 140, 18, 0, 118); floodlight(-40, -158, 22, -12, -184); floodlight(42, -160, 22, 12, -186);
@@ -352,7 +352,7 @@ function buildDump() {
   { const lift = (s, u, pow) => { const p = at(TI, s, u); bouncer(p.x, p.y, p.z, pow); }; lift(0.12, -1.3, 46); lift(0.4, -1.3, 46); lift(0.72, -1.3, 42); lift(1.02, -1.3, 32); lift(1.25, -1.3, 28); }
   caps(TI, 0.04, 0.3, 6); caps(TI, 0.42, 0.9, 9, 2); caps(TI, 1.02, 1.4, 6, -2); rats(TI, 0.5, 3); W.tireGuns.push({ h: TI, s0: 0.66, s1: 1.15, every: 2.6, t: 1 }); gull(TI, 0.8); can(TI, 0.24, -3); addSlice(TI.x - 6, TI.H + 1.4, TI.z - 6); bouncer(TI.x, TI.H, TI.z, 26, 2.6); capRing(TI.x, TI.z, 1.6, 4, TI.H + 9);
   const dir = [0.737, 0.675], tower = { x: -44, z: 96, h: 34 }, A = { x: TI.x + dir[0] * 19.9, y: TI.H, z: TI.z + dir[1] * 19.9 }, B = { x: -51.8, y: tower.h, z: 88.8 }; magnetRide(A, B);
-  for (let i = 0; i < 17; i++) { const y = i * 2, a = i % 4; block(tower.x, y, tower.z, 9 - (i % 2) * 0.5, 1.8, 9 - ((i + 1) % 2) * 0.5, TX.car[a], { tile: 5, ghost: true }); block(tower.x, y + 1.8, tower.z, 8.2, 0.2, 8.2, TX.rust, { tile: 4, ghost: true }); } W.solids.push({ x0: tower.x - 4.5, x1: tower.x + 4.5, z0: tower.z - 4.5, z1: tower.z + 4.5, y0: 0, y1: tower.h });
+  for (let i = 0; i < 17; i++) { const y = i * 2, a = i % 4; block(tower.x, y, tower.z, 9 - (i % 2) * 0.5, 1.8, 9 - ((i + 1) % 2) * 0.5, TX.car[a], { tile: 5, ghost: true }); block(tower.x, y + 1.8, tower.z, 8.2, 0.2, 8.2, TX.rust, { tile: 4, ghost: true }); } W.solids.push({ x0: tower.x - 4.5, x1: tower.x + 4.5, z0: tower.z - 4.5, z1: tower.z + 4.5, y0: 0, y1: tower.h }); for (const k of [-4.1, 4.1]) { ledgeLine(tower.x + k, tower.z - 4.1, tower.x + k, tower.z + 4.1, tower.h); ledgeLine(tower.x - 4.1, tower.z + k, tower.x + 4.1, tower.z + k, tower.h); }
   addStar(18, tower.x, tower.h + 1.6, tower.z); halo(tower.x, tower.h + 2, tower.z, 10, 0xffd860, 0.5); W.enemies.push(new Gull(-80, 40, 62, 9), new Gull(-62, 42, 78, 8)); sign(TI.x + dir[0] * 14, TI.H + 3.2, TI.z + dir[1] * 14 + 4, ['MAGNET RIDE', 'exact change only'], 3.6, 0.9 + Math.PI); paint(boxGeo(0.25, 2.6, 0.25, 0), 0x8a5e34, TI.x + dir[0] * 14, TI.H + 1.3, TI.z + dir[1] * 14 + 4);
 
   /* ---- Appliance Hill, and the wire across to the mountain ---- */

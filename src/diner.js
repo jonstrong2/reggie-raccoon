@@ -33,7 +33,7 @@ const scowl = (p, y, z, s) => { for (const k of [-1, 1]) { bit(BOX(0.24 * s, 0.2
 function slabIn(T, col, x, y, z, w, h, d, o = {}) {
   if (col !== null) (o.glow ? lit : bit)(BOX(w, h, d), col, x, y + h / 2, z, T);
   if (o.ghost) return null; const a = T.rotation.y, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), X = T.position.x + x * c + z * s, Z = T.position.z - x * s + z * c, W = c ? w : d, D = c ? d : w, Y = T.position.y + y;
-  const q = { x0: X - W / 2, x1: X + W / 2, z0: Z - D / 2, z1: Z + D / 2, y0: Y, y1: Y + h, noCam: !!o.noCam }; World.solids.push(q); return q;
+  const q = { x0: X - W / 2, x1: X + W / 2, z0: Z - D / 2, z1: Z + D / 2, y0: Y, y1: Y + h, noCam: !!o.noCam, grind: col !== null && o.grind !== false }; World.solids.push(q); return q;
 }
 
 /* ---------- the lay of the land ---------- */
@@ -334,7 +334,7 @@ const rockAt = (a, u, h = 5.2, w = 3.4) => { // a place to catch your breath bes
 };
 function dock(a, t) { // a loading dock beside the road: up the ramp, onto a roof
   const c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), at = (l, r) => [s * r + c * l, c * r - s * l], W = (l, r) => c ? [l, r] : [r, l];
-  const [x, z] = at(t, DN.R + 14.1), [w, d] = W(16, 7.2); block(x, 0, z, w, 9, d, TX.concrete, { tile: 4 }).noCam = true; { const [px, pz] = at(t, DN.R + 10.6), [pw, pd] = W(16, 0.5); deco(boxGeo(pw, 0.5, pd, 2), TX.hazard, px, 9.02, pz); }
+  const [x, z] = at(t, DN.R + 14.1), [w, d] = W(16, 7.2); block(x, 0, z, w, 9, d, TX.concrete, { tile: 4 }).noCam = true; { const [px, pz] = at(t, DN.R + 10.6), [pw, pd] = W(16, 0.5); deco(boxGeo(pw, 0.5, pd, 2), TX.hazard, px, 9.02, pz); pw > pd ? ledgeLine(px - pw / 2, pz, px + pw / 2, pz, 9.27) : ledgeLine(px, pz - pd / 2, px, pz + pd / 2, 9.27); }
   const [rx, rz] = at(t, DN.R + 28.7), [rw, rd] = W(7, 22); ramp(rx, 0, rz, rw, 9, rd, s ? (s > 0 ? '-x' : '+x') : (c > 0 ? '-z' : '+z'), TX.concrete); World.solids[World.solids.length - 1].noCam = true;
   for (let i = 0; i < 6; i++) { const [cx, cz] = at(t, DN.R + 37 - i * 3.6); addCap(cx, cz, 1.4 + i * 1.47); } return { x, z };
 }
@@ -358,7 +358,7 @@ function theDiner() { // walls you can go in between: tables in front, kitchen a
   for (const x of [-5.5, 7.5]) w(0xb0b6bc, x - 2, x + 2, -10.8, -8.6, 0.3, 2.5); w(0xa8c8d8, 18.4, 19.4, -21, -15.2, 0.3, 11); w(0xa8c8d8, 18.4, 19.4, -8.6, -2.6, 0.3, 11); w(0xa8c8d8, 18.4, 19.4, -15.2, -8.6, 6.4, 11); neonBoard(['WALK-IN'], 5, 1.4, '#103040', '#80e0ff', 18.3, 7.6, -11.9, T, -1.5708); shine(23, 3, -12, 9, 0x80d0ff, 0.35, T); w(0x9a4a3a, 24, 26.6, -20, -4, 6.6, 7, gh); for (let z = -19; z < -4; z += 3) bit(CYL(0.5, 0.8, 2.4, 8), 0xb04a3a, 25.2, 5.2, z, T);
   // the sign, and the way up behind it. The roof is at 13
   const S = nest(0, 13, 10, 0, T); for (const s of [-13, 0, 13]) bit(BOX(0.6, 3, 0.6), 0x4a4046, s, 1.5, 0, S); neonBoard(["DANTE'S", 'DINER'], 34, 14, '#1c0a14', ['#ff4a7a', '#40e8ff'], 0, 9.4, 0.62, S); bit(BOX(35, 15, 1), 0x3a1c28, 0, 9.4, 0, S); for (const [bw, h, x, y] of [[35.6, 0.5, 0, 16.7], [35.6, 0.5, 0, 2], [0.5, 15.2, -17.6, 9.4], [0.5, 15.2, 17.6, 9.4]]) lit(BOX(bw, h, 1.3), 0xffd030, x, y, 0, S); shine(0, 9, 4, 50, 0xff3a5a, 0.3, S);
-  World.solids.push({ x0: -17.8, x1: 17.8, z0: 9.3, z1: 10.7, y0: 14.8, y1: 29.95, noCam: true }); for (const s of [-1, 1]) bit(CONE(1.6, 6, 9), 0xe03020, s * 19.4, 18, 0, S, 0, 0, -s * 0.5);
+  World.solids.push({ x0: -17.8, x1: 17.8, z0: 9.3, z1: 10.7, y0: 14.8, y1: 29.95, noCam: true, grind: true }); for (const s of [-1, 1]) bit(CONE(1.6, 6, 9), 0xe03020, s * 19.4, 18, 0, S, 0, 0, -s * 0.5);
   for (const [x, y, neon] of [[-13, 15.8], [-7, 18.8], [-0.5, 21.6, 0], [6, 24.2, 0.5], [12.5, 26.6]]) { const g = nest(x, y, 7.2, 0, T), s = { x0: x - 2.4, x1: x + 2.4, z0: 5.6, z1: 8.9, y0: y, y1: y + 0.5, noCam: true };
     if (neon === undefined) { slabIn(g, 0x7a6a50, 0, 0, 0, 4.8, 0.5, 3.3, gh); for (const k of [-1.8, 1.8]) bit(BOX(0.25, 0.25, 2), 0x4a4046, k, 0.1, 2, g); World.solids.push(s); } else { lit(BOX(4.8, 0.5, 3.3), neon ? 0x40e8ff : 0xff4a7a, 0, 0.25, 0, g); g.removeFromParent(); World.group.add(g); melt(g); World.solids.push(s); World.neon.push({ m: g, s, x, z: 7.2, t: neon * 4, cyc: 4, on: 2.7 }); } }
   capLine(-10, 10, 10, 10, 5, 30.9); addStar(22, -15, 31.8, 10); for (const [x, p] of [[-9, 0], [0, 0.35], [8, 0.7]]) jet(x - 0.7, x + 0.7, 9.4, 10.6, 29.95, 2.6, 2.8, 1.1, p);
@@ -368,20 +368,20 @@ function theDiner() { // walls you can go in between: tables in front, kitchen a
 }
 function gasStop(x, z) { // looks towards the road, which is that way: -x
   const T = nest(x, 0, z, -1.5708), g = { ghost: true }, L = { noCam: true }; for (const a of [-10, 10]) slabIn(T, 0xe0dcd0, a, 0, 8, 1.2, 11, 1.2, L); slabIn(T, 0xe8e0d0, 0, 10.8, 8, 26, 1.6, 14, L); slabIn(T, 0xff7a20, 0, 11.1, 8, 26.4, 0.6, 14.4, { ghost: true, glow: true }); neonBoard(['HELL-ON-WHEELS GAS'], 22, 1.5, '#c02418', '#fff0c0', 0, 11.7, 15.3, T, 0, false);
-  slabIn(T, null, 0, 0, -8, 22, 10, 10); slabIn(T, 0xd8ccb8, 0, 0, -8, 22, 9, 10, g); slabIn(T, 0xc02418, 0, 9, -8, 22.4, 1, 10.4, g); for (const a of [-6, 6]) slabIn(T, 0xffc860, a, 2.4, -2.9, 6.6, 4.6, 0.3, { ghost: true, glow: true }); slabIn(T, 0x7a2018, 0, 0, -2.9, 3, 6.4, 0.3, g); melt(T);
+  slabIn(T, null, 0, 0, -8, 22, 10, 10).grind = true; slabIn(T, 0xd8ccb8, 0, 0, -8, 22, 9, 10, g); slabIn(T, 0xc02418, 0, 9, -8, 22.4, 1, 10.4, g); for (const a of [-6, 6]) slabIn(T, 0xffc860, a, 2.4, -2.9, 6.6, 4.6, 0.3, { ghost: true, glow: true }); slabIn(T, 0x7a2018, 0, 0, -2.9, 3, 6.4, 0.3, g); melt(T);
   for (const [cx, cz, h] of [[x + 1, z + 14, 3.4], [x + 5.5, z + 14, 6.8]]) block(cx, 0, cz, 4.4, h, 4.4, TX.crate, { tile: 3 });
   const S = nest(148, 0, -24, -1.5708); bit(CYL(0.6, 0.6, 20, 8), 0x8a8288, 0, 10, 0, S); neonBoard(['GAS', '6.66'], 8, 7, '#240c10', ['#ff5a30', '#ffe060'], 0, 21, 0.6, S); bit(BOX(8.6, 7.6, 1), 0xc02418, 0, 21, 0, S); shine(0, 21, 2, 16, 0xff6a30, 0.4, S); melt(S); World.solids.push({ x0: 147.4, x1: 148.6, z0: -24.6, z1: -23.4, y0: 0, y1: 25, noCam: true, can: true });
 }
 function motel(x, z) {
-  const T = nest(x, 0, z), g = { ghost: true }; slabIn(T, 0x9a5a50, 0, 0, -6, 46, 16.4, 12); slabIn(T, 0x4a2a30, 0, 16.4, -4.8, 48, 0.8, 14.4); slabIn(T, 0x6a4248, 0, 8, 2, 46, 0.6, 4.4, { noCam: true });
+  const T = nest(x, 0, z), g = { ghost: true }; slabIn(T, 0x9a5a50, 0, 0, -6, 46, 16.4, 12); slabIn(T, 0x4a2a30, 0, 16.4, -4.8, 48, 0.8, 14.4); slabIn(T, 0x6a4248, 0, 8, 2, 46, 0.6, 4.4, { noCam: true, grind: false });
   for (let i = -4; i <= 4; i++) for (const y of [0, 8.6]) { slabIn(T, [0x2a8a90, 0xd87a28][(i + 4) % 2], i * 5 - 1, y, 0.1, 2, 5, 0.3, g); slabIn(T, i % 3 ? 0xffa040 : 0x5a2a20, i * 5 + 1.4, y + 2.2, 0.1, 1.8, 2.4, 0.3, { ghost: true, glow: true }); }
-  for (let i = -22.4; i < -0.5; i += 1.6) slabIn(T, 0xe0c8b0, i, 8.6, 4, 0.18, 1, 0.18, g); slabIn(T, 0xe0c8b0, -11.6, 9.6, 4, 22, 0.2, 0.3, g); slabIn(T, 0x6a4248, 2.5, 8, 5.6, 5.4, 0.6, 3.2, { noCam: true }); for (const i of [-22, -7, 9]) slabIn(T, 0xe0c8b0, i, 0, 4, 0.5, 8, 0.5, { noCam: true });
+  for (let i = -22.4; i < -0.5; i += 1.6) slabIn(T, 0xe0c8b0, i, 8.6, 4, 0.18, 1, 0.18, g); slabIn(T, 0xe0c8b0, -11.6, 9.6, 4, 22, 0.2, 0.3, g); ledgeLine(x - 22.6, z + 4, x - 0.6, z + 4, 9.8); slabIn(T, 0x6a4248, 2.5, 8, 5.6, 5.4, 0.6, 3.2, { noCam: true }); for (const i of [-22, -7, 9]) slabIn(T, 0xe0c8b0, i, 0, 4, 0.5, 8, 0.5, { noCam: true });
   const S = nest(-15, 17.2, 1, 0, T); for (const k of [-4, 4]) bit(BOX(0.6, 5, 0.6), 0x4a4046, k, 2.5, 0, S); neonBoard(['MOTEL', 'NO EXIT'], 14, 8, '#1c0a14', ['#40e8ff', '#ff4a4a'], 0, 8.6, 0.7, S); bit(BOX(14.8, 8.8, 1), 0xffb030, 0, 8.6, 0, S); shine(0, 8.6, 3, 24, 0x40c0ff, 0.3, S); melt(T);
   ramp(x + 14, 0, z + 5.7, 18, 8.6, 3, '-x', TX.wood); World.solids[World.solids.length - 1].noCam = true; addPole(x + 19, z + 3.4, 8.6, 20.4, TX.tin, 0.22);
 }
 function graveyard(x, z) {
-  const col = [0xb03a2a, 0x3a6a8a, 0x8a7a3a, 0x5a4a6a], solid = (px, pz, yaw, hw, l0, l1, y0, y1) => { const s = { rot: true, hw, l0, l1, y0, y1 }; turnSolid(s, px, pz, yaw); World.solids.push(s); };
-  const dead = (px, pz, yaw, i, y = 0, cab = true) => { const T = nest(px, y, pz, yaw), c = col[i % 4]; bit(BOX(6.4, 6.6, 17), 0x8a5030, 0, 3.4, 0, T); for (let k = -8; k <= 8; k += 2) bit(BOX(6.5, 5.6, 0.3), 0x6a3a22, 0, 3.4, k, T); bit(BOX(6.6, 0.5, 17.2), c, 0, 6.85, 0, T); solid(px, pz, yaw, 3.3, -8.6, 8.6, y, y + 7.1); if (cab) { bit(BOX(5.4, 3.6, 5), c, 0, 1.8, 11.2, T); bit(BOX(4.6, 0.3, 4), 0x2a3c4c, 0, 3.6, 11.2, T); solid(px, pz, yaw, 2.7, 8.6, 13.7, y, y + 3.75); } melt(T); };
+  const col = [0xb03a2a, 0x3a6a8a, 0x8a7a3a, 0x5a4a6a], solid = (px, pz, yaw, hw, l0, l1, y0, y1) => { const s = { rot: true, hw, l0, l1, y0, y1 }; turnSolid(s, px, pz, yaw); World.solids.push(s); return s; };
+  const dead = (px, pz, yaw, i, y = 0, cab = true) => { const T = nest(px, y, pz, yaw), c = col[i % 4]; bit(BOX(6.4, 6.6, 17), 0x8a5030, 0, 3.4, 0, T); for (let k = -8; k <= 8; k += 2) bit(BOX(6.5, 5.6, 0.3), 0x6a3a22, 0, 3.4, k, T); bit(BOX(6.6, 0.5, 17.2), c, 0, 6.85, 0, T); solid(px, pz, yaw, 3.3, -8.6, 8.6, y, y + 7.1).grind = true; if (cab) { bit(BOX(5.4, 3.6, 5), c, 0, 1.8, 11.2, T); bit(BOX(4.6, 0.3, 4), 0x2a3c4c, 0, 3.6, 11.2, T); solid(px, pz, yaw, 2.7, 8.6, 13.7, y, y + 3.75); } melt(T); };
   dead(x - 8, z - 16, 0.5, 0); dead(x - 9, z - 17, 1.3, 1, 7.1, true); dead(x + 16, z - 22, 2.2, 2); dead(x - 26, z + 2, 0.15, 3); dead(x + 4, z + 33, 1.9, 0);
   const p = [x - 9 + Math.sin(1.3) * -3, z - 17 + Math.cos(1.3) * -3]; for (let i = 0; i < 13; i++) { const a = i * 2.4, r = 6 + i * 2, tx = x - 2 + Math.sin(a) * r, tz = z + 4 + Math.cos(a) * r; if (Math.hypot(tx - x, tz - z) > 35 || World.solids.some(s => s.y1 < 40 && tx > s.x0 - 1 && tx < s.x1 + 1 && tz > s.z0 - 1 && tz < s.z1 + 1)) continue; const T = nest(tx, 0, tz, a); bit(BOX(1.6, 2.2, 0.5), 0x7a6e70, 0, 1.1, 0, T); bit(CYL(0.8, 0.8, 0.5, 12), 0x7a6e70, 0, 2.2, 0, T, 1.5708); melt(T); World.solids.push({ x0: tx - 0.6, x1: tx + 0.6, z0: tz - 0.6, z1: tz + 0.6, y0: 0, y1: 2.6, noCam: true }); }
   return p;
@@ -393,7 +393,7 @@ function buildDiner() {
   W.terrain = dinerGround; W.slope = () => ({ x: 0, z: 0, m: 0 }); W.spawn.set(0, 0, 178);
   { const g = new THREE.PlaneGeometry(900, 900).rotateX(-1.5708), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 34, u.getY(i) * 34); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: TX.lava })); m.position.y = DN.lava; W.group.add(m); }
   isle(0, 0, 62); isle(0, 160, 42); isle(160, 0, 42); isle(0, -162, 44); isle(-162, 0, 44); highway();
-  deco(boxGeo(11.4, 5, 54, 8), TX.tar, 0, -2.51, 83); for (const s of [-5.8, 5.8]) deco(boxGeo(0.5, 0.35, 47, 3), TX.concrete, s, 0.15, 82);
+  deco(boxGeo(11.4, 5, 54, 8), TX.tar, 0, -2.51, 83); for (const s of [-5.8, 5.8]) { deco(boxGeo(0.5, 0.35, 47, 3), TX.concrete, s, 0.15, 82); ledgeLine(s, 58.5, s, 105.5, 0.33); }
   const post = (x, z, lines, ry = 0, w = 5) => { paint(boxGeo(0.3, 3, 0.3, 0), 0x5a4038, x, 1.5, z); sign(x + Math.sin(ry) * 0.2, 3.6, z + Math.cos(ry) * 0.2, lines, w, ry); };
 
   /* ---- four stops ---- */

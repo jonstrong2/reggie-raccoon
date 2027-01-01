@@ -319,7 +319,7 @@ function flowers(x0, x1, z0, z1, n) {
 }
 function picket(x0, z0, x1, z1) {
   const len = Math.hypot(x1 - x0, z1 - z0), alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-  World.solids.push({ x0: Math.min(x0, x1) - 0.15, x1: Math.max(x0, x1) + 0.15, z0: Math.min(z0, z1) - 0.15, z1: Math.max(z0, z1) + 0.15, y0: 0, y1: 3.4 });
+  World.solids.push({ x0: Math.min(x0, x1) - 0.15, x1: Math.max(x0, x1) + 0.15, z0: Math.min(z0, z1) - 0.15, z1: Math.max(z0, z1) + 0.15, y0: 0, y1: 3.4, grind: true });
   for (const y of [1, 2.5]) paint(boxGeo(alongX ? len : 0.15, 0.3, alongX ? 0.15 : len, 0, 0.9), 0xfaf7ee, mx, y, mz);
   for (let i = 0; i <= Math.round(len / 1.1); i++) { const t = i / Math.round(len / 1.1); paint(boxGeo(alongX ? 0.6 : 0.2, 3.4, alongX ? 0.2 : 0.6, 0, 0.88), 0xffffff, lerp(x0, x1, t), 1.7, lerp(z0, z1, t)); }
 }
@@ -333,7 +333,7 @@ function bigCar(x, z, alongX, tex) {
   groundShade(x, z, alongX ? 20 : 9.5, alongX ? 9.5 : 20);
   s(0, 1.1, 0, 18, 2.4, 7.4, tex, true); World.solids.push({ x0: x - (alongX ? 9 : 3.7), x1: x + (alongX ? 9 : 3.7), z0: z - (alongX ? 3.7 : 9), z1: z + (alongX ? 3.7 : 9), y0: 0, y1: 3.5 });
   s(1.2, 3.5, 0, 8.6, 1.9, 6.6, TX.glass, true); s(1.2, 5.4, 0, 9, 0.35, 6.9, tex, true);
-  s(1.2, 3.5, 0, 9, 2.25, 6.9, null);
+  s(1.2, 3.5, 0, 9, 2.25, 6.9, null).grind = true;
   for (const e of [-1, 1]) { s(e * 9.1, 1.1, 0, 0.5, 0.8, 7.6, TX.tin, true); for (const b of [-2.6, 2.6]) { const [px, pz] = alongX ? [x + e * 9.05, z + b] : [x + b, z + e * 9.05]; paint(boxGeo(alongX ? 0.2 : 1.3, 0.8, alongX ? 1.3 : 0.2, 0), e < 0 ? 0xfff6c8 : 0xd02a20, px, 2.7, pz); } }
   for (const a of [-5.6, 5.6]) for (const b of [-3.4, 3.4]) { const [px, pz] = alongX ? [x + a, z + b] : [x + b, z + a]; for (const [r, w, hex] of [[1.45, 1.1, 0x26242a], [0.75, 1.2, 0xc8ccd0]]) { const g = new THREE.CylinderGeometry(r, r, w, 12); g.rotateX(Math.PI / 2); paint(g, hex, px, 1.45, pz, alongX ? 0 : Math.PI / 2); } }
 }
@@ -520,7 +520,7 @@ function buildHub() {
   ringSlab(1.9, 48, 0.05, TX.road, 0, 9); 
   road([[0, 44], [0, 189]], 30, TX.road);
   const gap = 0.32; ringSlab(47.4, 48.4, 0.2, TX.plain, gap); ringSlab(48.4, 56, 0.16, TX.walk, gap - 0.04, 5);
-  for (const s of [-1, 1]) { slab(s < 0 ? -21 : 15.9, s < 0 ? -15.9 : 21, 49, 150, TX.walk, 0.13, 5); paint(boxGeo(1, 0.3, 102, 0, 1), 0xe4e1d6, s * 15.4, 0.08, 99); }
+  for (const s of [-1, 1]) { slab(s < 0 ? -21 : 15.9, s < 0 ? -15.9 : 21, 49, 150, TX.walk, 0.13, 5); paint(boxGeo(1, 0.3, 102, 0, 1), 0xe4e1d6, s * 15.4, 0.08, 99); ledgeLine(s * 15.4, 48.5, s * 15.4, 149.5, 0.23); }
   for (const [x, z] of [[-15.2, 70], [15.2, 118]]) { paint(boxGeo(0.7, 0.32, 4.4, 0), 0x1c1c20, x, 0.1, z); }
   for (const [x, z, a] of [[-18, 12, 0.6], [20, -22, 1.9], [6, 74, 0.1]]) paint(new THREE.PlaneGeometry(9, 3).rotateX(-Math.PI / 2), 0x57575e, x, 0.075, z, a);
   // road closed at the top of the rise
@@ -563,6 +563,7 @@ function buildHub() {
   // back yard
   keyDoor(T.B, 0, 0.05, 10); for (const [a, b, c, e] of [[-28, 22, -139, -134], [-28, 22, -118, -108], [-28, -22, -134, -118], [14, 22, -134, -118]]) slab(a, b, c, e, TX.walk, 0.05, 6);
   const [px0, px1, pz0, pz1] = POOL;
+  ledgeLine(px0, pz0, px0, pz1, 0.18); ledgeLine(px0, pz0, px1, pz0, 0.18); ledgeLine(px0, pz1, px1, pz1, 0.18); ledgeLine(px1, pz0, px1, -127.5, 0.18); ledgeLine(px1, -124.5, px1, pz1, 0.18);      // the white coping, and the diving board in the way
   World.solids.push({ x0: px0 - 3, x1: px0, z0: pz0 - 3, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px1, x1: px1 + 3, z0: pz0 - 3, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px0, x1: px1, z0: pz0 - 3, z1: pz0, y0: -9, y1: 0.05, noCam: true }, { x0: px0, x1: px1, z0: pz1, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px0 - 3, x1: px1 + 3, z0: pz0 - 3, z1: pz1 + 3, y0: -10, y1: -7.5 });
   { const w = px1 - px0, d = pz1 - pz0, q = (p, n, u, v, s) => addStatic(quadGeo(p, n, [[0, 0], [u / 4, 0], [u / 4, v / 4], [0, v / 4]], s), vmat(TX.tile));
     q([[px0, -7.5, pz0], [px1, -7.5, pz0], [px1, -7.5, pz1], [px0, -7.5, pz1]], [0, 1, 0], w, d, 0.8);
@@ -572,11 +573,11 @@ function buildHub() {
     waterSheet(new THREE.PlaneGeometry(w, d, 1, 1), (px0 + px1) / 2, -0.5, (pz0 + pz1) / 2, 12, 0xa8f4ff, 0.6);
     World.waters.push({ inside: (x, z) => inRect(x, z, POOL), y: -0.5, bank: [-4, -112], fog: 0x4cc4e4 }); }
   block(20, 0.9, -126, 13, 0.4, 2.6, TX.plain, { tile: 3 }); for (const x of [19, 24]) paint(boxGeo(0.5, 0.9, 2, 0), 0x9aa3a6, x, 0.45, -126);      // diving board
-  for (const x of [-16, -8, 4]) { block(x, 0.05, -112.6, 2.8, 1.3, 6, TX.plain, { tile: 3 }); paint(boxGeo(2.8, 0.3, 3, 0), 0x3aa0d8, x, 2, -110.6); paint(boxGeo(2.9, 0.1, 6.1, 0), 0x3aa0d8, x, 1.4, -112.6); }
+  for (const x of [-16, -8, 4]) { block(x, 0.05, -112.6, 2.8, 1.3, 6, TX.plain, { tile: 3, grind: false }); paint(boxGeo(2.8, 0.3, 3, 0), 0x3aa0d8, x, 2, -110.6); paint(boxGeo(2.9, 0.1, 6.1, 0), 0x3aa0d8, x, 1.4, -112.6); }
   addPole(-12, -111, 0, 11, TX.plain, 0.18); paint(new THREE.ConeGeometry(5.6, 2.2, 8, 1), 0xff6a4a, -12, 10, -111);
   grillGate(45, -122, -0.75);
   // back fence with one loose board
-  const fence = (x0, x1) => { World.solids.push({ x0, x1, z0: -140.4, z1: -139.6, y0: -2, y1: 7.6, noCam: false }); for (let x = x0; x < x1 - 0.1; x += 10) { const w = Math.min(10, x1 - x), g = boxGeo(w, 7.6, 0.5, 7.6); deco(g, TX.fence, x + w / 2, 3.8, -140); } };
+  const fence = (x0, x1) => { World.solids.push({ x0, x1, z0: -140.4, z1: -139.6, y0: -2, y1: 7.6, noCam: false, grind: true, mid: true }); for (let x = x0; x < x1 - 0.1; x += 10) { const w = Math.min(10, x1 - x), g = boxGeo(w, 7.6, 0.5, 7.6); deco(g, TX.fence, x + w / 2, 3.8, -140); } };
   fence(-160, 31.4); fence(36.2, 160); paint(boxGeo(1.8, 7.4, 0.35, 0), 0x8c663c, 37.6, 3.7, -139.4, 0, -0.42); paint(boxGeo(5.6, 0.7, 0.4, 0), 0x7a5530, 33.8, 7.2, -140);
   road([[34, -58], [34, -140], [30, -152], [16, -160], [8, -163]], 5, TX.dirt);
 
@@ -625,7 +626,8 @@ function buildHub() {
   const rw = waterSheet(new THREE.CircleGeometry(1, 48).scale(RES.rx, RES.rz, 1), RES.x, RES.y, RES.z, 16, 0xbfe4ff, 0.78);
   World.waters.push({ inside: (x, z) => resE(x, z) < 1, y: RES.y, bank: [4, -162.2], fog: 0x1f5a78 });
   World.movers.push({ update: t => { TX.water.offset.set(Math.sin(t * 0.25) * 0.25, t * 0.02); rw.position.y = RES.y + Math.sin(t * 0.9) * 0.04; } });
-  block(-52, 0.1, -170, 5, 0.5, 26, TX.wood, { tile: 3 }); for (const z of [-181, -172, -163]) for (const s of [-2.4, 2.4]) { paint(new THREE.CylinderGeometry(0.4, 0.4, 13, 7), 0x6a4526, -52 + s, -4.4, z); }
+  block(-52, 0.1, -170, 5, 0.5, 26, TX.wood, { tile: 3, grind: false }); for (const k of [-54.5, -49.5]) for (const z of [-180.5, -171.5]) ledgeLine(k, z, k, z + 8, 0.6);      // between the piles
+  for (const z of [-181, -172, -163]) for (const s of [-2.4, 2.4]) { paint(new THREE.CylinderGeometry(0.4, 0.4, 13, 7), 0x6a4526, -52 + s, -4.4, z); }
   // outflow: concrete headwall with a barred pipe under the surface
   block(58, -14, -200, 6, 16.5, 22, TX.concrete, { tile: 5 }); { const g = new THREE.CylinderGeometry(3.6, 3.6, 5, 16, 1, true); g.rotateZ(Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.concrete, side: THREE.DoubleSide })); m.position.set(53, -4.6, -200); World.group.add(m); const k = new THREE.Mesh(new THREE.CircleGeometry(3.55, 16), new THREE.MeshBasicMaterial({ color: 0x050a0c })); k.rotation.y = -Math.PI / 2; k.position.set(54.8, -4.6, -200); World.group.add(k); for (let i = -2; i <= 2; i++) { const l = 2 * Math.sqrt(3.5 ** 2 - (i * 1.2) ** 2); deco(boxGeo(0.3, l, 0.3), TX.rust, 50.8, -4.6, -200 + i * 1.2); } }
   World.solids.push({ x0: 50.4, x1: 55, z0: -203.6, z1: -196.4, y0: -8.2, y1: -1 });
@@ -714,16 +716,16 @@ function buildLevel() {
   deco(boxGeo(2.4, 2, 2.4), TX.glass, -4, 22, -23.5); deco(boxGeo(3, 2.2, 2), TX.concrete, -2, 23, -23.5);
   addStar(0, -8.4, 16.2, -23.5);
   // broken gangway to the Bruiser's roof: one ordinary jump across the gap
-  for (const [z, d] of [[-18.95, 3.1], [-13.2, 2.4]]) { block(-7.5, 14, z, 3.4, 0.5, d, TX.wood, { tile: 3 }); for (const s of [-1.55, 1.55]) deco(boxGeo(0.14, 0.3, d), TX.rust, -7.5 + s, 14.6, z); }
+  for (const [z, d] of [[-18.95, 3.1], [-13.2, 2.4]]) { block(-7.5, 14, z, 3.4, 0.5, d, TX.wood, { tile: 3, grind: false }); for (const s of [-1.55, 1.55]) deco(boxGeo(0.14, 0.3, d), TX.rust, -7.5 + s, 14.6, z); }
 
   /* --- house trailer and porch --- */
   const trailer = (x, z) => {
-    block(x, 0, z, 14, 4.5, 8, TX.trailer, { tile: 6 });
+    block(x, 0, z, 14, 4.5, 8, TX.trailer, { tile: 6, grind: false }); for (const k of [-4.3, 4.3]) ledgeLine(x - 7.3, z + k, x + 7.3, z + k, 4.7); for (const k of [-7.3, 7.3]) ledgeLine(x + k, z - 4.3, x + k, z + 4.3, 4.7);
     deco(boxGeo(14.6, 0.3, 8.6), TX.tin, x, 4.55, z);
-    block(x, 0, z + 7, 14, 1.2, 6, TX.wood);
+    block(x, 0, z + 7, 14, 1.2, 6, TX.wood, { grind: false });
     block(x, 0, z + 10.4, 6, 0.8, 0.8, TX.wood); block(x, 0, z + 11.2, 6, 0.4, 0.8, TX.wood);
     for (const dx of [-6.7, -3, 3, 6.7]) deco(boxGeo(0.25, 2.6, 0.25), TX.wood, x + dx, 2.5, z + 9.8);
-    deco(boxGeo(14.2, 0.2, 0.3), TX.wood, x, 3.8, z + 9.8);
+    deco(boxGeo(14.2, 0.2, 0.3), TX.wood, x, 3.8, z + 9.8); ledgeLine(x - 7.1, z + 9.8, x + 7.1, z + 9.8, 3.9);
     block(x + 4, 1.2, z + 8, 1.4, 1.3, 1.4, TX.crate, { tile: 1.4 });
   };
   trailer(33, 12);
@@ -760,7 +762,7 @@ function buildLevel() {
   addPole(-24, -84, 4.6, 14, TX.rust, 0.22); tree(46, -92, 9);
 
   /* --- north-west: junk hills --- */
-  for (const [x, z, s] of [[-64, -74, 3], [-82, -60, 2.4], [-52, -70, 2], [-70, -90, 2.6], [-90, -30, 2], [-58, -52, 1.8]]) block(x, terrainAt(x, z) - 0.6, z, s * 1.6, s, s * 1.3, TX.scrap, { tile: 3 });
+  for (const [x, z, s] of [[-64, -74, 3], [-82, -60, 2.4], [-52, -70, 2], [-70, -90, 2.6], [-90, -30, 2], [-58, -52, 1.8]]) block(x, terrainAt(x, z) - 0.6, z, s * 1.6, s, s * 1.3, TX.scrap, { tile: 3, grind: false });
   addPole(-76, -72, 8.6, 18, TX.rust, 0.25); tree(-58, -76, 9); tree(-90, -56, 8); tree(-66, -40, 8);
 
   /* --- west: car graveyard --- */

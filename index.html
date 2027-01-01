@@ -5047,9 +5047,10 @@ function flushStatics() { // merge geometry per material to keep draw calls low
 const vmat = (tex, color) => mat(tex, color, { vertexColors: true });
 
 // A solid block: centre x/z, bottom y, size. Returns its collision record.
+const ROUGH = ['crag', 'snow', 'scrapHill', 'ice', 'leaves', 'bark', 'glass'];       // pictures of rock, snow, junk, hedge, branch and car window: never a clean edge, whatever the box says
 function block(x, y, z, w, h, d, tex, opts = {}) {
   const s = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + h };
-  if (!opts.ghost) World.solids.push(s);
+  if (!opts.ghost) { World.solids.push(s); s.grind = !!tex && opts.grind !== false && !ROUGH.some(k => TX[k] === tex); }      // what is drawn square and smooth can be ground
   if (tex && y <= 0.05 && y >= -0.5 && h > 0.6 && w < 22 && d < 22) groundShade(x, z, w * 1.3 + 0.5, d * 1.3 + 0.5);
   if (tex) { const g = boxGeo(w, h, d, opts.tile || 2); g.translate(x, y + h / 2, z); addStatic(g, vmat(tex)); }
   return s;
@@ -5081,7 +5082,7 @@ function car(x, z, tex, alongX = true, y) {
 }
 function crate(x, z, size, y = 0) { block(x, y, z, size, size, size, TX.crate, { tile: size }); }
 function dumpster(x, z) {
-  block(x, 0, z, 3, 1.5, 1.8, TX.green);
+  block(x, 0, z, 3, 1.5, 1.8, TX.green, { grind: false }); for (const k of [-0.95, 0.95]) ledgeLine(x - 1.55, z + k, x + 1.55, z + k, 1.62);
   deco(boxGeo(3.1, 0.14, 1.9), TX.tin, x, 1.55, z);
 }
 function barrel(x, z, y = 0) {
@@ -5628,7 +5629,7 @@ function flowers(x0, x1, z0, z1, n) {
 }
 function picket(x0, z0, x1, z1) {
   const len = Math.hypot(x1 - x0, z1 - z0), alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-  World.solids.push({ x0: Math.min(x0, x1) - 0.15, x1: Math.max(x0, x1) + 0.15, z0: Math.min(z0, z1) - 0.15, z1: Math.max(z0, z1) + 0.15, y0: 0, y1: 3.4 });
+  World.solids.push({ x0: Math.min(x0, x1) - 0.15, x1: Math.max(x0, x1) + 0.15, z0: Math.min(z0, z1) - 0.15, z1: Math.max(z0, z1) + 0.15, y0: 0, y1: 3.4, grind: true });
   for (const y of [1, 2.5]) paint(boxGeo(alongX ? len : 0.15, 0.3, alongX ? 0.15 : len, 0, 0.9), 0xfaf7ee, mx, y, mz);
   for (let i = 0; i <= Math.round(len / 1.1); i++) { const t = i / Math.round(len / 1.1); paint(boxGeo(alongX ? 0.6 : 0.2, 3.4, alongX ? 0.2 : 0.6, 0, 0.88), 0xffffff, lerp(x0, x1, t), 1.7, lerp(z0, z1, t)); }
 }
@@ -5642,7 +5643,7 @@ function bigCar(x, z, alongX, tex) {
   groundShade(x, z, alongX ? 20 : 9.5, alongX ? 9.5 : 20);
   s(0, 1.1, 0, 18, 2.4, 7.4, tex, true); World.solids.push({ x0: x - (alongX ? 9 : 3.7), x1: x + (alongX ? 9 : 3.7), z0: z - (alongX ? 3.7 : 9), z1: z + (alongX ? 3.7 : 9), y0: 0, y1: 3.5 });
   s(1.2, 3.5, 0, 8.6, 1.9, 6.6, TX.glass, true); s(1.2, 5.4, 0, 9, 0.35, 6.9, tex, true);
-  s(1.2, 3.5, 0, 9, 2.25, 6.9, null);
+  s(1.2, 3.5, 0, 9, 2.25, 6.9, null).grind = true;
   for (const e of [-1, 1]) { s(e * 9.1, 1.1, 0, 0.5, 0.8, 7.6, TX.tin, true); for (const b of [-2.6, 2.6]) { const [px, pz] = alongX ? [x + e * 9.05, z + b] : [x + b, z + e * 9.05]; paint(boxGeo(alongX ? 0.2 : 1.3, 0.8, alongX ? 1.3 : 0.2, 0), e < 0 ? 0xfff6c8 : 0xd02a20, px, 2.7, pz); } }
   for (const a of [-5.6, 5.6]) for (const b of [-3.4, 3.4]) { const [px, pz] = alongX ? [x + a, z + b] : [x + b, z + a]; for (const [r, w, hex] of [[1.45, 1.1, 0x26242a], [0.75, 1.2, 0xc8ccd0]]) { const g = new THREE.CylinderGeometry(r, r, w, 12); g.rotateX(Math.PI / 2); paint(g, hex, px, 1.45, pz, alongX ? 0 : Math.PI / 2); } }
 }
@@ -5829,7 +5830,7 @@ function buildHub() {
   ringSlab(1.9, 48, 0.05, TX.road, 0, 9); 
   road([[0, 44], [0, 189]], 30, TX.road);
   const gap = 0.32; ringSlab(47.4, 48.4, 0.2, TX.plain, gap); ringSlab(48.4, 56, 0.16, TX.walk, gap - 0.04, 5);
-  for (const s of [-1, 1]) { slab(s < 0 ? -21 : 15.9, s < 0 ? -15.9 : 21, 49, 150, TX.walk, 0.13, 5); paint(boxGeo(1, 0.3, 102, 0, 1), 0xe4e1d6, s * 15.4, 0.08, 99); }
+  for (const s of [-1, 1]) { slab(s < 0 ? -21 : 15.9, s < 0 ? -15.9 : 21, 49, 150, TX.walk, 0.13, 5); paint(boxGeo(1, 0.3, 102, 0, 1), 0xe4e1d6, s * 15.4, 0.08, 99); ledgeLine(s * 15.4, 48.5, s * 15.4, 149.5, 0.23); }
   for (const [x, z] of [[-15.2, 70], [15.2, 118]]) { paint(boxGeo(0.7, 0.32, 4.4, 0), 0x1c1c20, x, 0.1, z); }
   for (const [x, z, a] of [[-18, 12, 0.6], [20, -22, 1.9], [6, 74, 0.1]]) paint(new THREE.PlaneGeometry(9, 3).rotateX(-Math.PI / 2), 0x57575e, x, 0.075, z, a);
   // road closed at the top of the rise
@@ -5872,6 +5873,7 @@ function buildHub() {
   // back yard
   keyDoor(T.B, 0, 0.05, 10); for (const [a, b, c, e] of [[-28, 22, -139, -134], [-28, 22, -118, -108], [-28, -22, -134, -118], [14, 22, -134, -118]]) slab(a, b, c, e, TX.walk, 0.05, 6);
   const [px0, px1, pz0, pz1] = POOL;
+  ledgeLine(px0, pz0, px0, pz1, 0.18); ledgeLine(px0, pz0, px1, pz0, 0.18); ledgeLine(px0, pz1, px1, pz1, 0.18); ledgeLine(px1, pz0, px1, -127.5, 0.18); ledgeLine(px1, -124.5, px1, pz1, 0.18);      // the white coping, and the diving board in the way
   World.solids.push({ x0: px0 - 3, x1: px0, z0: pz0 - 3, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px1, x1: px1 + 3, z0: pz0 - 3, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px0, x1: px1, z0: pz0 - 3, z1: pz0, y0: -9, y1: 0.05, noCam: true }, { x0: px0, x1: px1, z0: pz1, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px0 - 3, x1: px1 + 3, z0: pz0 - 3, z1: pz1 + 3, y0: -10, y1: -7.5 });
   { const w = px1 - px0, d = pz1 - pz0, q = (p, n, u, v, s) => addStatic(quadGeo(p, n, [[0, 0], [u / 4, 0], [u / 4, v / 4], [0, v / 4]], s), vmat(TX.tile));
     q([[px0, -7.5, pz0], [px1, -7.5, pz0], [px1, -7.5, pz1], [px0, -7.5, pz1]], [0, 1, 0], w, d, 0.8);
@@ -5881,11 +5883,11 @@ function buildHub() {
     waterSheet(new THREE.PlaneGeometry(w, d, 1, 1), (px0 + px1) / 2, -0.5, (pz0 + pz1) / 2, 12, 0xa8f4ff, 0.6);
     World.waters.push({ inside: (x, z) => inRect(x, z, POOL), y: -0.5, bank: [-4, -112], fog: 0x4cc4e4 }); }
   block(20, 0.9, -126, 13, 0.4, 2.6, TX.plain, { tile: 3 }); for (const x of [19, 24]) paint(boxGeo(0.5, 0.9, 2, 0), 0x9aa3a6, x, 0.45, -126);      // diving board
-  for (const x of [-16, -8, 4]) { block(x, 0.05, -112.6, 2.8, 1.3, 6, TX.plain, { tile: 3 }); paint(boxGeo(2.8, 0.3, 3, 0), 0x3aa0d8, x, 2, -110.6); paint(boxGeo(2.9, 0.1, 6.1, 0), 0x3aa0d8, x, 1.4, -112.6); }
+  for (const x of [-16, -8, 4]) { block(x, 0.05, -112.6, 2.8, 1.3, 6, TX.plain, { tile: 3, grind: false }); paint(boxGeo(2.8, 0.3, 3, 0), 0x3aa0d8, x, 2, -110.6); paint(boxGeo(2.9, 0.1, 6.1, 0), 0x3aa0d8, x, 1.4, -112.6); }
   addPole(-12, -111, 0, 11, TX.plain, 0.18); paint(new THREE.ConeGeometry(5.6, 2.2, 8, 1), 0xff6a4a, -12, 10, -111);
   grillGate(45, -122, -0.75);
   // back fence with one loose board
-  const fence = (x0, x1) => { World.solids.push({ x0, x1, z0: -140.4, z1: -139.6, y0: -2, y1: 7.6, noCam: false }); for (let x = x0; x < x1 - 0.1; x += 10) { const w = Math.min(10, x1 - x), g = boxGeo(w, 7.6, 0.5, 7.6); deco(g, TX.fence, x + w / 2, 3.8, -140); } };
+  const fence = (x0, x1) => { World.solids.push({ x0, x1, z0: -140.4, z1: -139.6, y0: -2, y1: 7.6, noCam: false, grind: true, mid: true }); for (let x = x0; x < x1 - 0.1; x += 10) { const w = Math.min(10, x1 - x), g = boxGeo(w, 7.6, 0.5, 7.6); deco(g, TX.fence, x + w / 2, 3.8, -140); } };
   fence(-160, 31.4); fence(36.2, 160); paint(boxGeo(1.8, 7.4, 0.35, 0), 0x8c663c, 37.6, 3.7, -139.4, 0, -0.42); paint(boxGeo(5.6, 0.7, 0.4, 0), 0x7a5530, 33.8, 7.2, -140);
   road([[34, -58], [34, -140], [30, -152], [16, -160], [8, -163]], 5, TX.dirt);
 
@@ -5934,7 +5936,8 @@ function buildHub() {
   const rw = waterSheet(new THREE.CircleGeometry(1, 48).scale(RES.rx, RES.rz, 1), RES.x, RES.y, RES.z, 16, 0xbfe4ff, 0.78);
   World.waters.push({ inside: (x, z) => resE(x, z) < 1, y: RES.y, bank: [4, -162.2], fog: 0x1f5a78 });
   World.movers.push({ update: t => { TX.water.offset.set(Math.sin(t * 0.25) * 0.25, t * 0.02); rw.position.y = RES.y + Math.sin(t * 0.9) * 0.04; } });
-  block(-52, 0.1, -170, 5, 0.5, 26, TX.wood, { tile: 3 }); for (const z of [-181, -172, -163]) for (const s of [-2.4, 2.4]) { paint(new THREE.CylinderGeometry(0.4, 0.4, 13, 7), 0x6a4526, -52 + s, -4.4, z); }
+  block(-52, 0.1, -170, 5, 0.5, 26, TX.wood, { tile: 3, grind: false }); for (const k of [-54.5, -49.5]) for (const z of [-180.5, -171.5]) ledgeLine(k, z, k, z + 8, 0.6);      // between the piles
+  for (const z of [-181, -172, -163]) for (const s of [-2.4, 2.4]) { paint(new THREE.CylinderGeometry(0.4, 0.4, 13, 7), 0x6a4526, -52 + s, -4.4, z); }
   // outflow: concrete headwall with a barred pipe under the surface
   block(58, -14, -200, 6, 16.5, 22, TX.concrete, { tile: 5 }); { const g = new THREE.CylinderGeometry(3.6, 3.6, 5, 16, 1, true); g.rotateZ(Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.concrete, side: THREE.DoubleSide })); m.position.set(53, -4.6, -200); World.group.add(m); const k = new THREE.Mesh(new THREE.CircleGeometry(3.55, 16), new THREE.MeshBasicMaterial({ color: 0x050a0c })); k.rotation.y = -Math.PI / 2; k.position.set(54.8, -4.6, -200); World.group.add(k); for (let i = -2; i <= 2; i++) { const l = 2 * Math.sqrt(3.5 ** 2 - (i * 1.2) ** 2); deco(boxGeo(0.3, l, 0.3), TX.rust, 50.8, -4.6, -200 + i * 1.2); } }
   World.solids.push({ x0: 50.4, x1: 55, z0: -203.6, z1: -196.4, y0: -8.2, y1: -1 });
@@ -6023,16 +6026,16 @@ function buildLevel() {
   deco(boxGeo(2.4, 2, 2.4), TX.glass, -4, 22, -23.5); deco(boxGeo(3, 2.2, 2), TX.concrete, -2, 23, -23.5);
   addStar(0, -8.4, 16.2, -23.5);
   // broken gangway to the Bruiser's roof: one ordinary jump across the gap
-  for (const [z, d] of [[-18.95, 3.1], [-13.2, 2.4]]) { block(-7.5, 14, z, 3.4, 0.5, d, TX.wood, { tile: 3 }); for (const s of [-1.55, 1.55]) deco(boxGeo(0.14, 0.3, d), TX.rust, -7.5 + s, 14.6, z); }
+  for (const [z, d] of [[-18.95, 3.1], [-13.2, 2.4]]) { block(-7.5, 14, z, 3.4, 0.5, d, TX.wood, { tile: 3, grind: false }); for (const s of [-1.55, 1.55]) deco(boxGeo(0.14, 0.3, d), TX.rust, -7.5 + s, 14.6, z); }
 
   /* --- house trailer and porch --- */
   const trailer = (x, z) => {
-    block(x, 0, z, 14, 4.5, 8, TX.trailer, { tile: 6 });
+    block(x, 0, z, 14, 4.5, 8, TX.trailer, { tile: 6, grind: false }); for (const k of [-4.3, 4.3]) ledgeLine(x - 7.3, z + k, x + 7.3, z + k, 4.7); for (const k of [-7.3, 7.3]) ledgeLine(x + k, z - 4.3, x + k, z + 4.3, 4.7);
     deco(boxGeo(14.6, 0.3, 8.6), TX.tin, x, 4.55, z);
-    block(x, 0, z + 7, 14, 1.2, 6, TX.wood);
+    block(x, 0, z + 7, 14, 1.2, 6, TX.wood, { grind: false });
     block(x, 0, z + 10.4, 6, 0.8, 0.8, TX.wood); block(x, 0, z + 11.2, 6, 0.4, 0.8, TX.wood);
     for (const dx of [-6.7, -3, 3, 6.7]) deco(boxGeo(0.25, 2.6, 0.25), TX.wood, x + dx, 2.5, z + 9.8);
-    deco(boxGeo(14.2, 0.2, 0.3), TX.wood, x, 3.8, z + 9.8);
+    deco(boxGeo(14.2, 0.2, 0.3), TX.wood, x, 3.8, z + 9.8); ledgeLine(x - 7.1, z + 9.8, x + 7.1, z + 9.8, 3.9);
     block(x + 4, 1.2, z + 8, 1.4, 1.3, 1.4, TX.crate, { tile: 1.4 });
   };
   trailer(33, 12);
@@ -6069,7 +6072,7 @@ function buildLevel() {
   addPole(-24, -84, 4.6, 14, TX.rust, 0.22); tree(46, -92, 9);
 
   /* --- north-west: junk hills --- */
-  for (const [x, z, s] of [[-64, -74, 3], [-82, -60, 2.4], [-52, -70, 2], [-70, -90, 2.6], [-90, -30, 2], [-58, -52, 1.8]]) block(x, terrainAt(x, z) - 0.6, z, s * 1.6, s, s * 1.3, TX.scrap, { tile: 3 });
+  for (const [x, z, s] of [[-64, -74, 3], [-82, -60, 2.4], [-52, -70, 2], [-70, -90, 2.6], [-90, -30, 2], [-58, -52, 1.8]]) block(x, terrainAt(x, z) - 0.6, z, s * 1.6, s, s * 1.3, TX.scrap, { tile: 3, grind: false });
   addPole(-76, -72, 8.6, 18, TX.rust, 0.25); tree(-58, -76, 9); tree(-90, -56, 8); tree(-66, -40, 8);
 
   /* --- west: car graveyard --- */
@@ -8653,7 +8656,7 @@ function frostTree(x, z, h, k) {
 }
 function candyLamp(x, z) { const y = terrainAt(x, z); addPole(x, z, y, y + 7, TX.candy, 0.3); deco(new THREE.SphereGeometry(0.9, 9, 7), TX.litWin, x, y + 7.6, z); deco(new THREE.ConeGeometry(1.15, 0.8, 9), TX.snow, x, y + 8.6, z); halo(x, y + 7.6, z, 9, 0xffc860, 0.6); }
 function cottage(x, z, axis, wall, roof) {                         // Reggie-sized, 11 by 9
-  const y = GL.base, W = axis === 'x' ? 11 : 9, D = axis === 'x' ? 9 : 11; block(x, y - 0.6, z, W, 7.6, D, wall, { tile: 4 }); groundShade(x, z, W + 4, D + 4);
+  const y = GL.base, W = axis === 'x' ? 11 : 9, D = axis === 'x' ? 9 : 11; block(x, y - 0.6, z, W, 7.6, D, wall, { tile: 4, grind: false }); groundShade(x, z, W + 4, D + 4);
   pitchedRoof(x, z, y + 7, 6.7, 5.7, 5.4, axis, roof, wall, 1.2);
   const P = (u, h, v) => axis === 'x' ? [x + u, h, z + v] : [x + v, h, z + u];
   for (const s of [-1, 1]) { const a = 0.12, b = 0.72, e = 0.32, hint = axis === 'x' ? [0, 1, s] : [s, 1, 0]; addStatic(quadGeo([P(-6.8, y + 7 + 5.4 * (1 - b) + e, s * 5.7 * b), P(6.8, y + 7 + 5.4 * (1 - b) + e, s * 5.7 * b), P(6.8, y + 12.4 + e, 0), P(-6.8, y + 12.4 + e, 0)], hint, [[0, 0], [2, 0], [2, 1], [0, 1]]), vmat(TX.snow)); for (let i = 0; i < 6; i++) { const [px, py, pz] = P(-5.6 + i * 2.25, y + 7 + 5.4 * (1 - b) + 0.12, s * 5.7 * b); deco(new THREE.IcosahedronGeometry(1.1, 1).scale(1, 0.38, 0.8), TX.snow, px, py, pz); } }
@@ -9103,7 +9106,7 @@ function tireRolls(dt, playing) {
 // trash compactors over a belt that runs the wrong way
 function addCrusher(x, y, z, w, cyc, phase) {
   const s = { x0: x - w / 2, x1: x + w / 2, z0: z - 3, z1: z + 3, y0: y + 6, y1: y + 18, noCam: true }, m = new THREE.Group(); part(boxGeo(w, 11, 6, 3), TX.tin, 0, 6.5, 0, m); part(boxGeo(w + 0.1, 1.2, 6.1, 3), TX.hazard, 0, 0.6, 0, m); for (let i = -1; i <= 1; i++) for (const k of [-2, 0, 2]) part(CONE(0.35, 0.5, 4), TX.white, i * w * 0.3, -0.1, k, m).rotation.x = Math.PI; for (const q of [-1, 1]) { const f = pivot(0, 3.4, 0, m); f.rotation.y = q * Math.PI / 2; angryFace(f, 0, w / 2, 3.2); bake(f); } bake(m); World.group.add(m); World.solids.push(s);
-  for (const k of [-1, 1]) block(x, 0, z + k * 3.7, 1.4, y + 20, 1.2, TX.rust, { tile: 3 }).noCam = true; block(x, y + 19, z, w + 1, 2.2, 8.6, TX.rust, { tile: 3 }).noCam = true;
+  for (const k of [-1, 1]) block(x, 0, z + k * 3.7, 1.4, y + 20, 1.2, TX.rust, { tile: 3 }).noCam = true; block(x, y + 19, z, w + 1, 2.2, 8.6, TX.rust, { tile: 3, grind: false }).noCam = true;
   World.crushers.push({ m, s, x, y, z, w, cyc, t: phase * cyc, was: 6 });
 }
 function crushers(dt, playing) {
@@ -9161,7 +9164,7 @@ function buildDump() {
   for (let i = 0; i < 150; i++) { const x = -190 + srand() * 380, z = -235 + srand() * 400; if (!open(x, z, 4) || trod(x, z)) continue; const n = 1 + srand() * 4 | 0; for (let k = 0; k < n; k++) trashBag(x + srand() * 3, 0, z + srand() * 3, 0.6 + srand() * 0.6); }
 
   /* ---- the yard by the gate ---- */
-  const wreck = (x, z, along, tex, up = 0) => { bigCarAt(x, up, z, along, tex); }, bigCarAt = (x, y, z, ax, tex) => { const w = ax ? 8 : 3.6, d = ax ? 3.6 : 8; oldCar(x, y, z, ax ? 0 : Math.PI / 2, 0, tex); W.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + 2 }, { x0: x - (ax ? 1.9 : 1.6), x1: x + (ax ? 2.5 : 1.6), z0: z - (ax ? 1.6 : 2.5), z1: z + (ax ? 1.6 : 1.9), y0: y + 2, y1: y + 3.5 }); };
+  const wreck = (x, z, along, tex, up = 0) => { bigCarAt(x, up, z, along, tex); }, bigCarAt = (x, y, z, ax, tex) => { const w = ax ? 8 : 3.6, d = ax ? 3.6 : 8; oldCar(x, y, z, ax ? 0 : Math.PI / 2, 0, tex); W.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: y + 2 }, { x0: x - (ax ? 1.9 : 1.6), x1: x + (ax ? 2.5 : 1.6), z0: z - (ax ? 1.6 : 2.5), z1: z + (ax ? 1.6 : 1.9), y0: y + 2, y1: y + 3.5, grind: true }); };
   wreck(-26, 116, true, TX.car[0]); wreck(18, 126, false, TX.car[1]); wreck(18, 116, true, TX.car[3]); wreck(18.4, 116, true, TX.car[2], 3.5); addSlice(18.6, 8.6, 116); wreck(-20, 60, false, TX.car[2]); wreck(28, 52, true, TX.car[0]); wreck(-104, 104, true, TX.car[1]); wreck(150, 90, false, TX.car[3]);
   for (const [x, z, s] of [[-31, 120, 2.6], [-12, 92, 2], [14, 74, 2.4]]) crate(x, z, s, 0);
   floodlight(-34, 88, 24, -4, 60); floodlight(20, 92, 24, 10, 60); floodlight(-62, -22, 26, -80, 10); floodlight(64, -30, 26, 84, 0); floodlight(24, 140, 18, 0, 118); floodlight(-40, -158, 22, -12, -184); floodlight(42, -160, 22, 12, -186);
@@ -9187,7 +9190,7 @@ function buildDump() {
   { const lift = (s, u, pow) => { const p = at(TI, s, u); bouncer(p.x, p.y, p.z, pow); }; lift(0.12, -1.3, 46); lift(0.4, -1.3, 46); lift(0.72, -1.3, 42); lift(1.02, -1.3, 32); lift(1.25, -1.3, 28); }
   caps(TI, 0.04, 0.3, 6); caps(TI, 0.42, 0.9, 9, 2); caps(TI, 1.02, 1.4, 6, -2); rats(TI, 0.5, 3); W.tireGuns.push({ h: TI, s0: 0.66, s1: 1.15, every: 2.6, t: 1 }); gull(TI, 0.8); can(TI, 0.24, -3); addSlice(TI.x - 6, TI.H + 1.4, TI.z - 6); bouncer(TI.x, TI.H, TI.z, 26, 2.6); capRing(TI.x, TI.z, 1.6, 4, TI.H + 9);
   const dir = [0.737, 0.675], tower = { x: -44, z: 96, h: 34 }, A = { x: TI.x + dir[0] * 19.9, y: TI.H, z: TI.z + dir[1] * 19.9 }, B = { x: -51.8, y: tower.h, z: 88.8 }; magnetRide(A, B);
-  for (let i = 0; i < 17; i++) { const y = i * 2, a = i % 4; block(tower.x, y, tower.z, 9 - (i % 2) * 0.5, 1.8, 9 - ((i + 1) % 2) * 0.5, TX.car[a], { tile: 5, ghost: true }); block(tower.x, y + 1.8, tower.z, 8.2, 0.2, 8.2, TX.rust, { tile: 4, ghost: true }); } W.solids.push({ x0: tower.x - 4.5, x1: tower.x + 4.5, z0: tower.z - 4.5, z1: tower.z + 4.5, y0: 0, y1: tower.h });
+  for (let i = 0; i < 17; i++) { const y = i * 2, a = i % 4; block(tower.x, y, tower.z, 9 - (i % 2) * 0.5, 1.8, 9 - ((i + 1) % 2) * 0.5, TX.car[a], { tile: 5, ghost: true }); block(tower.x, y + 1.8, tower.z, 8.2, 0.2, 8.2, TX.rust, { tile: 4, ghost: true }); } W.solids.push({ x0: tower.x - 4.5, x1: tower.x + 4.5, z0: tower.z - 4.5, z1: tower.z + 4.5, y0: 0, y1: tower.h }); for (const k of [-4.1, 4.1]) { ledgeLine(tower.x + k, tower.z - 4.1, tower.x + k, tower.z + 4.1, tower.h); ledgeLine(tower.x - 4.1, tower.z + k, tower.x + 4.1, tower.z + k, tower.h); }
   addStar(18, tower.x, tower.h + 1.6, tower.z); halo(tower.x, tower.h + 2, tower.z, 10, 0xffd860, 0.5); W.enemies.push(new Gull(-80, 40, 62, 9), new Gull(-62, 42, 78, 8)); sign(TI.x + dir[0] * 14, TI.H + 3.2, TI.z + dir[1] * 14 + 4, ['MAGNET RIDE', 'exact change only'], 3.6, 0.9 + Math.PI); paint(boxGeo(0.25, 2.6, 0.25, 0), 0x8a5e34, TI.x + dir[0] * 14, TI.H + 1.3, TI.z + dir[1] * 14 + 4);
 
   /* ---- Appliance Hill, and the wire across to the mountain ---- */
@@ -9271,7 +9274,7 @@ const scowl = (p, y, z, s) => { for (const k of [-1, 1]) { bit(BOX(0.24 * s, 0.2
 function slabIn(T, col, x, y, z, w, h, d, o = {}) {
   if (col !== null) (o.glow ? lit : bit)(BOX(w, h, d), col, x, y + h / 2, z, T);
   if (o.ghost) return null; const a = T.rotation.y, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), X = T.position.x + x * c + z * s, Z = T.position.z - x * s + z * c, W = c ? w : d, D = c ? d : w, Y = T.position.y + y;
-  const q = { x0: X - W / 2, x1: X + W / 2, z0: Z - D / 2, z1: Z + D / 2, y0: Y, y1: Y + h, noCam: !!o.noCam }; World.solids.push(q); return q;
+  const q = { x0: X - W / 2, x1: X + W / 2, z0: Z - D / 2, z1: Z + D / 2, y0: Y, y1: Y + h, noCam: !!o.noCam, grind: col !== null && o.grind !== false }; World.solids.push(q); return q;
 }
 
 /* ---------- the lay of the land ---------- */
@@ -9572,7 +9575,7 @@ const rockAt = (a, u, h = 5.2, w = 3.4) => { // a place to catch your breath bes
 };
 function dock(a, t) { // a loading dock beside the road: up the ramp, onto a roof
   const c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a)), at = (l, r) => [s * r + c * l, c * r - s * l], W = (l, r) => c ? [l, r] : [r, l];
-  const [x, z] = at(t, DN.R + 14.1), [w, d] = W(16, 7.2); block(x, 0, z, w, 9, d, TX.concrete, { tile: 4 }).noCam = true; { const [px, pz] = at(t, DN.R + 10.6), [pw, pd] = W(16, 0.5); deco(boxGeo(pw, 0.5, pd, 2), TX.hazard, px, 9.02, pz); }
+  const [x, z] = at(t, DN.R + 14.1), [w, d] = W(16, 7.2); block(x, 0, z, w, 9, d, TX.concrete, { tile: 4 }).noCam = true; { const [px, pz] = at(t, DN.R + 10.6), [pw, pd] = W(16, 0.5); deco(boxGeo(pw, 0.5, pd, 2), TX.hazard, px, 9.02, pz); pw > pd ? ledgeLine(px - pw / 2, pz, px + pw / 2, pz, 9.27) : ledgeLine(px, pz - pd / 2, px, pz + pd / 2, 9.27); }
   const [rx, rz] = at(t, DN.R + 28.7), [rw, rd] = W(7, 22); ramp(rx, 0, rz, rw, 9, rd, s ? (s > 0 ? '-x' : '+x') : (c > 0 ? '-z' : '+z'), TX.concrete); World.solids[World.solids.length - 1].noCam = true;
   for (let i = 0; i < 6; i++) { const [cx, cz] = at(t, DN.R + 37 - i * 3.6); addCap(cx, cz, 1.4 + i * 1.47); } return { x, z };
 }
@@ -9596,7 +9599,7 @@ function theDiner() { // walls you can go in between: tables in front, kitchen a
   for (const x of [-5.5, 7.5]) w(0xb0b6bc, x - 2, x + 2, -10.8, -8.6, 0.3, 2.5); w(0xa8c8d8, 18.4, 19.4, -21, -15.2, 0.3, 11); w(0xa8c8d8, 18.4, 19.4, -8.6, -2.6, 0.3, 11); w(0xa8c8d8, 18.4, 19.4, -15.2, -8.6, 6.4, 11); neonBoard(['WALK-IN'], 5, 1.4, '#103040', '#80e0ff', 18.3, 7.6, -11.9, T, -1.5708); shine(23, 3, -12, 9, 0x80d0ff, 0.35, T); w(0x9a4a3a, 24, 26.6, -20, -4, 6.6, 7, gh); for (let z = -19; z < -4; z += 3) bit(CYL(0.5, 0.8, 2.4, 8), 0xb04a3a, 25.2, 5.2, z, T);
   // the sign, and the way up behind it. The roof is at 13
   const S = nest(0, 13, 10, 0, T); for (const s of [-13, 0, 13]) bit(BOX(0.6, 3, 0.6), 0x4a4046, s, 1.5, 0, S); neonBoard(["DANTE'S", 'DINER'], 34, 14, '#1c0a14', ['#ff4a7a', '#40e8ff'], 0, 9.4, 0.62, S); bit(BOX(35, 15, 1), 0x3a1c28, 0, 9.4, 0, S); for (const [bw, h, x, y] of [[35.6, 0.5, 0, 16.7], [35.6, 0.5, 0, 2], [0.5, 15.2, -17.6, 9.4], [0.5, 15.2, 17.6, 9.4]]) lit(BOX(bw, h, 1.3), 0xffd030, x, y, 0, S); shine(0, 9, 4, 50, 0xff3a5a, 0.3, S);
-  World.solids.push({ x0: -17.8, x1: 17.8, z0: 9.3, z1: 10.7, y0: 14.8, y1: 29.95, noCam: true }); for (const s of [-1, 1]) bit(CONE(1.6, 6, 9), 0xe03020, s * 19.4, 18, 0, S, 0, 0, -s * 0.5);
+  World.solids.push({ x0: -17.8, x1: 17.8, z0: 9.3, z1: 10.7, y0: 14.8, y1: 29.95, noCam: true, grind: true }); for (const s of [-1, 1]) bit(CONE(1.6, 6, 9), 0xe03020, s * 19.4, 18, 0, S, 0, 0, -s * 0.5);
   for (const [x, y, neon] of [[-13, 15.8], [-7, 18.8], [-0.5, 21.6, 0], [6, 24.2, 0.5], [12.5, 26.6]]) { const g = nest(x, y, 7.2, 0, T), s = { x0: x - 2.4, x1: x + 2.4, z0: 5.6, z1: 8.9, y0: y, y1: y + 0.5, noCam: true };
     if (neon === undefined) { slabIn(g, 0x7a6a50, 0, 0, 0, 4.8, 0.5, 3.3, gh); for (const k of [-1.8, 1.8]) bit(BOX(0.25, 0.25, 2), 0x4a4046, k, 0.1, 2, g); World.solids.push(s); } else { lit(BOX(4.8, 0.5, 3.3), neon ? 0x40e8ff : 0xff4a7a, 0, 0.25, 0, g); g.removeFromParent(); World.group.add(g); melt(g); World.solids.push(s); World.neon.push({ m: g, s, x, z: 7.2, t: neon * 4, cyc: 4, on: 2.7 }); } }
   capLine(-10, 10, 10, 10, 5, 30.9); addStar(22, -15, 31.8, 10); for (const [x, p] of [[-9, 0], [0, 0.35], [8, 0.7]]) jet(x - 0.7, x + 0.7, 9.4, 10.6, 29.95, 2.6, 2.8, 1.1, p);
@@ -9606,20 +9609,20 @@ function theDiner() { // walls you can go in between: tables in front, kitchen a
 }
 function gasStop(x, z) { // looks towards the road, which is that way: -x
   const T = nest(x, 0, z, -1.5708), g = { ghost: true }, L = { noCam: true }; for (const a of [-10, 10]) slabIn(T, 0xe0dcd0, a, 0, 8, 1.2, 11, 1.2, L); slabIn(T, 0xe8e0d0, 0, 10.8, 8, 26, 1.6, 14, L); slabIn(T, 0xff7a20, 0, 11.1, 8, 26.4, 0.6, 14.4, { ghost: true, glow: true }); neonBoard(['HELL-ON-WHEELS GAS'], 22, 1.5, '#c02418', '#fff0c0', 0, 11.7, 15.3, T, 0, false);
-  slabIn(T, null, 0, 0, -8, 22, 10, 10); slabIn(T, 0xd8ccb8, 0, 0, -8, 22, 9, 10, g); slabIn(T, 0xc02418, 0, 9, -8, 22.4, 1, 10.4, g); for (const a of [-6, 6]) slabIn(T, 0xffc860, a, 2.4, -2.9, 6.6, 4.6, 0.3, { ghost: true, glow: true }); slabIn(T, 0x7a2018, 0, 0, -2.9, 3, 6.4, 0.3, g); melt(T);
+  slabIn(T, null, 0, 0, -8, 22, 10, 10).grind = true; slabIn(T, 0xd8ccb8, 0, 0, -8, 22, 9, 10, g); slabIn(T, 0xc02418, 0, 9, -8, 22.4, 1, 10.4, g); for (const a of [-6, 6]) slabIn(T, 0xffc860, a, 2.4, -2.9, 6.6, 4.6, 0.3, { ghost: true, glow: true }); slabIn(T, 0x7a2018, 0, 0, -2.9, 3, 6.4, 0.3, g); melt(T);
   for (const [cx, cz, h] of [[x + 1, z + 14, 3.4], [x + 5.5, z + 14, 6.8]]) block(cx, 0, cz, 4.4, h, 4.4, TX.crate, { tile: 3 });
   const S = nest(148, 0, -24, -1.5708); bit(CYL(0.6, 0.6, 20, 8), 0x8a8288, 0, 10, 0, S); neonBoard(['GAS', '6.66'], 8, 7, '#240c10', ['#ff5a30', '#ffe060'], 0, 21, 0.6, S); bit(BOX(8.6, 7.6, 1), 0xc02418, 0, 21, 0, S); shine(0, 21, 2, 16, 0xff6a30, 0.4, S); melt(S); World.solids.push({ x0: 147.4, x1: 148.6, z0: -24.6, z1: -23.4, y0: 0, y1: 25, noCam: true, can: true });
 }
 function motel(x, z) {
-  const T = nest(x, 0, z), g = { ghost: true }; slabIn(T, 0x9a5a50, 0, 0, -6, 46, 16.4, 12); slabIn(T, 0x4a2a30, 0, 16.4, -4.8, 48, 0.8, 14.4); slabIn(T, 0x6a4248, 0, 8, 2, 46, 0.6, 4.4, { noCam: true });
+  const T = nest(x, 0, z), g = { ghost: true }; slabIn(T, 0x9a5a50, 0, 0, -6, 46, 16.4, 12); slabIn(T, 0x4a2a30, 0, 16.4, -4.8, 48, 0.8, 14.4); slabIn(T, 0x6a4248, 0, 8, 2, 46, 0.6, 4.4, { noCam: true, grind: false });
   for (let i = -4; i <= 4; i++) for (const y of [0, 8.6]) { slabIn(T, [0x2a8a90, 0xd87a28][(i + 4) % 2], i * 5 - 1, y, 0.1, 2, 5, 0.3, g); slabIn(T, i % 3 ? 0xffa040 : 0x5a2a20, i * 5 + 1.4, y + 2.2, 0.1, 1.8, 2.4, 0.3, { ghost: true, glow: true }); }
-  for (let i = -22.4; i < -0.5; i += 1.6) slabIn(T, 0xe0c8b0, i, 8.6, 4, 0.18, 1, 0.18, g); slabIn(T, 0xe0c8b0, -11.6, 9.6, 4, 22, 0.2, 0.3, g); slabIn(T, 0x6a4248, 2.5, 8, 5.6, 5.4, 0.6, 3.2, { noCam: true }); for (const i of [-22, -7, 9]) slabIn(T, 0xe0c8b0, i, 0, 4, 0.5, 8, 0.5, { noCam: true });
+  for (let i = -22.4; i < -0.5; i += 1.6) slabIn(T, 0xe0c8b0, i, 8.6, 4, 0.18, 1, 0.18, g); slabIn(T, 0xe0c8b0, -11.6, 9.6, 4, 22, 0.2, 0.3, g); ledgeLine(x - 22.6, z + 4, x - 0.6, z + 4, 9.8); slabIn(T, 0x6a4248, 2.5, 8, 5.6, 5.4, 0.6, 3.2, { noCam: true }); for (const i of [-22, -7, 9]) slabIn(T, 0xe0c8b0, i, 0, 4, 0.5, 8, 0.5, { noCam: true });
   const S = nest(-15, 17.2, 1, 0, T); for (const k of [-4, 4]) bit(BOX(0.6, 5, 0.6), 0x4a4046, k, 2.5, 0, S); neonBoard(['MOTEL', 'NO EXIT'], 14, 8, '#1c0a14', ['#40e8ff', '#ff4a4a'], 0, 8.6, 0.7, S); bit(BOX(14.8, 8.8, 1), 0xffb030, 0, 8.6, 0, S); shine(0, 8.6, 3, 24, 0x40c0ff, 0.3, S); melt(T);
   ramp(x + 14, 0, z + 5.7, 18, 8.6, 3, '-x', TX.wood); World.solids[World.solids.length - 1].noCam = true; addPole(x + 19, z + 3.4, 8.6, 20.4, TX.tin, 0.22);
 }
 function graveyard(x, z) {
-  const col = [0xb03a2a, 0x3a6a8a, 0x8a7a3a, 0x5a4a6a], solid = (px, pz, yaw, hw, l0, l1, y0, y1) => { const s = { rot: true, hw, l0, l1, y0, y1 }; turnSolid(s, px, pz, yaw); World.solids.push(s); };
-  const dead = (px, pz, yaw, i, y = 0, cab = true) => { const T = nest(px, y, pz, yaw), c = col[i % 4]; bit(BOX(6.4, 6.6, 17), 0x8a5030, 0, 3.4, 0, T); for (let k = -8; k <= 8; k += 2) bit(BOX(6.5, 5.6, 0.3), 0x6a3a22, 0, 3.4, k, T); bit(BOX(6.6, 0.5, 17.2), c, 0, 6.85, 0, T); solid(px, pz, yaw, 3.3, -8.6, 8.6, y, y + 7.1); if (cab) { bit(BOX(5.4, 3.6, 5), c, 0, 1.8, 11.2, T); bit(BOX(4.6, 0.3, 4), 0x2a3c4c, 0, 3.6, 11.2, T); solid(px, pz, yaw, 2.7, 8.6, 13.7, y, y + 3.75); } melt(T); };
+  const col = [0xb03a2a, 0x3a6a8a, 0x8a7a3a, 0x5a4a6a], solid = (px, pz, yaw, hw, l0, l1, y0, y1) => { const s = { rot: true, hw, l0, l1, y0, y1 }; turnSolid(s, px, pz, yaw); World.solids.push(s); return s; };
+  const dead = (px, pz, yaw, i, y = 0, cab = true) => { const T = nest(px, y, pz, yaw), c = col[i % 4]; bit(BOX(6.4, 6.6, 17), 0x8a5030, 0, 3.4, 0, T); for (let k = -8; k <= 8; k += 2) bit(BOX(6.5, 5.6, 0.3), 0x6a3a22, 0, 3.4, k, T); bit(BOX(6.6, 0.5, 17.2), c, 0, 6.85, 0, T); solid(px, pz, yaw, 3.3, -8.6, 8.6, y, y + 7.1).grind = true; if (cab) { bit(BOX(5.4, 3.6, 5), c, 0, 1.8, 11.2, T); bit(BOX(4.6, 0.3, 4), 0x2a3c4c, 0, 3.6, 11.2, T); solid(px, pz, yaw, 2.7, 8.6, 13.7, y, y + 3.75); } melt(T); };
   dead(x - 8, z - 16, 0.5, 0); dead(x - 9, z - 17, 1.3, 1, 7.1, true); dead(x + 16, z - 22, 2.2, 2); dead(x - 26, z + 2, 0.15, 3); dead(x + 4, z + 33, 1.9, 0);
   const p = [x - 9 + Math.sin(1.3) * -3, z - 17 + Math.cos(1.3) * -3]; for (let i = 0; i < 13; i++) { const a = i * 2.4, r = 6 + i * 2, tx = x - 2 + Math.sin(a) * r, tz = z + 4 + Math.cos(a) * r; if (Math.hypot(tx - x, tz - z) > 35 || World.solids.some(s => s.y1 < 40 && tx > s.x0 - 1 && tx < s.x1 + 1 && tz > s.z0 - 1 && tz < s.z1 + 1)) continue; const T = nest(tx, 0, tz, a); bit(BOX(1.6, 2.2, 0.5), 0x7a6e70, 0, 1.1, 0, T); bit(CYL(0.8, 0.8, 0.5, 12), 0x7a6e70, 0, 2.2, 0, T, 1.5708); melt(T); World.solids.push({ x0: tx - 0.6, x1: tx + 0.6, z0: tz - 0.6, z1: tz + 0.6, y0: 0, y1: 2.6, noCam: true }); }
   return p;
@@ -9631,7 +9634,7 @@ function buildDiner() {
   W.terrain = dinerGround; W.slope = () => ({ x: 0, z: 0, m: 0 }); W.spawn.set(0, 0, 178);
   { const g = new THREE.PlaneGeometry(900, 900).rotateX(-1.5708), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 34, u.getY(i) * 34); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: TX.lava })); m.position.y = DN.lava; W.group.add(m); }
   isle(0, 0, 62); isle(0, 160, 42); isle(160, 0, 42); isle(0, -162, 44); isle(-162, 0, 44); highway();
-  deco(boxGeo(11.4, 5, 54, 8), TX.tar, 0, -2.51, 83); for (const s of [-5.8, 5.8]) deco(boxGeo(0.5, 0.35, 47, 3), TX.concrete, s, 0.15, 82);
+  deco(boxGeo(11.4, 5, 54, 8), TX.tar, 0, -2.51, 83); for (const s of [-5.8, 5.8]) { deco(boxGeo(0.5, 0.35, 47, 3), TX.concrete, s, 0.15, 82); ledgeLine(s, 58.5, s, 105.5, 0.33); }
   const post = (x, z, lines, ry = 0, w = 5) => { paint(boxGeo(0.3, 3, 0.3, 0), 0x5a4038, x, 1.5, z); sign(x + Math.sin(ry) * 0.2, 3.6, z + Math.cos(ry) * 0.2, lines, w, ry); };
 
   /* ---- four stops ---- */
@@ -10415,10 +10418,31 @@ function skateAir(dt) {
     if (P.vel.y <= 0 && y <= g.h) { P.pos.y = g.h; P.ground = g.s; S.wet = !!g.wet; if (g.wet) splash(P.pos.x, g.h, P.pos.z, 8); else if ((S.high - g.h) * W.grav > 38) { bail('SPLAT!', 3); return; } P.vel.y = 0; if (!landed()) return; S.mode = 'ground'; S.climb = 0; return; }
   }
 }
+// Any square, level edge of a box marked .grind: the two long sides, or the middle line of something thin like a fence.
+// It only counts where the edge is bare: nothing standing on it, and a drop on the outside (a seam between two boxes of the same height is no edge).
+const NO_LEDGE = new Set(['sewer', 'bay', 'cave']);
+function ledges(s) {
+  const r = s.rot, c = r ? s.c : 1, n = r ? s.s : 0, cx = r ? s.cx : (s.x0 + s.x1) / 2, cz = r ? s.cz : (s.z0 + s.z1) / 2, a = r ? s.hw : (s.x1 - s.x0) / 2, b0 = r ? s.l0 : -(s.z1 - s.z0) / 2, b1 = r ? s.l1 : -b0, out = [];
+  const line = (u0, v0, u1, v1, ou, ov) => { if (Math.hypot(u1 - u0, v1 - v0) >= 1.9) out.push({ x0: cx + u0 * c + v0 * n, z0: cz - u0 * n + v0 * c, x1: cx + u1 * c + v1 * n, z1: cz - u1 * n + v1 * c, y: s.y1, ox: ou * c + ov * n, oz: -ou * n + ov * c, s }); };
+  const m = (b0 + b1) / 2; const mid = s.mid, long = b1 - b0 > a * 2; if (a < 0.36 || (mid && long)) line(0, b0, 0, b1, 1, 0); else if (!mid) { line(a, b0, a, b1, 1, 0); line(-a, b0, -a, b1, -1, 0); } if ((b1 - b0) / 2 < 0.36 || (mid && !long)) line(-a, m, a, m, 0, 1); else if (!mid) { line(-a, b1, a, b1, 0, 1); line(-a, b0, a, b0, 0, -1); } return out;
+}
+function ledgeLine(x0, z0, x1, z1, y) { (World.lines = World.lines || []).push({ x0, z0, x1, z1, y, drawn: true }); }       // something straight and square that is only drawn: a kerb, a handrail
+function bareEdge(w, x, z) { if (!w.s) return true; const u = x - w.ox * 0.06, v = z - w.oz * 0.06; for (const q of World.solids) if (q !== w.s && q.y0 < w.y + 1.6 && q.y1 > w.y + 0.12 && u > q.x0 && u < q.x1 && v > q.z0 && v < q.z1) { const c = nearOn(q, u, v); if ((c.x - u) ** 2 + (c.z - v) ** 2 < 0.001) return false; }      // needs headroom: not under a roof, not through a post
+  const t = w.s.rot ? Math.min(w.s.hw * 2, w.s.l1 - w.s.l0) : Math.min(w.s.x1 - w.s.x0, w.s.z1 - w.s.z0), k = w.s.mid || t < 0.72 ? t / 2 + 0.4 : 0.45; return groundAt(x - w.ox * 0.06, w.y + 1.5, z - w.oz * 0.06).h < w.y + 0.12 && groundAt(x + w.ox * k, w.y + 0.3, z + w.oz * k).h < w.y - 0.3; }
+function grindLines(x, y, z, far) { // everything close enough to jump on to
+  const W = World, out = W.wires.concat(W.lines || []); if (!NO_LEDGE.has(Game.where)) for (const s of W.solids) if (s.grind && Math.abs(s.y1 - y) < 1.8 && x > s.x0 - far && x < s.x1 + far && z > s.z0 - far && z < s.z1 + far) out.push(...ledges(s)); return out;
+}
+function nextLine(r, dir) { // where this one ends, does another carry on the same way? Fence panels, kerbs and counters are all made of pieces
+  const w = r.w, e = dir > 0 ? [w.x1, w.z1] : [w.x0, w.z0], fx = r.x * dir, fz = r.z * dir; let best = null, bd = 9;
+  for (const q of grindLines(e[0], w.y, e[1], 2)) { if (q === w || (q.s && q.s === w.s) || Math.abs(q.y - w.y) > 0.3 || q.lip) continue; const dx = q.x1 - q.x0, dz = q.z1 - q.z0, L = Math.hypot(dx, dz), d = (dx * fx + dz * fz) / L; if (Math.abs(d) < 0.96) continue;
+    const t = ((e[0] + fx * 0.3 - q.x0) * dx + (e[1] + fz * 0.3 - q.z0) * dz) / (L * L), k = clamp(t, 0, 1), px = q.x0 + dx * k, pz = q.z0 + dz * k, side = Math.abs((px - e[0]) * fz - (pz - e[1]) * fx), on = (px - e[0]) * fx + (pz - e[1]) * fz; if (side > 0.55 || on < -0.3 || on > 1.3 || (d > 0 ? (1 - k) : k) * L < 1 || !bareEdge(q, px + fx * 0.3, pz + fz * 0.3)) continue; if (side + on * 0.3 < bd) { bd = side + on * 0.3; best = { w: q, L, t: k * L, x: dx / L, z: dz / L, dir: d > 0 ? 1 : -1 }; } }
+  return best;
+}
 function tryGrind() {
   const P = Player, S = P.sk; if (P.vel.y > 5 || S.trick) return false; if (S.mode === 'vert') { const y = P.pos.y - S.pipe.y0 - S.pipe.R; if (y > 1.5) return false; lipOrGrind(); return true; } let best = null, bd = 1.7;
-  for (const w of World.wires) { const dx = w.x1 - w.x0, dz = w.z1 - w.z0, L = Math.hypot(dx, dz), t = clamp(((P.pos.x - w.x0) * dx + (P.pos.z - w.z0) * dz) / (L * L), 0, 1), d = Math.hypot(P.pos.x - w.x0 - dx * t, P.pos.z - w.z0 - dz * t), y = P.pos.y - w.y; if (d < bd && y > -0.7 && y < 1.5) { bd = d; best = { w, L, t: t * L, x: dx / L, z: dz / L }; } }
-  if (!best) return false; const side = P.vel.x * best.x + P.vel.z * best.z, back = side < 0 || (Math.abs(side) < 0.5 && I0() < 0); S.rail = best; S.dir = back ? -1 : 1; S.v = clamp(Math.max(Math.abs(side), S.v * 0.8), 8, SK.max); S.grind = 9; const near = Math.round(S.spin / Math.PI); if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.way = stickWay(); addTrick(MOVES.grind[S.way]); S.mode = 'grind'; S.pipe = null; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.26 : 0.26; S.clang = 0; Sound.tone(900, 500, 0.12, 'square', 0.12); return true;
+  for (const w of grindLines(P.pos.x, P.pos.y, P.pos.z, 1.7)) { const dx = w.x1 - w.x0, dz = w.z1 - w.z0, L = Math.hypot(dx, dz), t = clamp(((P.pos.x - w.x0) * dx + (P.pos.z - w.z0) * dz) / (L * L), 0, 1), y = P.pos.y - w.y; let d = Math.hypot(P.pos.x - w.x0 - dx * t, P.pos.z - w.z0 - dz * t); if (w.drawn) d -= 0.5; if (d < bd && y > -0.7 && y < 1.5 && bareEdge(w, w.x0 + dx * t, w.z0 + dz * t)) { bd = d; best = { w, L, t: t * L, x: dx / L, z: dz / L }; } }
+  if (!best) return false; const side = P.vel.x * best.x + P.vel.z * best.z, back = side < 0 || (Math.abs(side) < 0.5 && I0() < 0); if (best.w.s && Math.abs(side) < 0.4 * Math.hypot(P.vel.x, P.vel.z) && Math.hypot(P.vel.x, P.vel.z) > 3) { const f = Math.sin(P.yaw) * best.x + Math.cos(P.yaw) * best.z; if (Math.abs(f) < 0.25) return false; }
+  S.rail = best; S.dir = back ? -1 : 1; S.v = clamp(Math.max(Math.abs(side), S.v * 0.8), 8, SK.max); S.grind = 9; const near = Math.round(S.spin / Math.PI); if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.way = stickWay(); addTrick(MOVES.grind[S.way]); S.mode = 'grind'; S.pipe = null; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.26 : 0.26; S.clang = 0; Sound.tone(900, 500, 0.12, 'square', 0.12); return true;
 }
 const I0 = () => Input.moveX;
 // at the top of a ramp: going sideways he grinds the edge, going straight up he balances on it for as long as the button is held
@@ -10439,7 +10463,9 @@ function skateGrind(dt, pop) {
   const P = Player, S = P.sk, r = S.rail, w = r.w; r.t += S.dir * S.v * dt; S.v = Math.max(7, S.v - 0.8 * dt); S.grace = 0.45; P.yaw = Math.atan2(r.x * S.dir, r.z * S.dir); S.n.set(0, 1, 0); S.f.set(r.x * S.dir, 0, r.z * S.dir);
   S.bal += (S.bal * 1.2 + S.tip) * dt + Input.moveX * 2.4 * dt; P.pos.set(w.x0 + r.x * r.t, w.y + 0.04, w.z0 + r.z * r.t); P.vel.set(r.x * S.dir * S.v, 0, r.z * S.dir * S.v); if (Math.random() < dt * 40) puff(P.pos.x, P.pos.y, P.pos.z, 0xffd860, 1, 4); S.clang -= dt; if (S.clang < 0) { S.clang = 0.09; Sound.noise(0.1, 2600, 0.1); }
   if (Math.abs(S.bal) > 1) { bail('Slipped off!'); return; }
-  if (pop || r.t < 0 || r.t > r.L) { if (w.lip) { const q = w.lip; P.pos.x += q.nx * 0.6; P.pos.z += q.nz * 0.6; P.yaw = Math.atan2(P.vel.x + q.nx * 4, P.vel.z + q.nz * 4); } P.vel.y = pop || 3; P.vel.x = Math.sin(P.yaw) * S.v; P.vel.z = Math.cos(P.yaw) * S.v; takeOff(); P.vel.y = pop || 3; if (pop) Sound.jump(); }
+  if (!pop && (r.t < 0 || r.t > r.L)) { const q = nextLine(r, S.dir); if (q) { S.rail = q; S.dir = q.dir; return; } }
+  const stop = w.s && (w.s.y1 !== w.y || !World.solids.includes(w.s) || !bareEdge(w, P.pos.x + r.x * S.dir * 0.5, P.pos.z + r.z * S.dir * 0.5)) && r.t > 0.5 && r.t < r.L - 0.5; if (stop) { P.pos.x += w.ox * 0.7; P.pos.z += w.oz * 0.7; P.yaw = Math.atan2(r.x * S.dir + w.ox * 0.9, r.z * S.dir + w.oz * 0.9); }       // something stands on it: he hops off the open side
+  if (pop || stop || r.t < 0 || r.t > r.L) { if (w.lip) { const q = w.lip; P.pos.x += q.nx * 0.6; P.pos.z += q.nz * 0.6; P.yaw = Math.atan2(P.vel.x + q.nx * 4, P.vel.z + q.nz * 4); } P.vel.y = pop || 3; P.vel.x = Math.sin(P.yaw) * S.v; P.vel.z = Math.cos(P.yaw) * S.v; takeOff(); P.vel.y = pop || 3; if (pop) Sound.jump(); }
 }
 
 /* ---------- how it looks ---------- */
@@ -11618,7 +11644,7 @@ function buildCellar() {
   block(wx, 8.6, C.door, 0.9, H - 8.6, 8, M.plain); for (const z of [d0, d1]) deco(boxGeo(1.1, 8.8, 0.5, 3), M.stud, wx, 4.4, z); deco(boxGeo(1.1, 0.5, 8.5, 3), M.stud, wx, 8.7, C.door);
   for (const [a, b, top] of [[d1, 12.6, H], [12.6, 15.4, 9.2], [15.4, C.z1, H]]) block(wx, -3, (a + b) / 2, 0.8, top + 3, b - a, null); thin(block(wx, 12.1, 14, 0.8, 0.5, 2.8, null));
   for (let z = d1 + 1.7; z < C.z1; z += 1.75) if (Math.abs(z - 14) > 1.2) deco(boxGeo(0.8, H, 0.4, 3), M.stud, wx, H / 2, z); else deco(boxGeo(0.8, 9, 0.4, 3), M.stud, wx, 4.5, z); for (const y of [0.2, H - 0.3]) deco(boxGeo(0.85, 0.4, C.z1 - d1, 3), M.stud, wx, y, (C.z1 + d1) / 2); deco(boxGeo(0.5, 0.35, C.z1 - d1, 3), M.stud, wx, 4.6, (C.z1 + d1) / 2); block(wx - 0.25, L, (d1 + C.z1) / 2, 0.5, -L, C.z1 - d1, M.slab, { ghost: true, tile: 4 });
-  block(6.9, L, C.door, 1.5, 0.4, 10, M.slab, { tile: 4 }); block(8.35, L, C.door, 1.4, 0.8, 10, M.slab, { tile: 4 });
+  block(6.9, L, C.door, 1.5, 0.4, 10, M.slab, { tile: 4, grind: false }); block(8.35, L, C.door, 1.4, 0.8, 10, M.slab, { tile: 4 });
 
   /* the flood */
   const washX = -3; W.waters.push({ inside: (x, z) => x < C.wall && !(z > d0 && z < d1 && x > 7.6), y: C.wet, deep: false, fog: 0x24332c, far: 30, flow: (x, z) => z > 7 && Math.abs(x - washX) < 2.4 ? { x: 0, z: -4.2 } : { x: 0, z: 0 } });
@@ -11633,11 +11659,11 @@ function buildCellar() {
   /* things to climb in the flooded room */
   const box = (x, y, z, w, h, d, hex, o) => { paint(boxGeo(w, h, d, 0, 0.72), hex, x, y + h / 2, z); return block(x, y, z, w, h, d, null, o); };
   box(-28.3, L, 0, 5, 1.5, 6, 0x6a5a7a); for (const [x, y, z, r, c] of [[-28.8, 0.4, -1.5, 1.3, 0xc84a3c], [-27.6, 0.3, 0.9, 1.4, 0xe8e0cc], [-29.4, 0.6, 1.2, 1.3, 0x3c6ab0], [-27, 0.1, -1.9, 1, 0xe0b040], [-28.2, 0.2, 2.5, 1.1, 0x58885a], [-26.4, 0, 0, 0.9, 0x8a5aa0]]) paint(new THREE.SphereGeometry(r, 9, 6).scale(1, 0.42, 1), c, x, y - 0.25, z);   // laundry day, some years ago
-  box(-7, L, -18.4, 7.6, 2.8, 3.6, 0xe4e8e6); rail(7.8, 0.35, 3.8, 0xf6f8f6, -7, L + 2.8, -18.4); rail(1, 0.3, 0.2, 0x6a7074, -7, L + 2.4, -16.5); W.solids[W.solids.length - 1].y1 = L + 3.15;                            // the chest freezer
+  box(-7, L, -18.4, 7.6, 2.8, 3.6, 0xe4e8e6); rail(7.8, 0.35, 3.8, 0xf6f8f6, -7, L + 2.8, -18.4); rail(1, 0.3, 0.2, 0x6a7074, -7, L + 2.4, -16.5); ledgeLine(-10.8, -16.55, -3.2, -16.55, L + 3.15); W.solids[W.solids.length - 1].y1 = L + 3.15;                            // the chest freezer
   block(-25, L + 2.9, -18.3, 9, 0.5, 4, M.wood, { tile: 3 }); for (const x of [-29, -21]) for (const z of [-19.8, -16.8]) rail(0.5, 2.9, 0.5, wood, x, L, z); W.solids.push({ x0: -29.5, x1: -20.5, z0: -20.3, z1: -16.3, y0: L, y1: L + 2.9 }); paint(boxGeo(8.6, 2.7, 0.2, 0, 0.5), 0x3a2e24, -25, L + 1.4, -19.5); deco(boxGeo(8, 3.6, 0.15, 3), M.wood, -25, 5.2, -20.3); for (const [x, h, c] of [[-27.8, 1.6, 0xc03a2a], [-26.3, 2.2, 0x9aa2a8], [-25, 1.5, 0xe0b040], [-23.4, 2, 0x9aa2a8]]) rail(0.28, h, 0.12, c, x, 4.2, -20.15); box(-22.2, L + 3.4, -17.6, 1.3, 1, 1.2, 0x3c5a78);                                                   // the workbench
   block(-12, L, 7, 9, 1.7, 3.6, M.flannel, { tile: 2 }); block(-12, L + 1.7, 8.4, 9, 1.7, 1, M.flannel, { tile: 2 }); for (const s of [-1, 1]) block(-12 + s * 4.1, L + 1.7, 6.6, 0.9, 0.8, 2.8, M.flannel, { tile: 2 });      // the couch they would not take
   for (const [x, z, s, y] of [[-17.5, -7.6, 2.5, L], [-15, -7.2, 2.3, L], [-16.3, -7.4, 2.3, L + 2.5], [3.2, 9.6, 2.6, L], [-28.9, 9.5, 2.4, L]]) crate(x, z, s, y);
-  for (const y of [L + 0.9, L + 4.2, L + 7.7]) thin(block(-21, y, 18.7, 10, 0.3, 3.4, M.tin, { tile: 3 })); for (const x of [-25.9, -16.1]) for (const z of [17.2, 20.2]) rail(0.25, 8.2, 0.25, 0x6e767c, x, L, z);                                            // steel shelves, good for a ladder
+  for (const y of [L + 0.9, L + 4.2, L + 7.7]) { thin(block(-21, y, 18.7, 10, 0.3, 3.4, M.tin, { tile: 3, grind: false })); ledgeLine(-25.6, 17, -16.4, 17, y + 0.3); } for (const x of [-25.9, -16.1]) for (const z of [17.2, 20.2]) rail(0.25, 8.2, 0.25, 0x6e767c, x, L, z);                                            // steel shelves, good for a ladder
   for (const [x, y, w, h, c] of [[-24.5, 0, 2, 1.7, 0xb8935c], [-18, 0, 2.4, 1.4, 0xa8824c], [-23.8, 3.3, 1.8, 1.5, 0xb8935c]]) box(x, L + y + 1.2, 19.3, w, h, 1.8, c); for (const [x, c] of [[-20.6, 0xc03a2a], [-19.6, 0x3c78b0], [-18.6, 0xe0b040]]) paint(new THREE.CylinderGeometry(0.4, 0.4, 0.8, 9), c, x, L + 4.9, 19.6);
   thin(block(-18.5, L, 15.4, 3, 2.2, 2.6, M.crate, { tile: 2.4 }));
   /* the dry room */
@@ -11645,7 +11671,7 @@ function buildCellar() {
   paint(new THREE.CylinderGeometry(1.5, 1.5, 6.6, 14), 0xc8ccc4, 24.5, 3.5, 18.4); thin(block(24.5, 0, 18.4, 2.7, 6.8, 2.7, null)); rail(0.9, 0.7, 0.1, 0x3a4650, 24.5, 1, 16.9); paint(new THREE.CylinderGeometry(0.14, 0.14, 5, 7), 0xb87848, 24.1, 9.4, 18.8);                          // water heater
   box(29, 0, 13.5, 5.4, 7, 5, 0x5a6a62); rail(0.1, 2.2, 2.8, 0x2a2c2c, 26.28, 0.9, 13.5); { const F = nest(26.2, 2, 13.5); for (let i = 0; i < 4; i++) lit(BOX(0.06, 0.2, 2.3), i % 2 ? 0xff7a20 : 0xffb040, 0, i * 0.42 - 0.6, 0, F); melt(F); } const ember = shine(25.6, 2, 13.5, 6, 0xff7a20, 0.5, W.group); ember.material.fog = false;   // the furnace
   W.movers.push({ update: t => { ember.material.opacity = 0.42 + Math.sin(t * 7) * 0.06 + Math.sin(t * 17) * 0.05; } });
-  thin(block(-0.5, 9.2, 14, 59, 1, 1.9, M.tin, { tile: 3 })); rail(1.8, 3.2, 1.8, 0x9aa2a4, 28, 7, 14); for (let x = -28; x < 29; x += 7) for (const s of [-1, 1]) rail(0.08, 2.4, 0.08, 0x6e767c, x, 10.2, 14 + s * 0.98);                                       // the big duct, one end to the other
+  thin(block(-0.5, 9.2, 14, 59, 1, 1.9, M.tin, { tile: 3, grind: false })); ledgeLine(-30, 14, 29, 14, 10.2); rail(1.8, 3.2, 1.8, 0x9aa2a4, 28, 7, 14); for (let x = -28; x < 29; x += 7) for (const s of [-1, 1]) rail(0.08, 2.4, 0.08, 0x6e767c, x, 10.2, 14 + s * 0.98);                                       // the big duct, one end to the other
   ramp(30, 0, -7, 4, 7.6, 18, '-z', M.wood); for (let i = 0; i < 12; i++) rail(4.05, 0.12, 0.35, 0x8a6a40, 30, (i + 0.5) / 12 * 7.6 + 0.02, 2 - (i + 0.5) * 1.5); block(30, 0, -18.25, 4, 7.6, 4.5, M.wood, { tile: 3 });                                      // stairs, and a door that goes nowhere
   rail(0.25, 4.6, 3.4, 0x6a8060, 31.9, 7.6, -18.3); for (const [y, r] of [[9, 0.14], [10.6, -0.1]]) { const g = boxGeo(0.2, 0.5, 4.6, 0, 0.8).rotateX(r); paint(g, 0xc49a62, 31.68, y, -18.3); } sign(31.6, 12, -18.3, ['NOPE', 'not coming down there'], 2.6, -Math.PI / 2);
   for (const [x, z, r] of [[16, 4, 2.4], [22, -12, 1.8], [13.5, 10, 1.4]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x4e5a54, transparent: true, opacity: 0.55, depthWrite: false })); m.position.set(x, 0.03, z); W.group.add(m); }
@@ -11776,7 +11802,7 @@ class Forklift extends Enemy {
 
 /* ---------- machinery ---------- */
 function popBelt(x0, x1, y, z, v, w, tex, alongZ) { // v: which way it runs, and how fast
-  const L = x1 - x0, c = (x0 + x1) / 2, s = alongZ ? block(z, y - 1, c, w, 1, L, null) : block(c, y - 1, z, L, 1, w, null); s.belt = alongZ ? { x: 0, z: v } : { x: v, z: 0 }; s.fast = Math.abs(v) === PF.hot; World.belts.push(s);
+  const L = x1 - x0, c = (x0 + x1) / 2, s = alongZ ? block(z, y - 1, c, w, 1, L, null) : block(c, y - 1, z, L, 1, w, null); s.belt = alongZ ? { x: 0, z: v } : { x: v, z: 0 }; s.fast = Math.abs(v) === PF.hot; s.grind = !alongZ; World.belts.push(s);
   const g = new THREE.PlaneGeometry(L, w - 1.6).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * L / 4, u.getY(i) * Math.max(1, Math.round((w - 1.6) / 4)));
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; m.rotation.y = (alongZ ? -Math.PI / 2 : 0) + (v < 0 ? Math.PI : 0); alongZ ? m.position.set(z, y + 0.03, c) : m.position.set(c, y + 0.03, z); World.group.add(m); if (alongZ) { for (const k of [-1, 1]) deco(boxGeo(0.8, 0.1, L, 2.6), TX.stripe, z + k * (w / 2 - 0.4), y, c); return s; }
   for (const k of [-1, 1]) { deco(boxGeo(L, 1.3, 0.8, 2.6), TX.stripe, c, y - 0.64, z + k * (w / 2 - 0.4)); for (let i = x0 + 2; i < x1; i += 4) paint(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 8).rotateX(Math.PI / 2), 0x8a949c, i, y - 0.6, z + k * (w / 2 + 0.2)); }
@@ -11823,6 +11849,7 @@ function popRig(x, y, z, ry, kind, foot = 0) {
 }
 // a thin glass pipe with the stuff bubbling along it. from and to differ along one axis only
 function popPipe(x0, y0, z0, x1, y1, z1, r = 0.42) {
+  if (y0 === y1 && r > 0.4) ledgeLine(x0, z0, x1, z1, y0 + r);
   const L = Math.abs(x1 - x0) + Math.abs(y1 - y0) + Math.abs(z1 - z0), g = new THREE.CylinderGeometry(r, r, L, 9, 1, true), u = g.attributes.uv, ax = x1 !== x0 ? 'x' : z1 !== z0 ? 'z' : ''; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i), u.getY(i) * L / 5); const lay = q => ax === 'x' ? q.rotateZ(Math.PI / 2) : ax === 'z' ? q.rotateX(Math.PI / 2) : q, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
   vatGlow(lay(g), 0x58b814, mx, my, mz, vatMat); const n = Math.max(2, Math.round(L / 7)); for (let i = 0; i <= n; i++) { const k = i / n; paint(lay(new THREE.CylinderGeometry(r + 0.13, r + 0.13, 0.4, 9)), 0x59636c, lerp(x0, x1, k), lerp(y0, y1, k), lerp(z0, z1, k)); }
 }
@@ -11878,7 +11905,7 @@ function buildFactory() {
   bx(M.stripe, X0 + 0.3, 5.2, z1, 0.8, 6.4, 5.4, 2.4); vatGlow(new THREE.BoxGeometry(0.3, 5, 4), 0xd8ff70, X0 + 0.75, 8.4, z1); shine(X0 + 1.6, 8.4, z1, 12, 0x8cff20, 0.55, W.group);
   // cans going the other way, overhead, forever
   const n = 22, body = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.95, 0.95, 2.6, 14), new THREE.MeshLambertMaterial({ map: M.rabid, emissiveMap: M.rabid, emissive: 0x404040 }), n), lids = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.76, 0.95, 2.95, 14), mat(M.plain, 0xc8ccd4), n), O = new THREE.Object3D(); body.frustumCulled = lids.frustumCulled = false; W.group.add(body, lids);
-  for (const k of [33.5, -36]) { deco(boxGeo(L, 0.5, 3, 4), M.plate, mx, 8.2, k); for (const q of [-1, 1]) deco(boxGeo(L, 0.9, 0.4, 2), M.stripe, mx, 8.3, k + q * 1.6); for (let x = X0 + 6; x < X1; x += 16) deco(boxGeo(0.7, 18, 0.7, 3), M.plate, x, -1, k); }
+  ledgeLine(X0, -34.4, X1, -34.4, 8.75); for (const k of [33.5, -36]) { deco(boxGeo(L, 0.5, 3, 4), M.plate, mx, 8.2, k); for (const q of [-1, 1]) deco(boxGeo(L, 0.9, 0.4, 2), M.stripe, mx, 8.3, k + q * 1.6); for (let x = X0 + 6; x < X1; x += 16) deco(boxGeo(0.7, 18, 0.7, 3), M.plate, x, -1, k); }
   W.movers.push({ update: t => { for (let i = 0; i < n; i++) { const f = i % 2, u = ((i * L / n + t * 4) % L), x = f ? X0 + u : X1 - u; O.position.set(x, 9.85, f ? 33.5 : -36); O.rotation.y = i * 1.3; O.updateMatrix(); body.setMatrixAt(i, O.matrix); lids.setMatrixAt(i, O.matrix); } body.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true; } });
 
   /* the magnet */

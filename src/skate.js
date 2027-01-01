@@ -190,10 +190,31 @@ function skateAir(dt) {
     if (P.vel.y <= 0 && y <= g.h) { P.pos.y = g.h; P.ground = g.s; S.wet = !!g.wet; if (g.wet) splash(P.pos.x, g.h, P.pos.z, 8); else if ((S.high - g.h) * W.grav > 38) { bail('SPLAT!', 3); return; } P.vel.y = 0; if (!landed()) return; S.mode = 'ground'; S.climb = 0; return; }
   }
 }
+// Any square, level edge of a box marked .grind: the two long sides, or the middle line of something thin like a fence.
+// It only counts where the edge is bare: nothing standing on it, and a drop on the outside (a seam between two boxes of the same height is no edge).
+const NO_LEDGE = new Set(['sewer', 'bay', 'cave']);
+function ledges(s) {
+  const r = s.rot, c = r ? s.c : 1, n = r ? s.s : 0, cx = r ? s.cx : (s.x0 + s.x1) / 2, cz = r ? s.cz : (s.z0 + s.z1) / 2, a = r ? s.hw : (s.x1 - s.x0) / 2, b0 = r ? s.l0 : -(s.z1 - s.z0) / 2, b1 = r ? s.l1 : -b0, out = [];
+  const line = (u0, v0, u1, v1, ou, ov) => { if (Math.hypot(u1 - u0, v1 - v0) >= 1.9) out.push({ x0: cx + u0 * c + v0 * n, z0: cz - u0 * n + v0 * c, x1: cx + u1 * c + v1 * n, z1: cz - u1 * n + v1 * c, y: s.y1, ox: ou * c + ov * n, oz: -ou * n + ov * c, s }); };
+  const m = (b0 + b1) / 2; const mid = s.mid, long = b1 - b0 > a * 2; if (a < 0.36 || (mid && long)) line(0, b0, 0, b1, 1, 0); else if (!mid) { line(a, b0, a, b1, 1, 0); line(-a, b0, -a, b1, -1, 0); } if ((b1 - b0) / 2 < 0.36 || (mid && !long)) line(-a, m, a, m, 0, 1); else if (!mid) { line(-a, b1, a, b1, 0, 1); line(-a, b0, a, b0, 0, -1); } return out;
+}
+function ledgeLine(x0, z0, x1, z1, y) { (World.lines = World.lines || []).push({ x0, z0, x1, z1, y, drawn: true }); }       // something straight and square that is only drawn: a kerb, a handrail
+function bareEdge(w, x, z) { if (!w.s) return true; const u = x - w.ox * 0.06, v = z - w.oz * 0.06; for (const q of World.solids) if (q !== w.s && q.y0 < w.y + 1.6 && q.y1 > w.y + 0.12 && u > q.x0 && u < q.x1 && v > q.z0 && v < q.z1) { const c = nearOn(q, u, v); if ((c.x - u) ** 2 + (c.z - v) ** 2 < 0.001) return false; }      // needs headroom: not under a roof, not through a post
+  const t = w.s.rot ? Math.min(w.s.hw * 2, w.s.l1 - w.s.l0) : Math.min(w.s.x1 - w.s.x0, w.s.z1 - w.s.z0), k = w.s.mid || t < 0.72 ? t / 2 + 0.4 : 0.45; return groundAt(x - w.ox * 0.06, w.y + 1.5, z - w.oz * 0.06).h < w.y + 0.12 && groundAt(x + w.ox * k, w.y + 0.3, z + w.oz * k).h < w.y - 0.3; }
+function grindLines(x, y, z, far) { // everything close enough to jump on to
+  const W = World, out = W.wires.concat(W.lines || []); if (!NO_LEDGE.has(Game.where)) for (const s of W.solids) if (s.grind && Math.abs(s.y1 - y) < 1.8 && x > s.x0 - far && x < s.x1 + far && z > s.z0 - far && z < s.z1 + far) out.push(...ledges(s)); return out;
+}
+function nextLine(r, dir) { // where this one ends, does another carry on the same way? Fence panels, kerbs and counters are all made of pieces
+  const w = r.w, e = dir > 0 ? [w.x1, w.z1] : [w.x0, w.z0], fx = r.x * dir, fz = r.z * dir; let best = null, bd = 9;
+  for (const q of grindLines(e[0], w.y, e[1], 2)) { if (q === w || (q.s && q.s === w.s) || Math.abs(q.y - w.y) > 0.3 || q.lip) continue; const dx = q.x1 - q.x0, dz = q.z1 - q.z0, L = Math.hypot(dx, dz), d = (dx * fx + dz * fz) / L; if (Math.abs(d) < 0.96) continue;
+    const t = ((e[0] + fx * 0.3 - q.x0) * dx + (e[1] + fz * 0.3 - q.z0) * dz) / (L * L), k = clamp(t, 0, 1), px = q.x0 + dx * k, pz = q.z0 + dz * k, side = Math.abs((px - e[0]) * fz - (pz - e[1]) * fx), on = (px - e[0]) * fx + (pz - e[1]) * fz; if (side > 0.55 || on < -0.3 || on > 1.3 || (d > 0 ? (1 - k) : k) * L < 1 || !bareEdge(q, px + fx * 0.3, pz + fz * 0.3)) continue; if (side + on * 0.3 < bd) { bd = side + on * 0.3; best = { w: q, L, t: k * L, x: dx / L, z: dz / L, dir: d > 0 ? 1 : -1 }; } }
+  return best;
+}
 function tryGrind() {
   const P = Player, S = P.sk; if (P.vel.y > 5 || S.trick) return false; if (S.mode === 'vert') { const y = P.pos.y - S.pipe.y0 - S.pipe.R; if (y > 1.5) return false; lipOrGrind(); return true; } let best = null, bd = 1.7;
-  for (const w of World.wires) { const dx = w.x1 - w.x0, dz = w.z1 - w.z0, L = Math.hypot(dx, dz), t = clamp(((P.pos.x - w.x0) * dx + (P.pos.z - w.z0) * dz) / (L * L), 0, 1), d = Math.hypot(P.pos.x - w.x0 - dx * t, P.pos.z - w.z0 - dz * t), y = P.pos.y - w.y; if (d < bd && y > -0.7 && y < 1.5) { bd = d; best = { w, L, t: t * L, x: dx / L, z: dz / L }; } }
-  if (!best) return false; const side = P.vel.x * best.x + P.vel.z * best.z, back = side < 0 || (Math.abs(side) < 0.5 && I0() < 0); S.rail = best; S.dir = back ? -1 : 1; S.v = clamp(Math.max(Math.abs(side), S.v * 0.8), 8, SK.max); S.grind = 9; const near = Math.round(S.spin / Math.PI); if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.way = stickWay(); addTrick(MOVES.grind[S.way]); S.mode = 'grind'; S.pipe = null; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.26 : 0.26; S.clang = 0; Sound.tone(900, 500, 0.12, 'square', 0.12); return true;
+  for (const w of grindLines(P.pos.x, P.pos.y, P.pos.z, 1.7)) { const dx = w.x1 - w.x0, dz = w.z1 - w.z0, L = Math.hypot(dx, dz), t = clamp(((P.pos.x - w.x0) * dx + (P.pos.z - w.z0) * dz) / (L * L), 0, 1), y = P.pos.y - w.y; let d = Math.hypot(P.pos.x - w.x0 - dx * t, P.pos.z - w.z0 - dz * t); if (w.drawn) d -= 0.5; if (d < bd && y > -0.7 && y < 1.5 && bareEdge(w, w.x0 + dx * t, w.z0 + dz * t)) { bd = d; best = { w, L, t: t * L, x: dx / L, z: dz / L }; } }
+  if (!best) return false; const side = P.vel.x * best.x + P.vel.z * best.z, back = side < 0 || (Math.abs(side) < 0.5 && I0() < 0); if (best.w.s && Math.abs(side) < 0.4 * Math.hypot(P.vel.x, P.vel.z) && Math.hypot(P.vel.x, P.vel.z) > 3) { const f = Math.sin(P.yaw) * best.x + Math.cos(P.yaw) * best.z; if (Math.abs(f) < 0.25) return false; }
+  S.rail = best; S.dir = back ? -1 : 1; S.v = clamp(Math.max(Math.abs(side), S.v * 0.8), 8, SK.max); S.grind = 9; const near = Math.round(S.spin / Math.PI); if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.way = stickWay(); addTrick(MOVES.grind[S.way]); S.mode = 'grind'; S.pipe = null; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.26 : 0.26; S.clang = 0; Sound.tone(900, 500, 0.12, 'square', 0.12); return true;
 }
 const I0 = () => Input.moveX;
 // at the top of a ramp: going sideways he grinds the edge, going straight up he balances on it for as long as the button is held
@@ -214,7 +235,9 @@ function skateGrind(dt, pop) {
   const P = Player, S = P.sk, r = S.rail, w = r.w; r.t += S.dir * S.v * dt; S.v = Math.max(7, S.v - 0.8 * dt); S.grace = 0.45; P.yaw = Math.atan2(r.x * S.dir, r.z * S.dir); S.n.set(0, 1, 0); S.f.set(r.x * S.dir, 0, r.z * S.dir);
   S.bal += (S.bal * 1.2 + S.tip) * dt + Input.moveX * 2.4 * dt; P.pos.set(w.x0 + r.x * r.t, w.y + 0.04, w.z0 + r.z * r.t); P.vel.set(r.x * S.dir * S.v, 0, r.z * S.dir * S.v); if (Math.random() < dt * 40) puff(P.pos.x, P.pos.y, P.pos.z, 0xffd860, 1, 4); S.clang -= dt; if (S.clang < 0) { S.clang = 0.09; Sound.noise(0.1, 2600, 0.1); }
   if (Math.abs(S.bal) > 1) { bail('Slipped off!'); return; }
-  if (pop || r.t < 0 || r.t > r.L) { if (w.lip) { const q = w.lip; P.pos.x += q.nx * 0.6; P.pos.z += q.nz * 0.6; P.yaw = Math.atan2(P.vel.x + q.nx * 4, P.vel.z + q.nz * 4); } P.vel.y = pop || 3; P.vel.x = Math.sin(P.yaw) * S.v; P.vel.z = Math.cos(P.yaw) * S.v; takeOff(); P.vel.y = pop || 3; if (pop) Sound.jump(); }
+  if (!pop && (r.t < 0 || r.t > r.L)) { const q = nextLine(r, S.dir); if (q) { S.rail = q; S.dir = q.dir; return; } }
+  const stop = w.s && (w.s.y1 !== w.y || !World.solids.includes(w.s) || !bareEdge(w, P.pos.x + r.x * S.dir * 0.5, P.pos.z + r.z * S.dir * 0.5)) && r.t > 0.5 && r.t < r.L - 0.5; if (stop) { P.pos.x += w.ox * 0.7; P.pos.z += w.oz * 0.7; P.yaw = Math.atan2(r.x * S.dir + w.ox * 0.9, r.z * S.dir + w.oz * 0.9); }       // something stands on it: he hops off the open side
+  if (pop || stop || r.t < 0 || r.t > r.L) { if (w.lip) { const q = w.lip; P.pos.x += q.nx * 0.6; P.pos.z += q.nz * 0.6; P.yaw = Math.atan2(P.vel.x + q.nx * 4, P.vel.z + q.nz * 4); } P.vel.y = pop || 3; P.vel.x = Math.sin(P.yaw) * S.v; P.vel.z = Math.cos(P.yaw) * S.v; takeOff(); P.vel.y = pop || 3; if (pop) Sound.jump(); }
 }
 
 /* ---------- how it looks ---------- */
