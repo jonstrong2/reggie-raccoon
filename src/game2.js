@@ -1155,8 +1155,8 @@ const Game = {
         for (const m of o.material ? [].concat(o.material) : []) if (m.map && !keep.has(m.map)) m.map.dispose();      // signs and other one-off pictures
       });
     }
-    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : buildLevel();
-    wandCans(where); if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
+    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : where === 'factory' ? buildFactory() : buildLevel();
+    RABID.time = where === 'factory' ? PF.buzz : BAR * 11; wandCans(where); if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     $('boss').style.display = 'none'; Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
@@ -1225,6 +1225,8 @@ const Game = {
           const [a, b] = caveLocal(P.pos.x, P.pos.z); if (Math.abs(a) < 9 && b < -16 && b > -24 && P.pos.y < d.y + 8) { Sound.appear(); this.load('cave'); HUD.toast('The Undercroft. Light grey breaks. Pause to see the six golden lids.', 4); break; }
         } else if (d.enter === 'window') {                     // through the broken glass
           if (Math.abs(P.pos.z - d.z) < 2.4 && Math.abs(P.pos.x - CE.win.x) < 1.35 && P.pos.y < 2.2 && P.vel.x > 0.5 && ['ground', 'air', 'dive', 'slide', 'rollout'].includes(P.state)) { Sound.appear(); Sound.plink(); this.load('cellar'); HUD.toast('Something is squeaking down here. Smash the blue can!', 4); break; }
+        } else if (d.enter === 'vend') {                       // a good whack and in through the slot
+          if (slotFlip(d)) { Sound.appear(); this.load('factory'); HUD.toast('The Pop Factory! Mind the presses.', 4); break; }
         } else if (d.enter === 'drop') {                       // down the manhole
           if (dist < 1.95 && P.pos.y < -0.15) {
             const k = Math.min(1, 1.35 / (dist || 1)); P.pos.x = d.x + (P.pos.x - d.x) * k; P.pos.z = d.z + (P.pos.z - d.z) * k;
@@ -1247,7 +1249,7 @@ const Game = {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
-      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open in every level now.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
+      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something by the sidewalk just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');
@@ -1259,6 +1261,7 @@ const Game = {
     if (World.level === 6) stepBay(dt, this.state === 'play');
     if (World.level === 7) stepCave(dt, this.state === 'play');
     if (World.level === 8) stepCellar();
+    if (World.level === 9) stepFactory(dt, this.state === 'play');
     if (World.sinking) stepSinking(dt);
     // pellets
     for (let i = World.pellets.length - 1; i >= 0; i--) {
@@ -1287,8 +1290,9 @@ const Game = {
     if (level === 6) return this.washUp([4, -162.2]);          // nobody ever sees where he comes out
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
     const x = d.x + n.x * out, z = d.z + n.z * out;
-    P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : level === 7 ? terrainAt(x, z) + 1.5 : 0.4, z), Math.atan2(n.x, n.z));
-    if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 7, level === 2 ? 15 : 11.5, n.z * 7); Sound.triple(); }
+    P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : level === 7 ? terrainAt(x, z) + 1.5 : level === 9 ? 1.6 : 0.4, z), Math.atan2(n.x, n.z));
+    if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 7, level === 2 ? 15 : level === 9 ? 14 : 11.5, n.z * 7); Sound.triple(); }
+    if (level === 9 && !walk) { puff(d.x, 2.8, d.z, 0x9cff20, 24, 9); Sound.noise(0.4, 5200, 0.4); }
     if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * (level === 7 ? 15 : 10), level === 7 ? 11 : 8, n.z * (level === 7 ? 15 : 10)); P.bounced = false; Sound.hurt(); }
     Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; Cam.idle = 0; updateCamera(0.016, true);
   },
