@@ -146,7 +146,7 @@ const Opener = {
       /* 5. Buck */
       else if (t < A.run) {
         const go = clamp((t - A.step1 + 0.35) / (A.step3 - A.step1 + 0.5), 0, 1), px = lerp(6.9, 9.3, go), pz = lerp(109.3, 110.9, go), yaw = Math.atan2(18.4 - px, 112 - pz), aim = E('cock', 0.35); Night.headlights(0.6, from, new V3(15, 2, 112.2)); this.hide('food', 'bow', 'peel', 'fly', 'R', 'X'); B.root.position.set(px, 0.05, pz); B.root.rotation.set(0, yaw, 0);
-        const bl = E('b1', 0.4); this.buck(t, { walk: go < 1 ? go * Math.PI * 3 : undefined, a: [lerp(-0.25, -1.3, aim), lerp(-0.9, -0.55, aim), lerp(0.3, 0.05, aim)], c: [lerp(0.1, -1.15, aim), lerp(-0.5, -0.8, aim), lerp(0.3, -0.35, aim)], hx: 0.12 + Math.sin(t * 7) * b * 0.06, hz: bl * 0.1 * Math.sin(t * 1.4), brow: 0.8, lid: 0.25, tx: 0.06 }); this.talk(B, b);
+        const bl = E('b1', 0.4); this.buck(t, { walk: go < 1 ? go * Math.PI * 3 : undefined, a: [lerp(-0.25, -1.3, aim), lerp(-0.9, -0.55, aim), lerp(0.3, 0.05, aim)], c: [lerp(0.1, -1.15, aim), lerp(-0.5, -0.8, aim), lerp(0.3, -0.35, aim)], hx: 0.12 + Math.sin(t * 7) * b * 0.06, hz: bl * 0.1 * Math.sin(t * 1.4), brow: 0.8, lid: 0.25, tx: 0.06 }); this.talk(B, b); if (t > A.cock) { B.root.updateMatrixWorld(true); castStance(B, 'aim', 1 - aim); }
         for (const n of ['step1', 'step2', 'step3']) if (this.once(n, t, A[n])) { this.dust(px + 0.6, 0.3, pz, 0x8c8a98, 6, 3); this.jolt = 1; } this.jolt = Math.max(0, (this.jolt || 0) - dt * 4);
         if (t < A.b1 - 0.15) { const k = E('step2', 1.4); this.cam([13.2, 0.55, 112.6], this.glide([7.6, 0.9, 110.2], [8.9, 5.2, 110.8], k), 46, 0, this.jolt); } else this.cam(this.glide([14.6, 1.7, 112.9], [13.4, 2.6, 112.6], E('b1', 4)), this.glide([9.3, 5.7, 110.9], [9.3, 6.0, 110.9], E('b1', 3)), 42, -0.05);
       }
