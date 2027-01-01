@@ -1,9 +1,9 @@
 /* =====================================================================
    LEVEL 11: SKY CASTLE. So high up that the floor is cloud and the edge of it bends.
    One great tower with a road wound round it, four smaller ones on bridges, a dozen islands, and on the roof a hot-air balloon with a crown and a temper.
-   Nobody dies of falling off: the wind throws him back to where he last stood, and keeps one piece of his health for it.
+   Three times a visit the wind throws him back to where he last stood, and keeps one piece of his health for it. After that it is a long way down.
    ===================================================================== */
-const CS = { lid: 46, R: 1700, cloud: -34, drown: -21, r: 17, top: 108, court: 44, w: 3.5, n: 184, turn: 1.5 * Math.PI / 25, far: 82, rise: 0.589, orbit: 35, safe: [0, 0, 36] };
+const CS = { lid: 46, R: 1700, winds: 3, cloud: -34, drown: -21, r: 17, top: 108, court: 44, w: 3.5, n: 184, turn: 1.5 * Math.PI / 25, far: 82, rise: 0.589, orbit: 35, safe: [0, 0, 36] };
 CS.angle = y => Math.PI / 4 + (y - 23) * CS.turn;                               // where on the tower the road is at this height
 CS.road = y => 20.5 + 7.5 * smooth((y - 90) / 9);                               // and how far out: it swings wide at the end to get round the overhanging roof
 CS.towers = [23, 48, 73, 98].map(h => { const a = CS.angle(h); return { a, h, x: Math.sin(a) * CS.far, z: Math.cos(a) * CS.far }; });
@@ -123,9 +123,9 @@ function buildCastle() {
 
 /* ---------- the wind ---------- */
 function windCatch() { // down into the cloud, or blown off the roof
-  const W = World, P = Player; if (W.gusting || Game.state !== 'play') return; if (P.sk) { W.board = null; unmount(); }
+  const W = World, P = Player; if (W.gusting || Game.state !== 'play') return; if ((W.winds || 0) >= CS.winds) { Game.die('void'); return; } W.winds = (W.winds || 0) + 1; if (P.sk) { W.board = null; unmount(); }
   P.health = Math.max(0, P.health - 1); HUD.hurt(); Sound.hurt(); Sound.noise(1.3, 700, 0.5); Sound.tone(180, 620, 0.9, 'sine', 0.16); for (let i = 0; i < 3; i++) puff(P.pos.x, P.pos.y + 1, P.pos.z, i ? 0xffffff : 0xffd0d0, 10, 9); if (P.health <= 0) { Game.die('void'); return; }
-  const to = new V3(...(W.safe || CS.safe)), from = P.pos.clone(), d = from.distanceTo(to); W.gusting = { t: 0, T: clamp(d / 42, 1.1, 2.3), from, to }; P.pole = P.ledge = null; P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.vel.set(0, 0, 0); P.ground = null; HUD.toast('Whoosh! The wind throws him back.', 1.8);
+  const to = new V3(...(W.safe || CS.safe)), from = P.pos.clone(), d = from.distanceTo(to); W.gusting = { t: 0, T: clamp(d / 42, 1.1, 2.3), from, to }; P.pole = P.ledge = null; P.set('hurt'); P.jumpType = ''; P.whipT = 0; P.vel.set(0, 0, 0); P.ground = null; HUD.toast(['The wind throws him back. It will do that twice more.', 'The wind throws him back. Once more, and that is it.', 'The wind is worn out. Next time he falls all the way.'][W.winds - 1], 2.6);
 }
 function windRide(P) { // he is the wind's until it puts him down
   const W = World, G = W.gusting; if (!G) return false; G.t += STEP; const k = Math.min(1, G.t / G.T), e = smooth(k), was = P.pos.clone(); P.invuln = 2; P.stateT = 0.2;
@@ -162,7 +162,7 @@ function stepCastle(dt, playing) {
   if (playing && W.boss.awake && Cam.idle > 0.8 && !Opt.easy) Cam.pitch += (0.04 - Cam.pitch) * Math.min(1, 1.6 * dt);      // he is up there: look up
   if (!playing || W.gusting) return; if (P.state === 'ground' && P.ground) { const s = firmSpot(P); if (s) W.safe = s; }
   const jet = itemKind() === 'jet' && P.fuel > 0 && Input.jumpHeld; if (P.pos.y < CS.drown) return windCatch();
-  if (W.boss.awake && !jet && P.pos.y < CS.top - 9 && P.vel.y < -12 && P.state !== 'ground' && W.safe && W.safe[1] > CS.top - 1) windCatch();      // in the middle of the fight it is a short trip back
+  if (W.boss.awake && !jet && (W.winds || 0) < CS.winds && P.pos.y < CS.top - 9 && P.vel.y < -12 && P.state !== 'ground' && W.safe && W.safe[1] > CS.top - 1) windCatch();      // in the middle of the fight it is a short trip back
 }
 
 /* ---------- crows ----------
