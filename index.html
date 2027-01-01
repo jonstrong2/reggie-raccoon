@@ -10402,7 +10402,7 @@ function skateAir(dt) {
   const P = Player, S = P.sk, I = Input, W = World; airTricks(dt); if (S.grind < 0.3 && tryGrind()) return;
   P.vel.y = Math.max(-CFG.maxFall, P.vel.y - (S.mode === 'vert' ? SK.g * 0.8 : SK.g) * W.grav * dt);
   if (S.mode === 'vert') { // straight up over the lip, and back down the same wall
-    const q = S.pipe; S.uPos = clamp(S.uPos + S.vu * dt, -q.hw + 0.4, q.hw - 0.4); P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, P.pos.y + P.vel.y * dt, q.z + q.nz * 0.16 + q.rz * S.uPos); const base = P.vel.y > 4 ? 0 : Math.PI; S.phi = turnToward(S.phi, base, 6.5 * dt); S.n.set(q.nx, 0, q.nz); pipeFace(); P.yaw = q.yaw;
+    const q = S.pipe; S.uPos = clamp(S.uPos + S.vu * dt, -q.hw + 0.4, q.hw - 0.4); P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, P.pos.y + P.vel.y * dt, q.z + q.nz * 0.16 + q.rz * S.uPos); S.phi = turnToward(S.phi, S.over ? Math.PI : 0, 7 * dt);       // he comes about as the camera does S.n.set(q.nx, 0, q.nz); pipeFace(); P.yaw = q.yaw;
     if (P.vel.y < 0 && P.pos.y <= q.y0 + q.R) { S.mode = 'pipe'; S.a = Math.PI / 2 - 0.001; S.vs = Math.max(-SK.max, P.vel.y); if (!landed()) { if (P.state === 'hurt') P.vel.set(q.nx * 5, 5, q.nz * 5); return; } P.pos.y = q.y0 + q.R - 0.02; } return;
   }
   P.yaw -= I.moveX * 0.9 * dt; S.v = Math.hypot(P.vel.x, P.vel.z); P.vel.x = Math.sin(P.yaw) * S.v; P.vel.z = Math.cos(P.yaw) * S.v; S.n.lerp(new V3(0, 1, 0), Math.min(1, 6 * dt)).normalize(); S.f.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); S.high = Math.max(S.high || -99, P.pos.y);
@@ -10506,13 +10506,13 @@ function drawWake() {
   for (let i = 0; i < n; i++) { const q = wakePts[i], g = wakeAge(q); for (let k = 0; k < 5; k++) { const a = i * 15 + k * 3, b = i * 20 + k * 4, w = q.cut ? 0 : across[k] * g.w; p[a] = q.x + q.fz * w; p[a + 1] = q.y + 0.07 + (q.cut ? 0 : up[k] * g.h); p[a + 2] = q.z - q.fx * w; c[b] = 0.86; c[b + 1] = 0.97; c[b + 2] = 1; c[b + 3] = q.cut ? 0 : pale[k] * g.f * 0.9; } }
   wakeGeo.setDrawRange(0, (n - 1) * 24); wakeGeo.attributes.position.needsUpdate = wakeGeo.attributes.color.needsUpdate = true;
 }
-// Going up a ramp it squares up behind him. Where he stops rising it swings right round and over his head, so the ramp sits at the bottom of the screen,
+// Going up a ramp it squares up behind him. Halfway up the air it starts to swing, and by the top it has gone right round and over his head, so the ramp sits at the bottom of the screen,
 // the ground he is about to ride fills the rest, and "up" is already the way he will roll out. Then it sinks in behind him as the curve flattens.
 function skateCamera(dt) {
-  const P = Player, S = P.sk, C = Cam, vert = S.mode === 'vert', lip = S.mode === 'lip', pipe = S.mode === 'pipe', q = S.pipe, climb = pipe && S.vs > 0 && S.a > 0.2, fall = (vert && P.vel.y < 7) || (pipe && S.vs <= 0), k = clamp(S.over || 0, 0, 1);
+  const P = Player, S = P.sk, C = Cam, vert = S.mode === 'vert', lip = S.mode === 'lip', pipe = S.mode === 'pipe', q = S.pipe, climb = pipe && S.vs > 0 && S.a > 0.2, g = SK.g * 0.8 * World.grav, up = vert ? P.pos.y - q.y0 - q.R : 0, rise = vert ? Math.max(0, P.vel.y) : 0, fall = (vert && up >= rise * rise / (2 * g)) || (pipe && S.vs <= 0), k = clamp(S.over || 0, 0, 1);
   if (fall) {
-    if (!k) { S.camYaw = C.yaw; S.camPitch = C.pitch; const out = q.yaw + Math.PI; S.camTurn = angDiff(out, C.yaw); if (Math.abs(S.camTurn) > 2.6) S.camTurn = (S.vu < 0 ? -1 : 1) * (S.camTurn * (S.vu < 0 ? -1 : 1) + Math.PI * 2) % (Math.PI * 2); }
-    const g = SK.g * 0.8 * World.grav, up = P.pos.y - q.y0 - q.R, left = vert ? (P.vel.y + Math.sqrt(Math.max(0, P.vel.y ** 2 + 2 * g * up))) / g : 0.45; S.over = Math.min(1, k + dt * Math.max(1.3, (1 - k) / Math.max(0.3, left * 0.8)));      // always there well before the wheels are
+    if (!k) { S.camT = Math.max(0.42, rise / g); S.camYaw = C.yaw; S.camPitch = C.pitch; const out = q.yaw + Math.PI; S.camTurn = angDiff(out, C.yaw); if (Math.abs(S.camTurn) > 2.6) S.camTurn = (S.vu < 0 ? -1 : 1) * (S.camTurn * (S.vu < 0 ? -1 : 1) + Math.PI * 2) % (Math.PI * 2); }
+    S.over = Math.min(1, k + dt / S.camT);
     const e = smooth(S.over), down = pipe ? lerp(0.95, 1.47, Math.sin(S.a)) : 1.47; S.left = q; C.yaw = S.camYaw + S.camTurn * e; C.pitch = lerp(S.camPitch, down, smooth(Math.min(1, S.over * 1.25))); C.idle = 9;
     const a = pipe ? Math.sin(S.a) : 1; C.back = lerp(C.back || 0, 3.5 * a + (vert ? clamp(up * 0.2, 0, 2) : 0), 1 - Math.exp(-5 * dt)); C.lead = [q.nx * 4.2 * e * a, q.nz * 4.2 * e * a]; return;
   }
