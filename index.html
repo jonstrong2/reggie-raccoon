@@ -4617,7 +4617,7 @@ const BONUS_LID = { 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35, 7: 41 };   // a hund
 const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY' };
 // Hidden lids: put the name on the end of STAR_NAMES (and an empty hint) and its number here. The pause menu only ever shows how many there are.
 const SECRET_LIDS = [], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
-const LEVEL_ORDER = [1, 3, 4, 5, 2, 7, 6, 8, 9];
+const LEVEL_ORDER = [1, 3, 4, 2, 7, 5, 6, 8, 9];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -5732,22 +5732,12 @@ function glowShaft(x, y, z, r0, r1, h, color, op) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 18, 1, true), new THREE.MeshBasicMaterial({ map: beamTex, color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   m.position.set(x, y + h / 2, z); World.group.add(m); World.movers.push({ update: t => { m.material.opacity = op * (0.8 + Math.sin(t * 2.6) * 0.2); } });
 }
-function padlock(x, y, z, size = 1) {
-  const g = new THREE.Group(), gold = new THREE.MeshLambertMaterial({ color: 0xffc830, emissive: 0x503800 });
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 0.5), gold));
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.14, 6, 12, Math.PI), mat(TX.tin)); bow.position.y = 0.6; g.add(bow);
-  for (const s of [-0.27, 0.27]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.04), flat(0x221608)); k.position.set(0, -0.05, s); g.add(k); }
-  g.position.set(x, y, z); g.scale.setScalar(size); World.group.add(g);
-  World.movers.push({ update: t => { g.position.y = y + Math.sin(t * 2) * 0.25; g.rotation.y = t * 1.2; } });
-}
-// big cartoon keyhole and the number of stars a plain door wants. No glow: no level behind it yet.
+// big cartoon keyhole and the number of lids a plain door wants. No glow: no level behind it yet.
 function keyDoor(F, a, y, need) {
   const tex = canvasTex(64, 128, g => {
     g.fillStyle = '#7a4a24'; g.fillRect(0, 0, 64, 128); g.strokeStyle = '#2a1808'; g.lineWidth = 6; g.strokeRect(0, 0, 64, 128);
-    g.fillStyle = '#ffd428'; g.beginPath();
-    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 - 1.5708, r = i % 2 ? 13 : 28; g.lineTo(32 + Math.cos(a) * r, 36 + Math.sin(a) * r); }
-    g.fill(); g.lineWidth = 2; g.stroke();
-    g.fillStyle = '#2a1808'; g.font = 'bold 17px Arial'; g.textAlign = 'center'; g.fillText(String(need), 32, 43);
+    g.fillStyle = '#ffce48'; g.strokeStyle = '#2a1808'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 24, 0, 7); g.fill(); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.arc(32, 32, 19, 0, 7); g.stroke();
+    g.fillStyle = '#2a1808'; g.font = '900 24px Arial'; g.textAlign = 'center'; g.fillText(String(need), 32, 41);
     g.fillStyle = '#e8b83c'; g.beginPath(); g.arc(32, 82, 19, 0, 7); g.fill(); g.fillRect(19, 92, 26, 28);
     g.fillStyle = '#140c04'; g.beginPath(); g.arc(32, 82, 9, 0, 7); g.fill(); g.beginPath(); g.moveTo(32, 80); g.lineTo(43, 112); g.lineTo(21, 112); g.fill();
   }, false);
@@ -5783,36 +5773,43 @@ function fridgeGate(x, z) {                                       // x centre, z
   paint(boxGeo(w, 7.6, 0.25, 0, 0.85), W, x, 3.9, back + 0.12); paint(boxGeo(w, 0.3, w, 0), W, x, 7.6, z - w / 2);
   paint(boxGeo(w, 0.35, w, 0), W, x, 5.4, z - w / 2); paint(boxGeo(w - 0.1, 1.9, 0.3, 0, 0.9), W, x, 6.6, z + 0.1); paint(boxGeo(0.25, 1.3, 0.3, 0), 0x55595e, x - 1.2, 6.5, z + 0.35);   // freezer half stays shut
   World.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: back, z1: z + 0.2, y0: 5.2, y1: 7.7, noCam: true }, { x0: x - w / 2, x1: x + w / 2, z0: back - 0.2, z1: back + 0.2, y0: 0, y1: 7.7, noCam: true });
-  // door swung wide, with shelves and leftovers on it
-  const dx = x - w / 2 - 0.1; paint(boxGeo(0.35, 5, 3.4, 0, 0.85), W, dx, 2.65, z + 1.8); World.solids.push({ x0: dx - 0.18, x1: dx + 0.18, z0: z + 0.1, z1: z + 3.5, y0: 0, y1: 5.2, noCam: true });
-  for (const y of [1.2, 2.9]) paint(boxGeo(0.7, 0.2, 3, 0), 0xb8d0dc, dx + 0.45, y, z + 1.8);
-  for (const [dz, y, h, hex] of [[0.8, 1.3, 1.1, 0xd23a30], [1.6, 1.3, 1.3, 0xf0c040], [2.6, 1.3, 0.9, 0x4a9a50], [1, 3, 1.2, 0xf4f4f4], [2.2, 3, 0.8, 0xe88ab0]]) paint(boxGeo(0.42, h, 0.55, 0, 0.8), hex, dx + 0.48, y + h / 2, z + dz);
-  const goo = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.5, 5), new THREE.MeshBasicMaterial({ map: haloTex, color })); goo.position.set(x, 2.65, z - 2.6); World.group.add(goo);
-  const eye = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); eye.position.set(x, 2.6, z - 2.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
-  halo(x, 2.6, z + 0.2, 8, color, 0.55); glowPool(x, 0.24, z + 3, 8, 10, color, 0.55);
-  sign(x + 4.6, 7.4, z - 3.35, ['SNOW GLOBE', starsIn(3) + ' / 6 LIDS'], 4.2);
-  World.gates.push({ level: 3, enter: 'fridge', x, y: 0.12, z, r: 1.6, n: [0, 1], need: 0 });
+  // the door, with shelves and leftovers inside it. Shut across the front until it is unlocked, then swung wide
+  const dx = x - w / 2 - 0.1, door = nest(dx, 0, z + 0.14); bit(BOX(0.3, 5, 3.6), W, 0, 2.65, 1.8, door); bit(BOX(0.25, 1.9, 0.25), 0x55595e, -0.3, 3.2, 3.1, door);
+  for (const y of [1.2, 2.9]) bit(BOX(0.6, 0.2, 3), 0xb8d0dc, 0.4, y, 1.7, door);
+  for (const [dz, y, h, hex] of [[0.8, 1.3, 1.1, 0xd23a30], [1.6, 1.3, 1.3, 0xf0c040], [2.6, 1.3, 0.9, 0x4a9a50], [1, 3, 1.2, 0xf4f4f4], [2.2, 3, 0.8, 0xe88ab0]]) bit(BOX(0.42, h, 0.55), hex, 0.43, y + h / 2, dz, door);
+  melt(door);
+  const lock = gateLock(3, { at: { x, y: 3.6, z: z + 0.9 }, r: 3, eye: [x + 2.6, 5.4, z + 14], look: [x + 0.4, 3.9, z],
+    glow() {
+      const goo = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.5, 5), new THREE.MeshBasicMaterial({ map: haloTex, color })); goo.position.set(x, 2.65, z - 2.6); World.group.add(goo);
+      const eye = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); eye.position.set(x, 2.6, z - 2.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
+      halo(x, 2.6, z + 0.2, 8, color, 0.55); glowPool(x, 0.24, z + 3, 8, 10, color, 0.55);
+      sign(x + 4.6, 7.4, z - 3.35, ['SNOW GLOBE', starsIn(3) + ' / 6 LIDS'], 4.2);
+    },
+    dim() { const g = nest(x, 0, z + 0.55); for (const k of [-1, 1]) chainPath([[-k * 2, 1, -1], [-k * 1.9, 1.1, 0], [k * 1.9, 6.2, 0], [k * 2, 6.3, -1]], g); numLock(gateNeed(3), 0, 3.5, 0.5, 1.05, g); melt(g); sign(x + 4.6, 7.4, z - 3.35, ['SNOW GLOBE', 'NEEDS ' + lidWord(gateNeed(3))], 4.2); },
+    swing(k) { door.rotation.y = (1 - k) * 1.5708; },
+    shutBox: [{ x0: x - w / 2, x1: x + w / 2, z0: z, z1: z + 0.5, y0: 0, y1: 5.3, noCam: true }], openBox: [{ x0: dx - 0.18, x1: dx + 0.18, z0: z + 0.1, z1: z + 3.6, y0: 0, y1: 5.2, noCam: true }] });
+  World.gates.push({ level: 3, enter: 'fridge', x, y: 0.12, z, r: 1.6, n: [0, 1], lock });
 }
 // LEVEL 2: the manhole in the middle of the circle
 function manhole() {
-  const open = starCount() >= 5, color = open ? starsIn(2) >= 6 ? GOLD : TEAL : RED, r = 1.9;
+  const color = starsIn(2) >= 6 ? GOLD : TEAL, r = 1.9, box = (x0, x1) => ({ x0, x1, z0: -1.65, z1: 1.65, y0: 0, y1: 0.42 });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 9, 18, 1, true), new THREE.MeshLambertMaterial({ map: TX.brick, side: THREE.BackSide, emissive: new THREE.Color(color).multiplyScalar(0.35) })); shaft.position.y = -4.5; World.group.add(shaft);
-  const goo = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); goo.rotation.x = -Math.PI / 2; goo.position.y = -4; World.group.add(goo);
-  World.movers.push({ update: t => { goo.rotation.z = t * 1.5; } });
   const rim = new THREE.TorusGeometry(r + 0.18, 0.2, 5, 24); rim.rotateX(Math.PI / 2); deco(rim, TX.tin, 0, 0.08, 0);
-  const cover = (x, y, tilt) => { const g = new THREE.CylinderGeometry(2.1, 2.1, 0.3, 24); const m = new THREE.Mesh(g, [mat(TX.tin), mat(TX.manhole), mat(TX.manhole)]); m.position.set(x, y, 0); m.rotation.z = tilt; World.group.add(m); };
-  if (open) {
-    paint(boxGeo(0.25, 2.4, 0.25, 0), 0x8a5e34, -5.6, 1.2, -1); sign(-5.6, 2.9, -0.8, ['DOWN THE DRAIN', starsIn(2) + ' / 6 LIDS'], 4.2);
-    World.holes = [...World.holes, { x: 0, z: 0, r }];
-    cover(4.8, 0.28, 0.04); World.solids.push({ x0: 3.2, x1: 6.4, z0: -1.6, z1: 1.6, y0: 0, y1: 0.42 });
-    glowShaft(0, -3, 0, r - 0.1, r + 1.2, 13, color, 0.6); halo(0, 1, 0, 11, color, 0.5); glowPool(0, 0.16, 0, 15, 15, color, 0.5);
-  } else {
-    cover(1.05, 0.36, 0.09); World.solids.push({ x0: -0.8, x1: 2.9, z0: -1.7, z1: 1.7, y0: 0, y1: 0.42 });
-    for (const a of [0.7, -0.7]) for (let i = -5; i <= 5; i++) { const g = new THREE.TorusGeometry(0.24, 0.07, 4, 7); if (i % 2) g.rotateX(Math.PI / 2); paint(g, 0xaab0b6, 0.6 + Math.cos(a) * i * 0.44, 0.72, Math.sin(a) * i * 0.44, -a); }
-    glowShaft(-0.7, -0.5, 0, 1.3, 2, 8, color, 0.55); halo(-0.9, 0.7, 0, 9, color, 0.6); glowPool(0, 0.16, 0, 13, 13, color, 0.55);
-    padlock(0.4, 3.1, 0, 1.15);
-  }
-  World.gates.push({ level: 2, enter: open ? 'drop' : 'locked', x: 0, y: 0, z: 0, r: 2.2, n: [0, 1], need: 5 });
+  const cover = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.3, 24), [mat(TX.tin), mat(TX.manhole), mat(TX.manhole)]); World.group.add(cover);
+  const lock = gateLock(2, { at: { x: 0.6, y: 1.4, z: 0 }, r: 4, eye: [-5, 9.5, 14], look: [0.8, 1, 0],
+    glow() {
+      const goo = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); goo.rotation.x = -Math.PI / 2; goo.position.y = -4; World.group.add(goo); World.movers.push({ update: t => { goo.rotation.z = t * 1.5; } });
+      glowShaft(0, -3, 0, r - 0.1, r + 1.2, 13, color, 0.6); halo(0, 1, 0, 11, color, 0.5); glowPool(0, 0.16, 0, 15, 15, color, 0.5); sign(-5.6, 2.9, -0.8, ['DOWN THE DRAIN', starsIn(2) + ' / 6 LIDS'], 4.2);
+    },
+    dim() {
+      glowShaft(-0.7, -0.5, 0, 1.3, 2, 8, RED, 0.55); halo(-0.9, 0.7, 0, 9, RED, 0.6); glowPool(0, 0.16, 0, 13, 13, RED, 0.55); sign(-5.6, 2.9, -0.8, ['DOWN THE DRAIN', 'NEEDS ' + lidWord(gateNeed(2))], 4.2);
+      const g = nest(0.6, 0.66, 0); for (const a of [0.7, -0.7]) { const c = Math.cos(a) * 2.5, s = Math.sin(a) * 2.5; chainPath([[-c, 0, -s], [c, 0.1, s]], g); } melt(g);
+      const p = nest(0.4, 3.1, 0), l = numLock(gateNeed(2), 0, 0, 0, 1.15, p); World.movers.push({ update: t => { l.position.y = Math.sin(t * 2) * 0.25; p.rotation.y = Math.atan2(camera.position.x - 0.4, camera.position.z); } });
+    },
+    swing(k) { cover.position.set(lerp(1.05, 4.8, k), lerp(0.36, 0.28, k) + Math.sin(k * Math.PI) * 2.2, 0); cover.rotation.z = lerp(0.09, 0.04, k) - Math.sin(k * Math.PI) * 0.5; },
+    opened() { World.holes = [...World.holes, { x: 0, z: 0, r }]; }, shutBox: [box(-0.8, 2.9)], openBox: [box(3.2, 6.4)] });
+  paint(boxGeo(0.25, 2.4, 0.25, 0), 0x8a5e34, -5.6, 1.2, -1);
+  World.gates.push({ level: 2, enter: 'drop', x: 0, y: 0, z: 0, r: 2.2, n: [0, 1], lock });
 }
 
 /* ---------- the neighbourhood ---------- */
@@ -5871,7 +5868,7 @@ function buildHub() {
   postbox(9, -57.2, 0xd23a30); paint(new THREE.ConeGeometry(0.5, 1.2, 7), 0xd23a30, 24, 1.9, -64.5); paint(new THREE.SphereGeometry(0.42, 7, 5), 0xf0c09a, 24, 1.15, -64.5); paint(new THREE.CylinderGeometry(0.4, 0.55, 0.9, 7), 0x3a6ec0, 24, 0.45, -64.5); paint(new THREE.ConeGeometry(0.36, 0.7, 6).rotateX(Math.PI), 0xffffff, 24, 0.85, -64.2);
   oak(-58, -84, 1, 0); oak(62, -92, 0, 1);
   // back yard
-  keyDoor(T.B, 0, 0.05, 10); for (const [a, b, c, e] of [[-28, 22, -139, -134], [-28, 22, -118, -108], [-28, -22, -134, -118], [14, 22, -134, -118]]) slab(a, b, c, e, TX.walk, 0.05, 6);
+  keyDoor(T.B, 0, 0.05, GATES.house); for (const [a, b, c, e] of [[-28, 22, -139, -134], [-28, 22, -118, -108], [-28, -22, -134, -118], [14, 22, -134, -118]]) slab(a, b, c, e, TX.walk, 0.05, 6);
   const [px0, px1, pz0, pz1] = POOL;
   ledgeLine(px0, pz0, px0, pz1, 0.18); ledgeLine(px0, pz0, px1, pz0, 0.18); ledgeLine(px0, pz1, px1, pz1, 0.18); ledgeLine(px1, pz0, px1, -127.5, 0.18); ledgeLine(px1, -124.5, px1, pz1, 0.18);      // the white coping, and the diving board in the way
   World.solids.push({ x0: px0 - 3, x1: px0, z0: pz0 - 3, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px1, x1: px1 + 3, z0: pz0 - 3, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px0, x1: px1, z0: pz0 - 3, z1: pz0, y0: -9, y1: 0.05, noCam: true }, { x0: px0, x1: px1, z0: pz1, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px0 - 3, x1: px1 + 3, z0: pz0 - 3, z1: pz1 + 3, y0: -10, y1: -7.5 });
@@ -7240,6 +7237,7 @@ function easyCamera(dt, sp) {
 function updateCamera(dt, snap) {
   const P = Player;
   if (Game.state === 'finale') return finaleCamera(dt);
+  if (Game.state === 'unlock') return unlockCamera(dt);
   if (Game.state === 'star') {
     const k = 1 - Math.exp(-3 * dt), a = P.yaw;
     const goal = new V3(P.pos.x + Math.sin(a) * 4, P.pos.y + 1.7, P.pos.z + Math.cos(a) * 4);
@@ -7312,7 +7310,7 @@ const HUD = {
 };
 
 const Game = {
-  state: 'title', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null,
+  state: 'title', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null, fresh: [], freshT: 0,      // fresh: gates his last lid opened, waiting for him to get home and see it
   load(where) {
     const fade = $('fade'), slow = where === 'bay'; fade.style.background = slow ? '#fff' : ''; fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = slow ? 'opacity 1.6s' : 'opacity .55s'; fade.style.opacity = 0;
     if (World) {
@@ -7340,7 +7338,7 @@ const Game = {
     else { Menu.go(''); lockPointer(); }
   },
   toTitle() {
-    this.pause(false); this.state = 'title'; this.load('hub');
+    this.pause(false); this.state = 'title'; this.fresh = []; this.load('hub');
     $('hud').style.display = 'none'; $('toast').style.opacity = 0; $('title').style.display = 'flex'; Title.t = 0;
     if (document.pointerLockElement) document.exitPointerLock();
   },
@@ -7353,7 +7351,7 @@ const Game = {
   },
   getStar(s) {
     s.live = false; const P = Player;
-    this.state = 'star'; this.t = 0; stars[s.i] = true; saveStars(); Sound.fanfare(); HUD.last = '';
+    this.state = 'star'; this.t = 0; const before = starCount(); stars[s.i] = true; this.fresh = newlyOpen(s.i, before); this.freshT = 0; saveStars(); Sound.fanfare(); HUD.last = '';
     P.vel.set(0, 0, 0); P.set('star'); P.whipT = 0; P.jumpType = ''; P.invuln = 0;
     const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity && !World.frozen && !(World.level === 6 && P.pos.y < -1.2)) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
     P.yaw = Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z);
@@ -7367,6 +7365,7 @@ const Game = {
     const P = Player;
     if (this.state === 'finale') { stepFinale(dt); return this.effects(dt); }
     if (!World.frozen) for (const m of World.movers) m.update(this.time);
+    if (this.state === 'unlock') { stepUnlock(dt); return this.effects(dt); }
     if (this.state === 'play') {
       const old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
       if (old) {
@@ -7378,10 +7377,12 @@ const Game = {
       for (const e of World.enemies) { if (World.awake && !World.awake(e)) { e.model.visible = false; e.shadow(); continue; } const d = e.distToPlayer(); e.model.visible = d < (World.level === 2 ? 48 : World.level >= 3 ? 80 : 62) && !(e.dead && e.dieT <= 0); if (d < 60) e.update(dt); e.shadow(); }
       this.cans(); updateCapPhysics(dt);
       this.collect();
-      this.doorCd -= dt;
+      this.doorCd -= dt; tryUnlock();
       for (const d of World.gates) {
-        const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = stars.filter(Boolean).length;
-        if (d.enter === 'walk') {                              // into the knocked-over can
+        const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = starCount();
+        if (d.lock && d.lock.shut && d.enter !== 'vend') {     // not enough lids yet
+          const L = d.lock; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.at.x, P.pos.z - L.at.z) < L.r && Math.abs(P.pos.y - L.at.y) < L.r + 2) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); }
+        } else if (d.enter === 'walk') {                              // into the knocked-over can
           if (Math.abs(P.pos.x - d.x) < 1.4 && P.pos.z < d.z - 0.9 && P.pos.z > d.z - 4 && P.pos.y < 2) { Sound.appear(); this.load('level'); HUD.toast('Six golden lids are hiding here. Pause to see them.', 4); break; }
         } else if (d.enter === 'fridge') {                     // into the cold
           if (Math.abs(P.pos.x - d.x) < 1.5 && P.pos.z < d.z - 0.7 && P.pos.z > d.z - 4 && P.pos.y < 3) { Sound.appear(); this.load('snow'); HUD.toast('A whole snow globe in the fridge! Pause to see the six golden lids.', 4); break; }
@@ -7402,7 +7403,7 @@ const Game = {
           }
         } else if (dist < d.r + 1.4 && Math.abs(P.pos.y - d.y) < 2 && this.doorCd <= 0) {
           this.doorCd = 3; Sound.land();
-          HUD.toast(have < d.need ? 'Need ' + d.need + ' golden lids' : 'It will open in a later update', 2.5);
+          HUD.toast(have < d.need ? 'Need ' + d.need + ' golden lids. You have ' + have + '.' : 'You have enough lids! This house opens in a later update.', 2.8);
         }
       }
     } else if (this.state === 'dead') {
@@ -7417,7 +7418,7 @@ const Game = {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
-      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something by the sidewalk just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
+      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');
@@ -9229,15 +9230,25 @@ function truckGate(x, z) { // rear at z, nose away
   { const g = boxGeo(5.6, 0.25, 5, 2); g.rotateX(0.27); deco(g, TX.tin, x, 0.75, z + 3.5); }       // ramp
   B(6.8, 6.4, 4.8, H, 0, 5, -15); B(6.2, 2.4, 0.3, TX.glass, 0, 6.4, -17.4); B(7, 1, 0.5, TX.tin, 0, 1.9, -17.6); for (const s of [-1, 1]) { B(0.3, 2.2, 2.4, TX.glass, s * 3.4, 6.4, -15.4); B(0.3, 1.6, 0.8, TX.tin, s * 4.1, 6.4, -17); }
   for (const s of [-1, 1]) for (const q of [-3.2, -6.6, -15]) { for (const [r, w, c] of [[1.65, 1.3, 0x26242a], [0.85, 1.4, 0xc8ccd0]]) { const g = new THREE.CylinderGeometry(r, r, w, 14); g.rotateZ(1.5708); paint(g, c, x + s * 3.3, 1.65, z + q); } }
-  for (const s of [-1, 1]) { paint(boxGeo(0.7, 0.7, 0.2, 0), 0xff3020, x + s * 3.7, 2.2, z + 0.75); paint(new THREE.CylinderGeometry(0.35, 0.35, 0.6, 8), 0xffa020, x + s * 3, 11, z - 0.2); halo(x + s * 3, 11.2, z, 3.4, 0xffa020, 0.7); }
-  const goo = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 8), new THREE.MeshBasicMaterial({ map: haloTex, color: C })); goo.position.set(x, 6.1, z - 3.6); World.group.add(goo); const bk = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 8.2), new THREE.MeshBasicMaterial({ color: 0x2c4a12 })); bk.position.set(x, 6.1, z - 3.7); World.group.add(bk);
-  const eye = new THREE.Mesh(new THREE.CircleGeometry(3, 24), new THREE.MeshBasicMaterial({ map: swirlTex, color: C })); eye.position.set(x, 6, z - 3.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
-  halo(x, 5.6, z + 0.4, 15, C, 0.5); glowPool(x, 0.25, z + 6, 14, 16, C, 0.5);
+  for (const s of [-1, 1]) { paint(boxGeo(0.7, 0.7, 0.2, 0), 0xff3020, x + s * 3.7, 2.2, z + 0.75); paint(new THREE.CylinderGeometry(0.35, 0.35, 0.6, 8), 0xffa020, x + s * 3, 11, z - 0.2); }
+  const bk = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 8.2), new THREE.MeshBasicMaterial({ color: 0x2c4a12 })); bk.position.set(x, 6.1, z - 3.7); World.group.add(bk);
   for (const [a, b, r] of [[-5.6, 1.5, 1.2], [-6.8, -0.4, 0.9], [5.6, 2.2, 1], [-2.6, -0.9, 0.9], [2.4, -1, 1.1]]) trashBag(x + a, Math.abs(a) < 4 ? 2 : 0.1, z + b, r);
-  sign(x, 14.9, z + 3.1, ['CITY DUMP', starsIn(4) + ' / 6 LIDS'], 5.4);
+  // a roll-up shutter at the back, chained down
+  const roll = nest(x, 10.15, z + 0.35); bit(BOX(6.8, 8.3, 0.2), 0x5a6670, 0, -4.15, 0, roll); for (let i = 0; i < 9; i++) bit(BOX(6.8, 0.3, 0.34), i % 2 ? 0x77848e : 0x6a7680, 0, -0.5 - i * 0.92, 0, roll); melt(roll);
+  const lock = gateLock(4, { at: { x, y: 5.8, z: z + 1.4 }, r: 6, eye: [x - 8, 8.5, z + 25], look: [x, 7.4, z], chunk: 0.65,
+    glow() {
+      const goo = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 8), new THREE.MeshBasicMaterial({ map: haloTex, color: C })); goo.position.set(x, 6.1, z - 3.6); World.group.add(goo);
+      const eye = new THREE.Mesh(new THREE.CircleGeometry(3, 24), new THREE.MeshBasicMaterial({ map: swirlTex, color: C })); eye.position.set(x, 6, z - 3.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
+      halo(x, 5.6, z + 0.4, 15, C, 0.5); glowPool(x, 0.25, z + 6, 14, 16, C, 0.5);
+      sign(x, 14.9, z + 3.1, ['CITY DUMP', starsIn(4) + ' / 6 LIDS'], 5.4);
+      for (const s of [-1, 1]) halo(x + s * 3, 11.2, z, 3.4, 0xffa020, 0.7);
+    },
+    dim() { const g = nest(x, 0, z + 1.05); for (const k of [-1, 1]) chainPath([[-k * 4.2, 2.4, -0.8], [-k * 4, 2.5, 0], [k * 4, 9.2, 0], [k * 4.2, 9.3, -0.8]], g); numLock(gateNeed(4), 0, 5.7, 0.5, 1.7, g); melt(g); sign(x, 14.9, z + 3.1, ['CITY DUMP', 'NEEDS ' + lidWord(gateNeed(4))], 5.4); },
+    swing(k) { roll.scale.y = lerp(1, 0.05, k); },
+    shutBox: [{ x0: x - 3.5, x1: x + 3.5, z0: z - 0.2, z1: z + 0.9, y0: 0, y1: 10.4, noCam: true, can: true }] });
   const S = World.solids; for (const s of [-1, 1]) S.push({ x0: x + s * 3.65 - 0.4, x1: x + s * 3.65 + 0.4, z0: z - 12.4, z1: z + 0.6, y0: 0, y1: 10.6, noCam: true, can: true });
   S.push({ x0: x - 3.8, x1: x + 3.8, z0: z - 12.4, z1: z + 1, y0: 0, y1: 2, noCam: true, can: true }, { x0: x - 4, x1: x + 4, z0: z - 12.4, z1: z + 0.6, y0: 10.2, y1: 10.65, noCam: true }, { x0: x - 3.5, x1: x + 3.5, z0: z - 18, z1: z - 12.4, y0: 0, y1: 8.2, noCam: true }, { x0: x - 2.8, x1: x + 2.8, z0: z + 1, z1: z + 6, y0: 0, y1: 2, ramp: '-z', noCam: true });
-  World.gates.push({ level: 4, enter: 'truck', x, y: 0, z: z + 6, n: [0, 1], need: 0 });
+  World.gates.push({ level: 4, enter: 'truck', x, y: 0, z: z + 6, n: [0, 1], lock });
 }
 /* =====================================================================
    DANTE'S DINER: a truck stop in a lake of lava.
@@ -9676,14 +9687,21 @@ function buildDiner() {
 function grillGate(x, z, yaw) {
   const T = nest(x, 0, z, yaw), R = 0xb02a20, X = Math.sin(yaw), Z = Math.cos(yaw), two = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), half = (geo, p) => { const m = bit(geo, R, 0, 0, 0, p); m.material = two; return m; };
   for (const a of [0.5, 2.6, 4.7]) bit(CYL(0.2, 0.2, 4, 7), 0xb8bcc4, Math.sin(a) * 2.3, 1.8, Math.cos(a) * 2.3, T, Math.cos(a) * -0.2, 0, Math.sin(a) * 0.2); half(new THREE.SphereGeometry(3.6, 20, 8, 0, 6.283, 1.5708, 1.3), T).position.y = 5.6; bit(new THREE.TorusGeometry(3.6, 0.22, 8, 28), 0xd0d4dc, 0, 5.6, 0, T, 1.5708);
-  const lid = pivot(0, 5.7, -3.5, T); lid.rotation.x = -1.35; { const m = half(new THREE.SphereGeometry(3.6, 20, 8, 0, 6.283, 0, 1.5708), lid); m.position.z = 3.6; m.scale.y = 0.8; } bit(BOX(1.8, 0.35, 0.35), 0x3a2a20, 0, 3.3, 3.6, lid);
-  for (let i = -3; i <= 3; i++) bit(BOX(0.12, 0.12, 2 * Math.sqrt(11.5 - i * i * 0.92)), 0x3a363c, i * 0.95, 5.55, 0, T); for (const [a, b, s] of [[-1.6, 0.4, 1], [0.8, -1.2, 1.3], [1.8, 1, 0.8]]) fire(a, 5.4, b, s, T);
+  const lid = pivot(0, 5.7, -3.5, nest(x, 0, z, yaw)); { const m = half(new THREE.SphereGeometry(3.6, 20, 8, 0, 6.283, 0, 1.5708), lid); m.position.z = 3.6; m.scale.y = 0.8; } bit(BOX(1.8, 0.35, 0.35), 0x3a2a20, 0, 3.05, 3.6, lid); melt(lid);
+  for (let i = -3; i <= 3; i++) bit(BOX(0.12, 0.12, 2 * Math.sqrt(11.5 - i * i * 0.92)), 0x3a363c, i * 0.95, 5.55, 0, T);
   for (let i = 0; i < 2; i++) { const g = BOX(4.4, 1.7 * (i + 1), 2.6), m = bit(g, 0xffffff, 0, 0.85 * (i + 1), 7.8 - i * 2.5, T); m.material = vmat(TX.crate); const s = { rot: true, noCam: true, hw: 2.2, l0: -1.3, l1: 1.3, y0: 0, y1: 1.7 * (i + 1) }; turnSolid(s, x + X * (7.8 - i * 2.5), z + Z * (7.8 - i * 2.5), yaw); World.solids.push(s); }
-  melt(T); const eye = new THREE.Mesh(new THREE.CircleGeometry(3.45, 28).rotateX(-1.5708), new THREE.MeshBasicMaterial({ map: swirlTex, color: 0xff7a18 })); eye.position.set(x, 5.4, z); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.y = t * 1.2; } });
-  halo(x, 6.6, z, 15, 0xff6a18, 0.7); for (let i = 0; i < 6; i++) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0x8a8088, transparent: true, depthWrite: false })); World.group.add(q); World.movers.push({ update: t => { const k = (t * 0.16 + i / 6) % 1; q.position.set(x + k * 5 + Math.sin(t + i) * 0.5, 7 + k * 15, z); q.scale.setScalar(3 + k * 9); q.material.opacity = 0.42 * Math.min(1, k * 5) * (1 - k); } }); }
-  const px = x + X * 5 + Z * 5.4, pz = z + Z * 5 - X * 5.4; paint(boxGeo(0.35, 3.4, 0.35, 0), 0x6a4526, px, 1.7, pz); sign(px + X * 0.25, 4.2, pz + Z * 0.25, ["DANTE'S DINER", starsIn(5) + ' / 6 LIDS'], 6, yaw);
-  { const s = { rot: true, noCam: true, can: true, hw: 2.4, l0: -2.4, l1: 2.4, y0: 0, y1: 5 }; turnSolid(s, x, z, yaw); World.solids.push(s); } { const s = { rot: true, noCam: true, can: true, hw: 3.4, l0: -5.4, l1: -3.7, y0: 5, y1: 12 }; turnSolid(s, x, z, yaw); World.solids.push(s); }
-  World.gates.push({ level: 5, enter: 'grill', x: x + X * 11, y: 0, z: z + Z * 11, gx: x, gz: z, n: [X, Z], need: 0 });
+  melt(T); const at = (a, b) => [x + X * b + Z * a, z + Z * b - X * a], solid = (hw, l0, l1, y0, y1) => turnSolid({ rot: true, noCam: true, can: true, hw, l0, l1, y0, y1 }, x, z, yaw), px = x + X * 5 + Z * 5.4, pz = z + Z * 5 - X * 5.4, name = s => sign(px + X * 0.25, 4.2, pz + Z * 0.25, ["DANTE'S DINER", s], 6, yaw), [ex, ez] = at(5, 21), [lx, lz] = at(0, 3.6);
+  const lock = gateLock(5, { at: { x: lx, y: 6.4, z: lz }, r: 5, eye: [ex, 11, ez], look: [x, 5.6, z], chunk: 0.6,
+    glow() {
+      const F = nest(x, 0, z, yaw); for (const [a, b, s] of [[-1.6, 0.4, 1], [0.8, -1.2, 1.3], [1.8, 1, 0.8]]) fire(a, 5.4, b, s, F); melt(F); name(starsIn(5) + ' / 6 LIDS');
+      const eye = new THREE.Mesh(new THREE.CircleGeometry(3.45, 28).rotateX(-1.5708), new THREE.MeshBasicMaterial({ map: swirlTex, color: 0xff7a18 })); eye.position.set(x, 5.4, z); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.y = t * 1.2; } });
+      halo(x, 6.6, z, 15, 0xff6a18, 0.7); for (let i = 0; i < 6; i++) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0x8a8088, transparent: true, depthWrite: false })); World.group.add(q); World.movers.push({ update: t => { const k = (t * 0.16 + i / 6) % 1; q.position.set(x + k * 5 + Math.sin(t + i) * 0.5, 7 + k * 15, z); q.scale.setScalar(3 + k * 9); q.material.opacity = 0.42 * Math.min(1, k * 5) * (1 - k); } }); }
+    },
+    dim() { const g = nest(x, 0, z, yaw), arc = f => Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI; return f(Math.cos(a) * 3.85, 5.6 + Math.sin(a) * 3.15); }); chainPath(arc((c, h) => [0, h, c]), g); chainPath(arc((c, h) => [c, h, 0]), g); numLock(gateNeed(5), 0, 5.9, 4.3, 1.5, g); melt(g); name('NEEDS ' + lidWord(gateNeed(5))); },
+    swing(k) { lid.rotation.x = -1.35 * k; }, shutBox: [solid(3, -3, 3, 5, 8.3)], openBox: [solid(3.4, -5.4, -3.7, 5, 12)] });
+  paint(boxGeo(0.35, 3.4, 0.35, 0), 0x6a4526, px, 1.7, pz);
+  { const s = { rot: true, noCam: true, can: true, hw: 2.4, l0: -2.4, l1: 2.4, y0: 0, y1: 5 }; turnSolid(s, x, z, yaw); World.solids.push(s); }
+  World.gates.push({ level: 5, enter: 'grill', x: x + X * 11, y: 0, z: z + Z * 11, gx: x, gz: z, n: [X, Z], lock });
 }
 /* =====================================================================
    LIGHTHOUSE BAY: the last minute of a sunset, a ring of cliffs, and deep water.
@@ -11498,15 +11516,24 @@ function caveMouth() {
   { const g = new THREE.CylinderGeometry(15, 16.5, 30, 14, 6, true, -Math.PI / 2 - 0.1, Math.PI + 0.2).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = p.getX(i) * 1.3 + p.getZ(i) * 0.9; p.setXYZ(i, p.getX(i) + Math.sin(q) * 0.7, Math.abs(p.getY(i)) * 0.84 + Math.cos(q * 1.7) * 0.6, p.getZ(i)); } g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.forest, side: THREE.DoubleSide })); g.attributes.uv.array.forEach((v, i, a) => { a[i] = v * 5; }); m.position.set(0, -0.5, -18); G.add(m); }   // the back of the hill
   const shade = (g, f) => { const p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) c.push(...f(p.getX(i), p.getY(i), p.getZ(i))); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; }, m = new THREE.MeshBasicMaterial({ map: TX.hillRock, vertexColors: true, side: THREE.DoubleSide, fog: false }), into = z => { const k = clamp((z + 21) / 20, 0, 1), q = k * k * 0.75; return [q * 0.85, q * 0.95, q * 1.1]; };
   { const t = new THREE.Mesh(shade(new THREE.CylinderGeometry(8.6, 8.2, 26, 16, 14, true).rotateX(Math.PI / 2).translate(0, 0, -12), (a, b, z) => into(z)), m); G.add(t); const f = new THREE.Mesh(shade(new THREE.PlaneGeometry(17.4, 26, 2, 14).rotateX(-Math.PI / 2).translate(0, 0.06, -12), (a, b, z) => into(z)), m); G.add(f); const b = new THREE.Mesh(new THREE.CircleGeometry(8.6, 20), new THREE.MeshBasicMaterial({ color: 0x000003, fog: false })); b.position.z = -23; G.add(b); }
-  // the gate. Locked one day; for now it lifts for anyone
+  // the bars. They lift for anyone, once the boulder is gone
   const gate = pivot(0, 0, -9, G); for (let i = -6; i <= 6; i++) { const h = Math.sqrt(Math.max(4, 70 - (i * 1.2) ** 2)); bit(CYL(0.16, 0.16, h, 7), 0x5a6272, i * 1.2, h / 2, 0, gate); } for (const h of [1.4, 4.4]) bit(BOX(15.6, 0.32, 0.3), 0x5a6272, 0, h, 0, gate); melt(gate); const lid = starMesh(false); lid.scale.setScalar(1.25); lid.position.set(0, 3, 0.6); gate.add(lid);
   const bars = cvBar(0, -9, 8.4, 0.3, 0, 9); 
   const glow = []; for (const [x, z, k, hex] of [[-5.6, -5, 0.9, 0x48d8ff], [5.8, -3.4, 0.8, 0x8a6cff], [-5.4, -13, 1.2, 0x48d8ff], [5, -12, 1, 0x48d8ff], [-3.6, -18, 1.1, 0x8a6cff], [4, -19, 1.2, 0x48d8ff]]) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.5 * k, 9, 5, 0, 6.3, 0, 1.6), new THREE.MeshBasicMaterial({ color: hex, fog: false, transparent: true })), t = new THREE.Mesh(CYL(0.1 * k, 0.15 * k, 1.1 * k, 6), new THREE.MeshBasicMaterial({ color: 0x90a8c0, fog: false, transparent: true })), q = shine(x, 1.1 * k, z, 4.4 * k, hex, 0.7, G); q.material.fog = false; c.position.set(x, 1.1 * k, z); t.position.set(x, 0.55 * k, z); G.add(c, t); glow.push([c.material, 1], [t.material, 1], [q.material, 0.7]); }
   { const q = shine(0, 3, -17, 14, 0x3aa8ff, 0, G); q.material.fog = false; glow.push([q.material, 0.55]); }
   W.movers.push({ update: () => { const P = Player.pos, [a, b] = caveLocal(P.x, P.z), d = Math.hypot(a, b), k = smooth((34 - d) / 20), near = Math.abs(a) < 9 && b < 5 && b > -24 && P.y < y + 9; for (const [q, o] of glow) { q.opacity = o * k; q.visible = k > 0.01; } const to = near ? 8.6 : 0, was = gate.position.y; gate.position.y += (to - was) * 0.07; if (near && was < 0.1) { Sound.rumble(); } bars.y0 = y + gate.position.y; bars.y1 = bars.y0 + 9; lid.rotation.y = Game.time * 1.5; } });
   // walls and roof
-  cvBar(-11.8, -13, 3.4, 15, 0, 13.4); cvBar(11.8, -13, 3.4, 15, 0, 13.4); cvBar(0, -26, 9, 2, 0, 13.4); cvBar(0, -12.4, 9, 13.4, 8.3, 13.4); const [sx, sz] = caveWorld(14.5, 9); const sy = terrainAt(sx, sz); sign(sx, sy + 2.8, sz, ['THE UNDERCROFT', starsIn(7) + ' / 6 LIDS'], 5.4, A.yaw); paint(boxGeo(0.35, 3, 0.35, 0), 0x6a4526, sx - Math.sin(A.yaw) * 0.2, sy + 1.2, sz - Math.cos(A.yaw) * 0.2);
-  const [gx, gz] = caveWorld(0, 2); W.gates.push({ level: 7, enter: 'cave', x: gx, y, z: gz, r: 6, n: [Math.sin(A.yaw), Math.cos(A.yaw)], need: 0 }); seed = keep;
+  cvBar(-11.8, -13, 3.4, 15, 0, 13.4); cvBar(11.8, -13, 3.4, 15, 0, 13.4); cvBar(0, -26, 9, 2, 0, 13.4); cvBar(0, -12.4, 9, 13.4, 8.3, 13.4); const [sx, sz] = caveWorld(14.5, 9); const sy = terrainAt(sx, sz); paint(boxGeo(0.35, 3, 0.35, 0), 0x6a4526, sx - Math.sin(A.yaw) * 0.2, sy + 1.2, sz - Math.cos(A.yaw) * 0.2);
+  // a boulder big enough to plug it
+  const name = s => sign(sx, sy + 2.8, sz, ['THE UNDERCROFT', s], 5.4, A.yaw), [bx, bz] = caveWorld(0, 3), [ex, ez] = caveWorld(-7, 29), plug = turnSolid({ rot: true, noCam: true, hw: 8.8, l0: -3, l1: 6.5, y0: y - 1, y1: y + 10.5 }, A.x, A.z, A.yaw);
+  const lock = gateLock(7, { at: { x: bx, y: y + 5, z: bz }, r: 11, eye: [ex, y + 9, ez], look: [A.x, y + 5, A.z], hex: [0x7c8494, 0x646c7c, 0x949cac, 0xb8c0ca], chunk: 1.5, shutBox: [plug], glow() { name(starsIn(7) + ' / 6 LIDS'); },
+    dim() {
+      const g = nest(A.x, y, A.z, A.yaw), b = new THREE.IcosahedronGeometry(1, 2), p = b.attributes.position, ray = (a, h) => { const c = Math.cos(h); return [Math.sin(a) * c * 9.5, 4.4 + Math.sin(h) * 6.9, 1 + Math.cos(a) * c * 6.2]; };
+      for (let i = 0; i < p.count; i++) { const q = p.getX(i) * 5 + p.getY(i) * 7 + p.getZ(i) * 3, k = 1 + Math.sin(q) * 0.07 + Math.sin(q * 2.3) * 0.04; p.setXYZ(i, p.getX(i) * k * 9, p.getY(i) * k * 6.4, p.getZ(i) * k * 5.6); } b.computeVertexNormals(); { const u = b.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (p.getX(i) + p.getZ(i)) * 0.12, (p.getY(i) + p.getZ(i) * 0.5) * 0.12); }
+      const m = new THREE.Mesh(b, new THREE.MeshLambertMaterial({ map: TX.hillRock })); m.position.set(0, 4.4, 1); m.userData.live = true; g.add(m);
+      for (const h of [-0.32, 0.42]) chainPath(Array.from({ length: 15 }, (_, i) => ray(-1.5 + i / 14 * 3, h * (1 - Math.abs(i - 7) / 9))), g); numLock(gateNeed(7), 0, 4.8, 7.7, 2, g); melt(g); name('NEEDS ' + lidWord(gateNeed(7)));
+    } });
+  const [gx, gz] = caveWorld(0, 2); W.gates.push({ level: 7, enter: 'cave', x: gx, y, z: gz, r: 6, n: [Math.sin(A.yaw), Math.cos(A.yaw)], lock }); seed = keep;
 }
 function cvBar(a, b, hw, half, y0, y1) { const A = CV.at, [x, z] = caveWorld(a, b), s = turnSolid({ rot: true, noCam: true, hw, l0: -half, l1: half, y0: A.y + y0, y1: A.y + y1 }, x, z, A.yaw); World.solids.push(s); return s; }
 /* ===================== MAMA'S BASEMENT ===============================
@@ -11960,7 +11987,7 @@ function shifts(dt) {
 /* ---------- the way in: a pop machine on its side by the kerb. Chained and dead until Mama is beaten ---------- */
 const VEND = { x: 27.5, z: 133, slot: 3.8 };       // tipped over on the grass, down the road by the barrier
 function popMachine() {
-  const W = World, open = !!stars[PF.key], { x, z } = VEND, yaw = Math.atan2(-x, -14), G = nest(x, 0.05, z, yaw), m = new THREE.Group(), LT = (hex, w, h, d, a, b, c) => bit(BOX(w, h, d), hex, a, b, c, m), paints = (w, h, draw) => canvasTex(w, h, draw, false), face = (tex, w, h, lamb, p, a, b, c) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new (lamb ? THREE.MeshLambertMaterial : THREE.MeshBasicMaterial)({ map: tex })); q.position.set(a, b, c); q.userData.live = true; p.add(q); return q; };
+  const W = World, { x, z } = VEND, yaw = Math.atan2(-x, -14), s = Math.sin(yaw), c = Math.cos(yaw), make = open => { const G = nest(x, 0.05, z, yaw), m = new THREE.Group(), LT = (hex, w, h, d, a, b, c) => bit(BOX(w, h, d), hex, a, b, c, m), paints = (w, h, draw) => canvasTex(w, h, draw, false), face = (tex, w, h, lamb, p, a, b, c) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new (lamb ? THREE.MeshLambertMaterial : THREE.MeshBasicMaterial)({ map: tex })); q.position.set(a, b, c); q.userData.live = true; p.add(q); return q; };
   m.rotation.z = Math.PI / 2; m.position.y = 3.1; G.add(m); LT(open ? 0x3f9a1c : 0x3a6a2a, 6.4, 11.4, 5, 0, 0, 0); for (const k of [-1, 1]) { LT(0x1c1c22, 6.7, 0.5, 5.3, 0, k * 5.6, 0); LT(0x1c1c22, 0.3, 11.2, 0.3, k * 3.15, 0, 2.45); }
   face(paints(256, 256, g => { const r = g.createRadialGradient(128, 128, 10, 128, 128, 180); r.addColorStop(0, open ? '#d8ff40' : '#5a7a30'); r.addColorStop(1, open ? '#3fae10' : '#22381a'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); g.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 220, i * 0.5236, i * 0.5236 + 0.26); g.fill(); } g.translate(128, 128); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.lineWidth = 14; g.lineJoin = 'round'; g.strokeStyle = '#14141a'; g.font = '900 78px Arial'; for (const [t, y, c, n] of [['RABID', -8, open ? '#ffffff' : '#b8c0a8', 230], ['POP!', 68, open ? '#ffe030' : '#a89a50', 200]]) { g.strokeText(t, 0, y, n); g.fillStyle = c; g.fillText(t, 0, y, n); } }), 5.5, 6.6, !open, m, 0, 1.9, 2.53);
   LT(0x15151a, 5.2, 2.9, 0.3, 0, -3.7, 2.45); LT(0x9aa2aa, 1, 1.5, 0.3, 2.5, -1.9, 2.55); LT(0x101014, 0.14, 0.7, 0.1, 2.5, -1.7, 2.72); LT(0xf2b90c, 5.9, 0.22, 0.2, 0, -2.05, 2.6); const hole = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.1), new THREE.MeshBasicMaterial({ color: open ? 0xb8ff30 : 0x050506, fog: false })); hole.position.set(0, -3.8, 2.64); hole.userData.live = true; m.add(hole); melt(m);
@@ -11968,15 +11995,78 @@ function popMachine() {
   else { const C = new THREE.Group(), link = new THREE.TorusGeometry(0.34, 0.1, 4, 7); G.add(C); let n = 0; for (const [X, sl] of [[-2.4, 0.25], [2.6, -0.2]]) { const P = [[0, -0.1, 2.75], [0, 6.4, 2.75], [0, 6.4, -2.8], [0, -0.1, -2.8]].map(p => new V3(...p)); for (let e = 0; e < 3; e++) { const k = Math.round(P[e].distanceTo(P[e + 1]) / 0.56); for (let i = 0; i < k; i++) { const u = P[e].clone().lerp(P[e + 1], i / k); bit(link.clone(), 0xb8c0ca, X + (u.y - 3) * sl, u.y, u.z, C, e === 1 ? 1.57 : 0, n++ % 2 ? 0 : 1.57).scale.set(0.75, 1.15, 1); } } } link.dispose();
     const d = nest(-2.4, 2.6, 3.1, 0, C); bit(BOX(1.5, 1.3, 0.5), 0xf0b428, 0, 0, 0, d); bit(new THREE.TorusGeometry(0.5, 0.13, 6, 12, Math.PI), 0xb8c0ca, 0, 0.6, 0, d); bit(BOX(0.2, 0.5, 0.1), 0x181008, 0, 0, 0.28, d); melt(C); W.vendChain = C;
     face(paints(200, 128, g => { g.fillStyle = '#efe6c8'; g.fillRect(0, 0, 200, 128); g.textAlign = 'center'; g.fillStyle = '#a82018'; g.font = '900 44px Arial'; g.fillText('OUT OF', 100, 50, 190); g.font = '900 48px Arial'; g.fillText('ORDER', 100, 100, 190); }), 2.9, 1.85, true, G, 0.5, 3.7, 2.9).rotation.z = 0.12; }
-  W.solids.push(turnSolid({ rot: true, hw: 5.8, l0: -2.7, l1: 2.7, y0: 0, y1: 6.35 }, x, z, yaw)); const s = Math.sin(yaw), c = Math.cos(yaw); W.gates.push({ level: 9, enter: 'vend', x: x + c * VEND.slot + s * 2.8, y: 0.16, z: z - s * VEND.slot + c * 2.8, n: [s, c], need: 0, open });
+  };
+  const lock = gateLock(9, { at: { x: x + s * 3, y: 3.2, z: z + c * 3 }, r: 6, eye: [x + s * 21 - c * 5, 6.5, z + c * 21 + s * 5], look: [x, 3.6, z], glow: () => make(true), dim: () => make(false) });
+  W.solids.push(turnSolid({ rot: true, hw: 5.8, l0: -2.7, l1: 2.7, y0: 0, y1: 6.35 }, x, z, yaw)); W.gates.push({ level: 9, enter: 'vend', x: x + c * VEND.slot + s * 2.8, y: 0.16, z: z - s * VEND.slot + c * 2.8, n: [s, c], lock });
 }
 function slotFlip(d) { // true once he is inside
   const P = Player, W = World, dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), hit = P.whipT > 0.3 && P.whipT <= 0.42 && ['ground', 'air'].includes(P.state);
   if (d.go) return P.state !== 'eject' || P.stateT > 0.56;
   if (d.rock > 0) { d.rock -= 0.05; if (W.vendChain) W.vendChain.position.x = Math.sin(d.rock * 30) * 0.06 * Math.max(0, d.rock); }
-  const body = Math.hypot(P.pos.x - VEND.x, P.pos.z - VEND.z) < 8.2; if (!d.open) { if (body && hit && !(d.rock > 0)) { d.rock = 1.6; Sound.plink(); Sound.noise(0.25, 3000, 0.35); HUD.toast('Out of order, and chained shut. Something under the old rental has the key.', 3.4); } return false; }
+  const body = Math.hypot(P.pos.x - VEND.x, P.pos.z - VEND.z) < 8.2; if (d.lock.shut) { if (body && hit && !(d.rock > 0)) { d.rock = 1.6; Sound.plink(); Sound.noise(0.25, 3000, 0.35); HUD.toast('Out of order, and chained shut. Something under the old rental has the key.', 3.4); } return false; }
   const dive = ['dive', 'air', 'rollout', 'slide'].includes(P.state) && dist < 1.25 && P.pos.y < 4.5; if (!(hit && dist < 4.2 && P.pos.y < 3) && !dive) { if (hit && body && !(d.rock > 0)) { d.rock = 1.6; Sound.pound(); HUD.toast('Hit it by the glowing slot!', 2); } return false; }
   if (P.sk) unmount(); W.board = null; const T = 0.56; d.go = true; Sound.pound(); Sound.triple(); Cam.shake = 0.3; puff(d.x, 3, d.z, 0x9cff20, 18, 7); P.set('eject'); P.whipT = 0; P.jumpType = ''; P.yaw = Math.atan2(-d.n[0], -d.n[1]); P.vel.set((d.x - d.n[0] * 1.2 - P.pos.x) / T, (1.9 - P.pos.y) / T + 16 * T, (d.z - d.n[1] * 1.2 - P.pos.z) / T); return false;
+}
+/* =========================== GATES ===================================
+   How many golden lids each way in asks for. This one line is the whole flow of the game: change a number here and the lock, the sign, the menu and the unlocking scene all follow.
+   Level numbers: 2 sewer, 3 snow globe, 4 dump, 5 diner, 7 Undercroft. Anything not listed is free. The pop machine (9) wants Mama beaten instead. */
+const GATES = { 3: 3, 4: 6, 2: 11, 7: 15, 5: 20, house: 25 };
+const gateNeed = l => GATES[l] || 0;
+const gateOpen = l => l === 9 ? !!stars[CE.lid] : starCount() >= gateNeed(l);
+const lidWord = n => n + (n === 1 ? ' LID' : ' LIDS');
+// which locks come off because of the lid he just picked up
+function newlyOpen(i, before) { const now = starCount(), l = Object.keys(GATES).filter(k => k !== 'house' && GATES[k] > before && GATES[k] <= now).map(Number); return i === CE.lid && now > before ? [9, ...l] : l; }
+
+/* A way in with a lock on it. Everything between shut and open is here, so a lock can come off while he watches.
+   glow(): all that only shows when open.  dim(): all that only shows when shut (the chains, the lock).  swing(k): moves the door, 0 shut to 1 open.
+   shutBox / openBox: solids for each.  at: what breaks.  eye, look: where the camera watches from. */
+function gateLock(level, o) {
+  const W = World, can = gateOpen(level), shut = !can || Game.fresh.includes(level), made = f => { if (!f) return []; const n = W.group.children.length; f(); return W.group.children.slice(n); };
+  const glow = can ? made(o.glow) : [], dim = shut ? made(o.dim) : [], L = { level, shut, dim, at: o.at, r: o.r || 4, eye: o.eye, look: o.look, hex: o.hex || [0xb8c0ca, 0xf0b428], chunk: o.chunk || 0.5, t: 0 };
+  const boxes = (l, on) => { for (const s of l || []) on ? W.solids.push(s) : wallOff(s); };
+  L.show = open => { glow.forEach(m => { m.visible = open; }); dim.forEach(m => { m.visible = !open; }); }; L.swing = o.swing || (() => {});
+  L.open = () => { L.shut = false; boxes(o.shutBox, false); boxes(o.openBox, true); L.show(true); if (o.opened) o.opened(); };
+  L.show(!shut); L.swing(shut ? 0 : 1); if (shut) boxes(o.shutBox, true); else { boxes(o.openBox, true); if (o.opened) o.opened(); }
+  (W.locks = W.locks || {})[level] = L; return L;
+}
+function lockedToast(l) { const n = starCount(); HUD.toast('Locked tight. ' + gateNeed(l) + ' golden lids opens it. You have ' + n + '.', 2.8); }
+
+/* ---------- lock parts ---------- */
+function chainPath(pts, p) { // heavy links along a line of points
+  const link = new THREE.TorusGeometry(0.34, 0.1, 4, 7), up = new V3(1, 0, 0), q = new THREE.Quaternion(), turn = new THREE.Quaternion(); let n = 0;
+  for (let e = 0; e + 1 < pts.length; e++) { const a = new V3(...pts[e]), b = new V3(...pts[e + 1]), d = b.clone().sub(a), k = Math.max(1, Math.round(d.length() / 0.56)); d.normalize(); q.setFromUnitVectors(up, d);
+    for (let i = 0; i < k; i++) { const u = new V3(...pts[e]).lerp(b, (i + 0.5) / k), m = bit(link.clone(), 0xb8c0ca, u.x, u.y, u.z, p); m.quaternion.copy(q).multiply(turn.setFromAxisAngle(up, n++ % 2 ? 1.57 : 0)); m.scale.set(1.15, 0.75, 1); } }
+  link.dispose();
+}
+function numLock(need, x, y, z, size, p) { // a fat brass padlock with the number on its face
+  const g = pivot(x, y, z, p); g.scale.setScalar(size); bit(BOX(2, 1.8, 0.6), 0xf0b428, 0, 0, 0, g); for (const s of [-1, 1]) bit(BOX(2.1, 0.16, 0.7), 0xb87c10, 0, s * 0.85, 0, g); bit(new THREE.TorusGeometry(0.62, 0.17, 6, 14, Math.PI), 0xb8c0ca, 0, 0.9, 0, g);
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.5), new THREE.MeshBasicMaterial({ map: canvasTex(128, 108, c => { c.fillStyle = '#ffce48'; c.fillRect(0, 0, 128, 108); c.textAlign = 'center'; c.fillStyle = '#2a1606'; c.font = '900 74px Arial'; c.fillText(String(need), 64, 66); c.font = '900 27px Arial'; c.fillText(need === 1 ? 'LID' : 'LIDS', 64, 97); }, false) })); f.position.z = 0.32; f.userData.live = true; g.add(f); melt(g); return g;
+}
+function shards(L) { // what is left of the lock, all over the place
+  const { x, y, z } = L.at; for (let i = 0; i < 26; i++) { const s = L.chunk * rand(0.5, 1.1), m = new THREE.Mesh(i % 3 ? new THREE.DodecahedronGeometry(s, 0) : new THREE.BoxGeometry(s * 1.6, s, s * 0.6), new THREE.MeshLambertMaterial({ color: L.hex[i % L.hex.length] })), a = rand(0, 6.28), v = rand(4, 13);
+    m.position.set(x + rand(-1, 1) * L.r * 0.4, y + rand(-1, 1) * L.r * 0.3, z + rand(-1, 1) * L.r * 0.4); m.rotation.set(a, a * 2, 0); World.group.add(m); World.effects.push({ m, v: new V3(Math.cos(a) * v, rand(5, 15), Math.sin(a) * v), life: rand(0.55, 1), gravity: 26 }); }
+  puff(x, y, z, 0xffe9a0, 18, 11); puff(x, y, z, 0xffffff, 10, 7);
+}
+
+/* ---------- home with enough lids: cut to the lock, and watch it go ---------- */
+const UNLOCK = { rattle: 0.7, bang: 1.55, swing: 0.9, end: 4.3 };
+function blink() { const f = $('fade'); f.style.background = ''; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity .4s'; f.style.opacity = 0; }
+function tryUnlock() { // once he has landed and had a second to enjoy it
+  const P = Player; if (!Game.fresh.length || World.level || Game.state !== 'play') return; if (P.state !== 'ground' || P.sk) { Game.freshT = 0; return; } Game.freshT += STEP; if (Game.freshT < 0.9) return;
+  const L = World.locks[Game.fresh[0]]; L.t = 0; L.n = 0; World.unlocking = L; Game.state = 'unlock'; P.vel.set(0, 0, 0); HUD.toastT = 0; blink(); Cam.shake = 0;
+}
+function stepUnlock(dt) {
+  const L = World.unlocking, U = UNLOCK, was = L.t; L.t += dt; const hit = k => was < k && L.t >= k;
+  if (L.t > 0.5 && (Input.pressed.jump || Input.pressed.start || Input.pressed.pause)) { if (L.shut) L.open(); L.swing(1); L.t = U.end; }
+  if (L.t > U.rattle && L.t < U.bang) { const a = (L.t - U.rattle) / (U.bang - U.rattle) * 0.2; L.dim.forEach(m => { if (m.isGroup) { if (!m.userData.home) m.userData.home = m.position.clone(); m.position.copy(m.userData.home).add(new V3(rand(-a, a), rand(-a, a) * 0.5, rand(-a, a))); } }); L.n -= dt; if (L.n <= 0) { L.n = 0.16; Sound.plink(); Sound.noise(0.12, 3000, 0.3); puff(L.at.x, L.at.y, L.at.z, 0xffe9a0, 2, 5); } }
+  if (hit(U.bang) && L.shut) { L.open(); L.swing(0); shards(L); Sound.crash(); Sound.pound(); Cam.shake = 0.5; }
+  if (L.t > U.bang && L.t < U.end) L.swing(smooth(clamp((L.t - U.bang - 0.1) / U.swing, 0, 1)));
+  if (hit(U.bang + 0.45) && L.t < U.end) { Sound.appear(); $('big').textContent = LEVEL_NAMES[L.level]; $('sub').textContent = 'is open!'; $('banner').style.display = 'flex'; $('banner').classList.add('low'); }
+  if (L.t >= U.end) { L.swing(1); Game.endBanner(); Game.fresh.shift(); Game.freshT = 0.5; World.unlocking = null; Game.state = 'play'; blink(); updateCamera(0.016, true); }
+}
+function unlockCamera(dt) {
+  const L = World.unlocking, k = smooth(clamp(L.t / UNLOCK.end, 0, 1)) * 0.16, s = Cam.shake > 0 ? Cam.shake * 0.5 : 0; if (Cam.shake > 0) Cam.shake -= dt;
+  camera.position.set(lerp(L.eye[0], L.look[0], k) + rand(-s, s), lerp(L.eye[1], L.look[1], k) + rand(-s, s), lerp(L.eye[2], L.look[2], k)); Cam.look.set(...L.look); camera.lookAt(Cam.look);
 }
 /* ========================= THE PAUSE MENU ============================ */
 // One thing on the screen at a time: the main list, the lids (six to a page), the options, or how to play.
@@ -12013,7 +12103,7 @@ const Menu = {
   },
   drawLids() {
     const street = !World.level, l = street ? LEVEL_ORDER[this.view] : World.level, name = l === 6 && !starsIn(6) && street ? '? ? ?' : LEVEL_NAMES[l];   // the bay keeps its name to itself until he has been there
-    $('lidname').textContent = name; $('lidcount').textContent = starsIn(l) + ' / ' + LEVEL_LIDS[l].length; $('lidprev').style.visibility = $('lidnext').style.visibility = street ? '' : 'hidden';
+    $('lidname').textContent = name; $('lidcount').textContent = street && !gateOpen(l) ? l === 9 ? 'CHAINED UP' : 'OPENS AT ' + lidWord(gateNeed(l)) : starsIn(l) + ' / ' + LEVEL_LIDS[l].length; $('lidprev').style.visibility = $('lidnext').style.visibility = street ? '' : 'hidden';
     $('starlist').innerHTML = LEVEL_LIDS[l].map(i => `<li class="${stars[i] ? 'got' : ''}"><i class="lid"></i><div><b>${STAR_NAMES[i]}</b><span>${STAR_HINTS[i]}</span></div></li>`).join('');
     $('dots').innerHTML = street ? LEVEL_ORDER.map((_, i) => `<i class="${i === this.view ? 'on' : ''}"></i>`).join('') : '';
     $('lidtotal').textContent = `ALL LIDS ${goalsIn(stars)} / ${GOALS}`; $('lidsecret').textContent = `SECRET LIDS ${SECRET_LIDS.filter(i => stars[i]).length} / ${SECRET_LIDS.length}`;

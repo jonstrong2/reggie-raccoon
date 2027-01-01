@@ -422,22 +422,12 @@ function glowShaft(x, y, z, r0, r1, h, color, op) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 18, 1, true), new THREE.MeshBasicMaterial({ map: beamTex, color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   m.position.set(x, y + h / 2, z); World.group.add(m); World.movers.push({ update: t => { m.material.opacity = op * (0.8 + Math.sin(t * 2.6) * 0.2); } });
 }
-function padlock(x, y, z, size = 1) {
-  const g = new THREE.Group(), gold = new THREE.MeshLambertMaterial({ color: 0xffc830, emissive: 0x503800 });
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 0.5), gold));
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.14, 6, 12, Math.PI), mat(TX.tin)); bow.position.y = 0.6; g.add(bow);
-  for (const s of [-0.27, 0.27]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.04), flat(0x221608)); k.position.set(0, -0.05, s); g.add(k); }
-  g.position.set(x, y, z); g.scale.setScalar(size); World.group.add(g);
-  World.movers.push({ update: t => { g.position.y = y + Math.sin(t * 2) * 0.25; g.rotation.y = t * 1.2; } });
-}
-// big cartoon keyhole and the number of stars a plain door wants. No glow: no level behind it yet.
+// big cartoon keyhole and the number of lids a plain door wants. No glow: no level behind it yet.
 function keyDoor(F, a, y, need) {
   const tex = canvasTex(64, 128, g => {
     g.fillStyle = '#7a4a24'; g.fillRect(0, 0, 64, 128); g.strokeStyle = '#2a1808'; g.lineWidth = 6; g.strokeRect(0, 0, 64, 128);
-    g.fillStyle = '#ffd428'; g.beginPath();
-    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 - 1.5708, r = i % 2 ? 13 : 28; g.lineTo(32 + Math.cos(a) * r, 36 + Math.sin(a) * r); }
-    g.fill(); g.lineWidth = 2; g.stroke();
-    g.fillStyle = '#2a1808'; g.font = 'bold 17px Arial'; g.textAlign = 'center'; g.fillText(String(need), 32, 43);
+    g.fillStyle = '#ffce48'; g.strokeStyle = '#2a1808'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 24, 0, 7); g.fill(); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.arc(32, 32, 19, 0, 7); g.stroke();
+    g.fillStyle = '#2a1808'; g.font = '900 24px Arial'; g.textAlign = 'center'; g.fillText(String(need), 32, 41);
     g.fillStyle = '#e8b83c'; g.beginPath(); g.arc(32, 82, 19, 0, 7); g.fill(); g.fillRect(19, 92, 26, 28);
     g.fillStyle = '#140c04'; g.beginPath(); g.arc(32, 82, 9, 0, 7); g.fill(); g.beginPath(); g.moveTo(32, 80); g.lineTo(43, 112); g.lineTo(21, 112); g.fill();
   }, false);
@@ -473,36 +463,43 @@ function fridgeGate(x, z) {                                       // x centre, z
   paint(boxGeo(w, 7.6, 0.25, 0, 0.85), W, x, 3.9, back + 0.12); paint(boxGeo(w, 0.3, w, 0), W, x, 7.6, z - w / 2);
   paint(boxGeo(w, 0.35, w, 0), W, x, 5.4, z - w / 2); paint(boxGeo(w - 0.1, 1.9, 0.3, 0, 0.9), W, x, 6.6, z + 0.1); paint(boxGeo(0.25, 1.3, 0.3, 0), 0x55595e, x - 1.2, 6.5, z + 0.35);   // freezer half stays shut
   World.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: back, z1: z + 0.2, y0: 5.2, y1: 7.7, noCam: true }, { x0: x - w / 2, x1: x + w / 2, z0: back - 0.2, z1: back + 0.2, y0: 0, y1: 7.7, noCam: true });
-  // door swung wide, with shelves and leftovers on it
-  const dx = x - w / 2 - 0.1; paint(boxGeo(0.35, 5, 3.4, 0, 0.85), W, dx, 2.65, z + 1.8); World.solids.push({ x0: dx - 0.18, x1: dx + 0.18, z0: z + 0.1, z1: z + 3.5, y0: 0, y1: 5.2, noCam: true });
-  for (const y of [1.2, 2.9]) paint(boxGeo(0.7, 0.2, 3, 0), 0xb8d0dc, dx + 0.45, y, z + 1.8);
-  for (const [dz, y, h, hex] of [[0.8, 1.3, 1.1, 0xd23a30], [1.6, 1.3, 1.3, 0xf0c040], [2.6, 1.3, 0.9, 0x4a9a50], [1, 3, 1.2, 0xf4f4f4], [2.2, 3, 0.8, 0xe88ab0]]) paint(boxGeo(0.42, h, 0.55, 0, 0.8), hex, dx + 0.48, y + h / 2, z + dz);
-  const goo = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.5, 5), new THREE.MeshBasicMaterial({ map: haloTex, color })); goo.position.set(x, 2.65, z - 2.6); World.group.add(goo);
-  const eye = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); eye.position.set(x, 2.6, z - 2.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
-  halo(x, 2.6, z + 0.2, 8, color, 0.55); glowPool(x, 0.24, z + 3, 8, 10, color, 0.55);
-  sign(x + 4.6, 7.4, z - 3.35, ['SNOW GLOBE', starsIn(3) + ' / 6 LIDS'], 4.2);
-  World.gates.push({ level: 3, enter: 'fridge', x, y: 0.12, z, r: 1.6, n: [0, 1], need: 0 });
+  // the door, with shelves and leftovers inside it. Shut across the front until it is unlocked, then swung wide
+  const dx = x - w / 2 - 0.1, door = nest(dx, 0, z + 0.14); bit(BOX(0.3, 5, 3.6), W, 0, 2.65, 1.8, door); bit(BOX(0.25, 1.9, 0.25), 0x55595e, -0.3, 3.2, 3.1, door);
+  for (const y of [1.2, 2.9]) bit(BOX(0.6, 0.2, 3), 0xb8d0dc, 0.4, y, 1.7, door);
+  for (const [dz, y, h, hex] of [[0.8, 1.3, 1.1, 0xd23a30], [1.6, 1.3, 1.3, 0xf0c040], [2.6, 1.3, 0.9, 0x4a9a50], [1, 3, 1.2, 0xf4f4f4], [2.2, 3, 0.8, 0xe88ab0]]) bit(BOX(0.42, h, 0.55), hex, 0.43, y + h / 2, dz, door);
+  melt(door);
+  const lock = gateLock(3, { at: { x, y: 3.6, z: z + 0.9 }, r: 3, eye: [x + 2.6, 5.4, z + 14], look: [x + 0.4, 3.9, z],
+    glow() {
+      const goo = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.5, 5), new THREE.MeshBasicMaterial({ map: haloTex, color })); goo.position.set(x, 2.65, z - 2.6); World.group.add(goo);
+      const eye = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); eye.position.set(x, 2.6, z - 2.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
+      halo(x, 2.6, z + 0.2, 8, color, 0.55); glowPool(x, 0.24, z + 3, 8, 10, color, 0.55);
+      sign(x + 4.6, 7.4, z - 3.35, ['SNOW GLOBE', starsIn(3) + ' / 6 LIDS'], 4.2);
+    },
+    dim() { const g = nest(x, 0, z + 0.55); for (const k of [-1, 1]) chainPath([[-k * 2, 1, -1], [-k * 1.9, 1.1, 0], [k * 1.9, 6.2, 0], [k * 2, 6.3, -1]], g); numLock(gateNeed(3), 0, 3.5, 0.5, 1.05, g); melt(g); sign(x + 4.6, 7.4, z - 3.35, ['SNOW GLOBE', 'NEEDS ' + lidWord(gateNeed(3))], 4.2); },
+    swing(k) { door.rotation.y = (1 - k) * 1.5708; },
+    shutBox: [{ x0: x - w / 2, x1: x + w / 2, z0: z, z1: z + 0.5, y0: 0, y1: 5.3, noCam: true }], openBox: [{ x0: dx - 0.18, x1: dx + 0.18, z0: z + 0.1, z1: z + 3.6, y0: 0, y1: 5.2, noCam: true }] });
+  World.gates.push({ level: 3, enter: 'fridge', x, y: 0.12, z, r: 1.6, n: [0, 1], lock });
 }
 // LEVEL 2: the manhole in the middle of the circle
 function manhole() {
-  const open = starCount() >= 5, color = open ? starsIn(2) >= 6 ? GOLD : TEAL : RED, r = 1.9;
+  const color = starsIn(2) >= 6 ? GOLD : TEAL, r = 1.9, box = (x0, x1) => ({ x0, x1, z0: -1.65, z1: 1.65, y0: 0, y1: 0.42 });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 9, 18, 1, true), new THREE.MeshLambertMaterial({ map: TX.brick, side: THREE.BackSide, emissive: new THREE.Color(color).multiplyScalar(0.35) })); shaft.position.y = -4.5; World.group.add(shaft);
-  const goo = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); goo.rotation.x = -Math.PI / 2; goo.position.y = -4; World.group.add(goo);
-  World.movers.push({ update: t => { goo.rotation.z = t * 1.5; } });
   const rim = new THREE.TorusGeometry(r + 0.18, 0.2, 5, 24); rim.rotateX(Math.PI / 2); deco(rim, TX.tin, 0, 0.08, 0);
-  const cover = (x, y, tilt) => { const g = new THREE.CylinderGeometry(2.1, 2.1, 0.3, 24); const m = new THREE.Mesh(g, [mat(TX.tin), mat(TX.manhole), mat(TX.manhole)]); m.position.set(x, y, 0); m.rotation.z = tilt; World.group.add(m); };
-  if (open) {
-    paint(boxGeo(0.25, 2.4, 0.25, 0), 0x8a5e34, -5.6, 1.2, -1); sign(-5.6, 2.9, -0.8, ['DOWN THE DRAIN', starsIn(2) + ' / 6 LIDS'], 4.2);
-    World.holes = [...World.holes, { x: 0, z: 0, r }];
-    cover(4.8, 0.28, 0.04); World.solids.push({ x0: 3.2, x1: 6.4, z0: -1.6, z1: 1.6, y0: 0, y1: 0.42 });
-    glowShaft(0, -3, 0, r - 0.1, r + 1.2, 13, color, 0.6); halo(0, 1, 0, 11, color, 0.5); glowPool(0, 0.16, 0, 15, 15, color, 0.5);
-  } else {
-    cover(1.05, 0.36, 0.09); World.solids.push({ x0: -0.8, x1: 2.9, z0: -1.7, z1: 1.7, y0: 0, y1: 0.42 });
-    for (const a of [0.7, -0.7]) for (let i = -5; i <= 5; i++) { const g = new THREE.TorusGeometry(0.24, 0.07, 4, 7); if (i % 2) g.rotateX(Math.PI / 2); paint(g, 0xaab0b6, 0.6 + Math.cos(a) * i * 0.44, 0.72, Math.sin(a) * i * 0.44, -a); }
-    glowShaft(-0.7, -0.5, 0, 1.3, 2, 8, color, 0.55); halo(-0.9, 0.7, 0, 9, color, 0.6); glowPool(0, 0.16, 0, 13, 13, color, 0.55);
-    padlock(0.4, 3.1, 0, 1.15);
-  }
-  World.gates.push({ level: 2, enter: open ? 'drop' : 'locked', x: 0, y: 0, z: 0, r: 2.2, n: [0, 1], need: 5 });
+  const cover = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.3, 24), [mat(TX.tin), mat(TX.manhole), mat(TX.manhole)]); World.group.add(cover);
+  const lock = gateLock(2, { at: { x: 0.6, y: 1.4, z: 0 }, r: 4, eye: [-5, 9.5, 14], look: [0.8, 1, 0],
+    glow() {
+      const goo = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ map: swirlTex, color })); goo.rotation.x = -Math.PI / 2; goo.position.y = -4; World.group.add(goo); World.movers.push({ update: t => { goo.rotation.z = t * 1.5; } });
+      glowShaft(0, -3, 0, r - 0.1, r + 1.2, 13, color, 0.6); halo(0, 1, 0, 11, color, 0.5); glowPool(0, 0.16, 0, 15, 15, color, 0.5); sign(-5.6, 2.9, -0.8, ['DOWN THE DRAIN', starsIn(2) + ' / 6 LIDS'], 4.2);
+    },
+    dim() {
+      glowShaft(-0.7, -0.5, 0, 1.3, 2, 8, RED, 0.55); halo(-0.9, 0.7, 0, 9, RED, 0.6); glowPool(0, 0.16, 0, 13, 13, RED, 0.55); sign(-5.6, 2.9, -0.8, ['DOWN THE DRAIN', 'NEEDS ' + lidWord(gateNeed(2))], 4.2);
+      const g = nest(0.6, 0.66, 0); for (const a of [0.7, -0.7]) { const c = Math.cos(a) * 2.5, s = Math.sin(a) * 2.5; chainPath([[-c, 0, -s], [c, 0.1, s]], g); } melt(g);
+      const p = nest(0.4, 3.1, 0), l = numLock(gateNeed(2), 0, 0, 0, 1.15, p); World.movers.push({ update: t => { l.position.y = Math.sin(t * 2) * 0.25; p.rotation.y = Math.atan2(camera.position.x - 0.4, camera.position.z); } });
+    },
+    swing(k) { cover.position.set(lerp(1.05, 4.8, k), lerp(0.36, 0.28, k) + Math.sin(k * Math.PI) * 2.2, 0); cover.rotation.z = lerp(0.09, 0.04, k) - Math.sin(k * Math.PI) * 0.5; },
+    opened() { World.holes = [...World.holes, { x: 0, z: 0, r }]; }, shutBox: [box(-0.8, 2.9)], openBox: [box(3.2, 6.4)] });
+  paint(boxGeo(0.25, 2.4, 0.25, 0), 0x8a5e34, -5.6, 1.2, -1);
+  World.gates.push({ level: 2, enter: 'drop', x: 0, y: 0, z: 0, r: 2.2, n: [0, 1], lock });
 }
 
 /* ---------- the neighbourhood ---------- */
@@ -561,7 +558,7 @@ function buildHub() {
   postbox(9, -57.2, 0xd23a30); paint(new THREE.ConeGeometry(0.5, 1.2, 7), 0xd23a30, 24, 1.9, -64.5); paint(new THREE.SphereGeometry(0.42, 7, 5), 0xf0c09a, 24, 1.15, -64.5); paint(new THREE.CylinderGeometry(0.4, 0.55, 0.9, 7), 0x3a6ec0, 24, 0.45, -64.5); paint(new THREE.ConeGeometry(0.36, 0.7, 6).rotateX(Math.PI), 0xffffff, 24, 0.85, -64.2);
   oak(-58, -84, 1, 0); oak(62, -92, 0, 1);
   // back yard
-  keyDoor(T.B, 0, 0.05, 10); for (const [a, b, c, e] of [[-28, 22, -139, -134], [-28, 22, -118, -108], [-28, -22, -134, -118], [14, 22, -134, -118]]) slab(a, b, c, e, TX.walk, 0.05, 6);
+  keyDoor(T.B, 0, 0.05, GATES.house); for (const [a, b, c, e] of [[-28, 22, -139, -134], [-28, 22, -118, -108], [-28, -22, -134, -118], [14, 22, -134, -118]]) slab(a, b, c, e, TX.walk, 0.05, 6);
   const [px0, px1, pz0, pz1] = POOL;
   ledgeLine(px0, pz0, px0, pz1, 0.18); ledgeLine(px0, pz0, px1, pz0, 0.18); ledgeLine(px0, pz1, px1, pz1, 0.18); ledgeLine(px1, pz0, px1, -127.5, 0.18); ledgeLine(px1, -124.5, px1, pz1, 0.18);      // the white coping, and the diving board in the way
   World.solids.push({ x0: px0 - 3, x1: px0, z0: pz0 - 3, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px1, x1: px1 + 3, z0: pz0 - 3, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px0, x1: px1, z0: pz0 - 3, z1: pz0, y0: -9, y1: 0.05, noCam: true }, { x0: px0, x1: px1, z0: pz1, z1: pz1 + 3, y0: -9, y1: 0.05, noCam: true }, { x0: px0 - 3, x1: px1 + 3, z0: pz0 - 3, z1: pz1 + 3, y0: -10, y1: -7.5 });

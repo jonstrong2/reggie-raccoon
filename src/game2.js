@@ -1073,6 +1073,7 @@ function easyCamera(dt, sp) {
 function updateCamera(dt, snap) {
   const P = Player;
   if (Game.state === 'finale') return finaleCamera(dt);
+  if (Game.state === 'unlock') return unlockCamera(dt);
   if (Game.state === 'star') {
     const k = 1 - Math.exp(-3 * dt), a = P.yaw;
     const goal = new V3(P.pos.x + Math.sin(a) * 4, P.pos.y + 1.7, P.pos.z + Math.cos(a) * 4);
@@ -1145,7 +1146,7 @@ const HUD = {
 };
 
 const Game = {
-  state: 'title', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null,
+  state: 'title', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null, fresh: [], freshT: 0,      // fresh: gates his last lid opened, waiting for him to get home and see it
   load(where) {
     const fade = $('fade'), slow = where === 'bay'; fade.style.background = slow ? '#fff' : ''; fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = slow ? 'opacity 1.6s' : 'opacity .55s'; fade.style.opacity = 0;
     if (World) {
@@ -1173,7 +1174,7 @@ const Game = {
     else { Menu.go(''); lockPointer(); }
   },
   toTitle() {
-    this.pause(false); this.state = 'title'; this.load('hub');
+    this.pause(false); this.state = 'title'; this.fresh = []; this.load('hub');
     $('hud').style.display = 'none'; $('toast').style.opacity = 0; $('title').style.display = 'flex'; Title.t = 0;
     if (document.pointerLockElement) document.exitPointerLock();
   },
@@ -1186,7 +1187,7 @@ const Game = {
   },
   getStar(s) {
     s.live = false; const P = Player;
-    this.state = 'star'; this.t = 0; stars[s.i] = true; saveStars(); Sound.fanfare(); HUD.last = '';
+    this.state = 'star'; this.t = 0; const before = starCount(); stars[s.i] = true; this.fresh = newlyOpen(s.i, before); this.freshT = 0; saveStars(); Sound.fanfare(); HUD.last = '';
     P.vel.set(0, 0, 0); P.set('star'); P.whipT = 0; P.jumpType = ''; P.invuln = 0;
     const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity && !World.frozen && !(World.level === 6 && P.pos.y < -1.2)) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
     P.yaw = Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z);
@@ -1200,6 +1201,7 @@ const Game = {
     const P = Player;
     if (this.state === 'finale') { stepFinale(dt); return this.effects(dt); }
     if (!World.frozen) for (const m of World.movers) m.update(this.time);
+    if (this.state === 'unlock') { stepUnlock(dt); return this.effects(dt); }
     if (this.state === 'play') {
       const old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
       if (old) {
@@ -1211,10 +1213,12 @@ const Game = {
       for (const e of World.enemies) { if (World.awake && !World.awake(e)) { e.model.visible = false; e.shadow(); continue; } const d = e.distToPlayer(); e.model.visible = d < (World.level === 2 ? 48 : World.level >= 3 ? 80 : 62) && !(e.dead && e.dieT <= 0); if (d < 60) e.update(dt); e.shadow(); }
       this.cans(); updateCapPhysics(dt);
       this.collect();
-      this.doorCd -= dt;
+      this.doorCd -= dt; tryUnlock();
       for (const d of World.gates) {
-        const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = stars.filter(Boolean).length;
-        if (d.enter === 'walk') {                              // into the knocked-over can
+        const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = starCount();
+        if (d.lock && d.lock.shut && d.enter !== 'vend') {     // not enough lids yet
+          const L = d.lock; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.at.x, P.pos.z - L.at.z) < L.r && Math.abs(P.pos.y - L.at.y) < L.r + 2) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); }
+        } else if (d.enter === 'walk') {                              // into the knocked-over can
           if (Math.abs(P.pos.x - d.x) < 1.4 && P.pos.z < d.z - 0.9 && P.pos.z > d.z - 4 && P.pos.y < 2) { Sound.appear(); this.load('level'); HUD.toast('Six golden lids are hiding here. Pause to see them.', 4); break; }
         } else if (d.enter === 'fridge') {                     // into the cold
           if (Math.abs(P.pos.x - d.x) < 1.5 && P.pos.z < d.z - 0.7 && P.pos.z > d.z - 4 && P.pos.y < 3) { Sound.appear(); this.load('snow'); HUD.toast('A whole snow globe in the fridge! Pause to see the six golden lids.', 4); break; }
@@ -1235,7 +1239,7 @@ const Game = {
           }
         } else if (dist < d.r + 1.4 && Math.abs(P.pos.y - d.y) < 2 && this.doorCd <= 0) {
           this.doorCd = 3; Sound.land();
-          HUD.toast(have < d.need ? 'Need ' + d.need + ' golden lids' : 'It will open in a later update', 2.5);
+          HUD.toast(have < d.need ? 'Need ' + d.need + ' golden lids. You have ' + have + '.' : 'You have enough lids! This house opens in a later update.', 2.8);
         }
       }
     } else if (this.state === 'dead') {
@@ -1250,7 +1254,7 @@ const Game = {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
-      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something by the sidewalk just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
+      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');

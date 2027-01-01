@@ -77,7 +77,7 @@ const BONUS_LID = { 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35, 7: 41 };   // a hund
 const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY' };
 // Hidden lids: put the name on the end of STAR_NAMES (and an empty hint) and its number here. The pause menu only ever shows how many there are.
 const SECRET_LIDS = [], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
-const LEVEL_ORDER = [1, 3, 4, 5, 2, 7, 6, 8, 9];
+const LEVEL_ORDER = [1, 3, 4, 2, 7, 5, 6, 8, 9];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

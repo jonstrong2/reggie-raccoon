@@ -391,13 +391,23 @@ function truckGate(x, z) { // rear at z, nose away
   { const g = boxGeo(5.6, 0.25, 5, 2); g.rotateX(0.27); deco(g, TX.tin, x, 0.75, z + 3.5); }       // ramp
   B(6.8, 6.4, 4.8, H, 0, 5, -15); B(6.2, 2.4, 0.3, TX.glass, 0, 6.4, -17.4); B(7, 1, 0.5, TX.tin, 0, 1.9, -17.6); for (const s of [-1, 1]) { B(0.3, 2.2, 2.4, TX.glass, s * 3.4, 6.4, -15.4); B(0.3, 1.6, 0.8, TX.tin, s * 4.1, 6.4, -17); }
   for (const s of [-1, 1]) for (const q of [-3.2, -6.6, -15]) { for (const [r, w, c] of [[1.65, 1.3, 0x26242a], [0.85, 1.4, 0xc8ccd0]]) { const g = new THREE.CylinderGeometry(r, r, w, 14); g.rotateZ(1.5708); paint(g, c, x + s * 3.3, 1.65, z + q); } }
-  for (const s of [-1, 1]) { paint(boxGeo(0.7, 0.7, 0.2, 0), 0xff3020, x + s * 3.7, 2.2, z + 0.75); paint(new THREE.CylinderGeometry(0.35, 0.35, 0.6, 8), 0xffa020, x + s * 3, 11, z - 0.2); halo(x + s * 3, 11.2, z, 3.4, 0xffa020, 0.7); }
-  const goo = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 8), new THREE.MeshBasicMaterial({ map: haloTex, color: C })); goo.position.set(x, 6.1, z - 3.6); World.group.add(goo); const bk = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 8.2), new THREE.MeshBasicMaterial({ color: 0x2c4a12 })); bk.position.set(x, 6.1, z - 3.7); World.group.add(bk);
-  const eye = new THREE.Mesh(new THREE.CircleGeometry(3, 24), new THREE.MeshBasicMaterial({ map: swirlTex, color: C })); eye.position.set(x, 6, z - 3.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
-  halo(x, 5.6, z + 0.4, 15, C, 0.5); glowPool(x, 0.25, z + 6, 14, 16, C, 0.5);
+  for (const s of [-1, 1]) { paint(boxGeo(0.7, 0.7, 0.2, 0), 0xff3020, x + s * 3.7, 2.2, z + 0.75); paint(new THREE.CylinderGeometry(0.35, 0.35, 0.6, 8), 0xffa020, x + s * 3, 11, z - 0.2); }
+  const bk = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 8.2), new THREE.MeshBasicMaterial({ color: 0x2c4a12 })); bk.position.set(x, 6.1, z - 3.7); World.group.add(bk);
   for (const [a, b, r] of [[-5.6, 1.5, 1.2], [-6.8, -0.4, 0.9], [5.6, 2.2, 1], [-2.6, -0.9, 0.9], [2.4, -1, 1.1]]) trashBag(x + a, Math.abs(a) < 4 ? 2 : 0.1, z + b, r);
-  sign(x, 14.9, z + 3.1, ['CITY DUMP', starsIn(4) + ' / 6 LIDS'], 5.4);
+  // a roll-up shutter at the back, chained down
+  const roll = nest(x, 10.15, z + 0.35); bit(BOX(6.8, 8.3, 0.2), 0x5a6670, 0, -4.15, 0, roll); for (let i = 0; i < 9; i++) bit(BOX(6.8, 0.3, 0.34), i % 2 ? 0x77848e : 0x6a7680, 0, -0.5 - i * 0.92, 0, roll); melt(roll);
+  const lock = gateLock(4, { at: { x, y: 5.8, z: z + 1.4 }, r: 6, eye: [x - 8, 8.5, z + 25], look: [x, 7.4, z], chunk: 0.65,
+    glow() {
+      const goo = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 8), new THREE.MeshBasicMaterial({ map: haloTex, color: C })); goo.position.set(x, 6.1, z - 3.6); World.group.add(goo);
+      const eye = new THREE.Mesh(new THREE.CircleGeometry(3, 24), new THREE.MeshBasicMaterial({ map: swirlTex, color: C })); eye.position.set(x, 6, z - 3.5); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.z = -t * 1.4; } });
+      halo(x, 5.6, z + 0.4, 15, C, 0.5); glowPool(x, 0.25, z + 6, 14, 16, C, 0.5);
+      sign(x, 14.9, z + 3.1, ['CITY DUMP', starsIn(4) + ' / 6 LIDS'], 5.4);
+      for (const s of [-1, 1]) halo(x + s * 3, 11.2, z, 3.4, 0xffa020, 0.7);
+    },
+    dim() { const g = nest(x, 0, z + 1.05); for (const k of [-1, 1]) chainPath([[-k * 4.2, 2.4, -0.8], [-k * 4, 2.5, 0], [k * 4, 9.2, 0], [k * 4.2, 9.3, -0.8]], g); numLock(gateNeed(4), 0, 5.7, 0.5, 1.7, g); melt(g); sign(x, 14.9, z + 3.1, ['CITY DUMP', 'NEEDS ' + lidWord(gateNeed(4))], 5.4); },
+    swing(k) { roll.scale.y = lerp(1, 0.05, k); },
+    shutBox: [{ x0: x - 3.5, x1: x + 3.5, z0: z - 0.2, z1: z + 0.9, y0: 0, y1: 10.4, noCam: true, can: true }] });
   const S = World.solids; for (const s of [-1, 1]) S.push({ x0: x + s * 3.65 - 0.4, x1: x + s * 3.65 + 0.4, z0: z - 12.4, z1: z + 0.6, y0: 0, y1: 10.6, noCam: true, can: true });
   S.push({ x0: x - 3.8, x1: x + 3.8, z0: z - 12.4, z1: z + 1, y0: 0, y1: 2, noCam: true, can: true }, { x0: x - 4, x1: x + 4, z0: z - 12.4, z1: z + 0.6, y0: 10.2, y1: 10.65, noCam: true }, { x0: x - 3.5, x1: x + 3.5, z0: z - 18, z1: z - 12.4, y0: 0, y1: 8.2, noCam: true }, { x0: x - 2.8, x1: x + 2.8, z0: z + 1, z1: z + 6, y0: 0, y1: 2, ramp: '-z', noCam: true });
-  World.gates.push({ level: 4, enter: 'truck', x, y: 0, z: z + 6, n: [0, 1], need: 0 });
+  World.gates.push({ level: 4, enter: 'truck', x, y: 0, z: z + 6, n: [0, 1], lock });
 }

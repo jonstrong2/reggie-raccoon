@@ -435,12 +435,19 @@ function buildDiner() {
 function grillGate(x, z, yaw) {
   const T = nest(x, 0, z, yaw), R = 0xb02a20, X = Math.sin(yaw), Z = Math.cos(yaw), two = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), half = (geo, p) => { const m = bit(geo, R, 0, 0, 0, p); m.material = two; return m; };
   for (const a of [0.5, 2.6, 4.7]) bit(CYL(0.2, 0.2, 4, 7), 0xb8bcc4, Math.sin(a) * 2.3, 1.8, Math.cos(a) * 2.3, T, Math.cos(a) * -0.2, 0, Math.sin(a) * 0.2); half(new THREE.SphereGeometry(3.6, 20, 8, 0, 6.283, 1.5708, 1.3), T).position.y = 5.6; bit(new THREE.TorusGeometry(3.6, 0.22, 8, 28), 0xd0d4dc, 0, 5.6, 0, T, 1.5708);
-  const lid = pivot(0, 5.7, -3.5, T); lid.rotation.x = -1.35; { const m = half(new THREE.SphereGeometry(3.6, 20, 8, 0, 6.283, 0, 1.5708), lid); m.position.z = 3.6; m.scale.y = 0.8; } bit(BOX(1.8, 0.35, 0.35), 0x3a2a20, 0, 3.3, 3.6, lid);
-  for (let i = -3; i <= 3; i++) bit(BOX(0.12, 0.12, 2 * Math.sqrt(11.5 - i * i * 0.92)), 0x3a363c, i * 0.95, 5.55, 0, T); for (const [a, b, s] of [[-1.6, 0.4, 1], [0.8, -1.2, 1.3], [1.8, 1, 0.8]]) fire(a, 5.4, b, s, T);
+  const lid = pivot(0, 5.7, -3.5, nest(x, 0, z, yaw)); { const m = half(new THREE.SphereGeometry(3.6, 20, 8, 0, 6.283, 0, 1.5708), lid); m.position.z = 3.6; m.scale.y = 0.8; } bit(BOX(1.8, 0.35, 0.35), 0x3a2a20, 0, 3.05, 3.6, lid); melt(lid);
+  for (let i = -3; i <= 3; i++) bit(BOX(0.12, 0.12, 2 * Math.sqrt(11.5 - i * i * 0.92)), 0x3a363c, i * 0.95, 5.55, 0, T);
   for (let i = 0; i < 2; i++) { const g = BOX(4.4, 1.7 * (i + 1), 2.6), m = bit(g, 0xffffff, 0, 0.85 * (i + 1), 7.8 - i * 2.5, T); m.material = vmat(TX.crate); const s = { rot: true, noCam: true, hw: 2.2, l0: -1.3, l1: 1.3, y0: 0, y1: 1.7 * (i + 1) }; turnSolid(s, x + X * (7.8 - i * 2.5), z + Z * (7.8 - i * 2.5), yaw); World.solids.push(s); }
-  melt(T); const eye = new THREE.Mesh(new THREE.CircleGeometry(3.45, 28).rotateX(-1.5708), new THREE.MeshBasicMaterial({ map: swirlTex, color: 0xff7a18 })); eye.position.set(x, 5.4, z); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.y = t * 1.2; } });
-  halo(x, 6.6, z, 15, 0xff6a18, 0.7); for (let i = 0; i < 6; i++) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0x8a8088, transparent: true, depthWrite: false })); World.group.add(q); World.movers.push({ update: t => { const k = (t * 0.16 + i / 6) % 1; q.position.set(x + k * 5 + Math.sin(t + i) * 0.5, 7 + k * 15, z); q.scale.setScalar(3 + k * 9); q.material.opacity = 0.42 * Math.min(1, k * 5) * (1 - k); } }); }
-  const px = x + X * 5 + Z * 5.4, pz = z + Z * 5 - X * 5.4; paint(boxGeo(0.35, 3.4, 0.35, 0), 0x6a4526, px, 1.7, pz); sign(px + X * 0.25, 4.2, pz + Z * 0.25, ["DANTE'S DINER", starsIn(5) + ' / 6 LIDS'], 6, yaw);
-  { const s = { rot: true, noCam: true, can: true, hw: 2.4, l0: -2.4, l1: 2.4, y0: 0, y1: 5 }; turnSolid(s, x, z, yaw); World.solids.push(s); } { const s = { rot: true, noCam: true, can: true, hw: 3.4, l0: -5.4, l1: -3.7, y0: 5, y1: 12 }; turnSolid(s, x, z, yaw); World.solids.push(s); }
-  World.gates.push({ level: 5, enter: 'grill', x: x + X * 11, y: 0, z: z + Z * 11, gx: x, gz: z, n: [X, Z], need: 0 });
+  melt(T); const at = (a, b) => [x + X * b + Z * a, z + Z * b - X * a], solid = (hw, l0, l1, y0, y1) => turnSolid({ rot: true, noCam: true, can: true, hw, l0, l1, y0, y1 }, x, z, yaw), px = x + X * 5 + Z * 5.4, pz = z + Z * 5 - X * 5.4, name = s => sign(px + X * 0.25, 4.2, pz + Z * 0.25, ["DANTE'S DINER", s], 6, yaw), [ex, ez] = at(5, 21), [lx, lz] = at(0, 3.6);
+  const lock = gateLock(5, { at: { x: lx, y: 6.4, z: lz }, r: 5, eye: [ex, 11, ez], look: [x, 5.6, z], chunk: 0.6,
+    glow() {
+      const F = nest(x, 0, z, yaw); for (const [a, b, s] of [[-1.6, 0.4, 1], [0.8, -1.2, 1.3], [1.8, 1, 0.8]]) fire(a, 5.4, b, s, F); melt(F); name(starsIn(5) + ' / 6 LIDS');
+      const eye = new THREE.Mesh(new THREE.CircleGeometry(3.45, 28).rotateX(-1.5708), new THREE.MeshBasicMaterial({ map: swirlTex, color: 0xff7a18 })); eye.position.set(x, 5.4, z); World.group.add(eye); World.movers.push({ update: t => { eye.rotation.y = t * 1.2; } });
+      halo(x, 6.6, z, 15, 0xff6a18, 0.7); for (let i = 0; i < 6; i++) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0x8a8088, transparent: true, depthWrite: false })); World.group.add(q); World.movers.push({ update: t => { const k = (t * 0.16 + i / 6) % 1; q.position.set(x + k * 5 + Math.sin(t + i) * 0.5, 7 + k * 15, z); q.scale.setScalar(3 + k * 9); q.material.opacity = 0.42 * Math.min(1, k * 5) * (1 - k); } }); }
+    },
+    dim() { const g = nest(x, 0, z, yaw), arc = f => Array.from({ length: 13 }, (_, i) => { const a = i / 12 * Math.PI; return f(Math.cos(a) * 3.85, 5.6 + Math.sin(a) * 3.15); }); chainPath(arc((c, h) => [0, h, c]), g); chainPath(arc((c, h) => [c, h, 0]), g); numLock(gateNeed(5), 0, 5.9, 4.3, 1.5, g); melt(g); name('NEEDS ' + lidWord(gateNeed(5))); },
+    swing(k) { lid.rotation.x = -1.35 * k; }, shutBox: [solid(3, -3, 3, 5, 8.3)], openBox: [solid(3.4, -5.4, -3.7, 5, 12)] });
+  paint(boxGeo(0.35, 3.4, 0.35, 0), 0x6a4526, px, 1.7, pz);
+  { const s = { rot: true, noCam: true, can: true, hw: 2.4, l0: -2.4, l1: 2.4, y0: 0, y1: 5 }; turnSolid(s, x, z, yaw); World.solids.push(s); }
+  World.gates.push({ level: 5, enter: 'grill', x: x + X * 11, y: 0, z: z + Z * 11, gx: x, gz: z, n: [X, Z], lock });
 }

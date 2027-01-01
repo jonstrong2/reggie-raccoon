@@ -31,13 +31,16 @@ Or download `index.html` and open it in a browser. It runs offline.
 Six golden trash can lids each: five goals, plus a bonus one for 100 bottlecaps in a single visit. Walk into the gate in the hub to enter.
 
 - **Trailer park** (the trash can): open from the start
-- **Snow globe** (the fridge in the garage): open from the start
-- **City dump** (the garbage truck in the cul-de-sac): open from the start
-- **Dante's Diner** (the smoking grill in the backyard: hop up the crates and jump in): open from the start. Ride the truck roofs around a lake of lava
-- **The Undercroft** (the cave in the thickest trees, back corner past the reservoir): open for now, a lid lock comes later. Three floors of maze round a bottomless hole. Light grey breaks: whip the walls, stomp the floors
-- **Sewer** (the manhole): needs 5 lids
+- **Snow globe** (the fridge in the garage): needs 3 lids
+- **City dump** (the garbage truck in the cul-de-sac): needs 6 lids
+- **Dante's Diner** (the smoking grill in the backyard: hop up the crates and jump in): needs 20 lids. Ride the truck roofs around a lake of lava
+- **The Undercroft** (the cave in the thickest trees, back corner past the reservoir): needs 15 lids. Three floors of maze round a bottomless hole. Light grey breaks: whip the walls, stomp the floors
+- **Sewer** (the manhole): needs 11 lids
 - **Mama's Basement** (a broken window round the back of the run-down rental): a small level with one lid, all about the magic wand. Open from the start
 - **The Pop Factory** (the tipped-over pop machine down the road, by the barrier): a small level with one lid, all about RABID POP!. Opens once Mama's Basement is beaten
+
+The back door by the pool (25 lids) is for the next set of levels and does not open yet.
+All these numbers sit in one line, `GATES`, at the top of `src/gates.js`.
 
 ## Editing
 
