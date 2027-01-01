@@ -1,9 +1,9 @@
 /* ===================== THE POP FACTORY ===============================
    Where RABID POP! is made, and where he learns what it is for. In through the can slot of a tipped-over machine on the street.
-   Three long lanes of conveyor belt over a pit of green slime: the last two run faster than he can, so only the drink gets him up them.
-   Then a magnet carries him over the wall to the packing floor: three shifts of rats, and the Rat King on his mended plow. */
+   Three long lanes of conveyor belt over a pit of green slime: the last two are so slick he only slips back on them, so only the drink gets him up them.
+   Then a magnet carries him over the wall to the packing floor: three shifts of rats, and the foreman on his forklift. */
 const PF = { lid: 43, key: 42, buzz: 8, hall: { x: 176, z: 0, r: 37 }, half: 42, slime: -8, top: 32, x0: -12, z: 40, pad: [115, 8, -26], drop: [176, 0, 16],
-  waves: [[6, 0], [4, 3], [3, 6]], fast: 10 };
+  waves: [[6, 0], [4, 3], [3, 6]], go: 4, slow: 3, hot: 6.5, grip: 4.6, roof: 3 };
 Object.assign(TX, {
   plate: canvasTex(64, 64, g => { speckle(g, 64, 64, '#626b74', ['#586068', '#6c757e', '#525a62'], 240, 3); g.strokeStyle = '#353b42'; g.lineWidth = 2; g.strokeRect(0, 0, 64, 64); g.fillStyle = '#8d97a0'; for (const a of [6, 58]) for (const b of [6, 32, 58]) g.fillRect(a - 1.5, b - 1.5, 3, 3); g.fillStyle = 'rgba(120,60,20,.25)'; for (let i = 0; i < 5; i++) g.fillRect(srand() * 64, srand() * 30, 2, 10 + srand() * 24); }),
   tread: canvasTex(32, 32, g => { speckle(g, 32, 32, '#4a5158', ['#424950', '#525a62'], 60, 2); g.strokeStyle = '#788189'; g.lineWidth = 2; for (const [a, b, c] of [[4, 12, 1], [20, 12, 0], [4, 28, 0], [20, 28, 1]]) { g.beginPath(); g.moveTo(a, c ? b : b - 8); g.lineTo(a + 8, c ? b - 8 : b); g.stroke(); } }),
@@ -36,21 +36,67 @@ class HatRat extends SewerRat { // a hard hat on everyone. The green ones have b
     if (!(Game.time - World.greenTip < 5)) { World.greenTip = Game.time; HUD.toast('Green rats shrug that off. Chug a can!', 2.5); }
   }
 }
-class PlowKing extends RatKing { // the same king, the same plow, and a door he did not open first
-  constructor(A) { super(A, PF.lid, 'THE RAT KING! He fixed his plow!'); this.coming = true; this.pos.set(A.x, 0, A.z - 62); this.model.position.copy(this.pos); }
-  here() { const q = Player.pos, A = this.A; return Math.abs(q.x - A.x) < PF.half && Math.abs(q.z - A.z) < PF.half; }
-  think(dt) { if (!this.coming) super.think(dt); }
-  drive(dt) { // in through the shutter, wherever Reggie is standing
-    this.pos.z += 19 * dt; this.model.position.copy(this.pos); this.model.rotation.y = 0; this.model.visible = true; this.yaw = 0; this.birds.visible = false; this.m.root.position.y = Math.abs(Math.sin(Game.time * 53)) * 0.08;
-    const W = World, z = this.pos.z - this.A.z; if (W.shutter.visible && z > -PF.half - 4) { W.shutter.visible = false; Cam.shake = 0.7; Sound.crash(); Sound.pound(); Sound.roar(); for (let i = -2; i < 3; i++) { puff(this.pos.x + i * 2.4, 4, this.A.z - PF.half + 1, i % 2 ? 0x9aa3a6 : 0xffa020, 8, 11); } }
-    if (this.distToPlayer() < 4.2) hurtPlayer(2, this.pos.x, this.pos.z); if (z > -14) this.coming = false;
+function liftModel() { Soft.on = false; try { return liftParts(); } finally { Soft.on = true; } }
+function liftParts() {
+  const top = new THREE.Group(), root = pivot(0, 0, 0, top), Y = 0xf0a81c, K = 0x22242a, S = 0x9aa4ae, B = (w, h, d, c, x, y, z, rx = 0) => bit(BOX(w, h, d), c, x, y, z, root, rx);
+  B(2.9, 0.9, 4, Y, 0, 0.95, 0.1); B(2.9, 1.1, 1.5, Y, 0, 1.1, -1.95); B(2.7, 0.25, 1.2, K, 0, 1.55, -2); part(BOX(3, 0.4, 1.56), TX.stripe, 0, 0.7, -1.95, root); part(BOX(2.96, 0.35, 0.1), TX.stripe, 0, 1.1, 2.12, root); B(1.9, 0.5, 1.1, K, 0, 1.45, -0.7); B(1.9, 1, 0.3, K, 0, 2, -1.25);   // seat on a big yellow lump of iron
+  for (const k of [-1, 1]) for (const [z, q] of [[1.3, 0.62], [-1.6, 0.5]]) { bit(CYL(q, q, 0.5, 14), K, k * 1.45, q, z, root, 0, 0, Math.PI / 2); bit(CYL(q * 0.5, q * 0.5, 0.54, 10), Y, k * 1.45, q, z, root, 0, 0, Math.PI / 2); }
+  for (const a of [-1.25, 1.25]) for (const z of [-1.35, 1.25]) B(0.16, 1.7, 0.16, K, a, 2.1, z); B(2.9, 0.22, 3, Y, 0, 2.95, -0.05); for (const a of [-1.38, 1.38]) B(0.2, 0.34, 3.05, K, a, 2.95, -0.05);      // the cage over his head
+  for (const a of [-0.9, 0.9]) B(0.24, 4.6, 0.3, S, a, 2.5, 2.45); for (const y of [1.4, 4.6]) B(2, 0.22, 0.24, S, 0, y, 2.45); B(0.16, 3.6, 0.16, 0xc8d0d8, 0, 2.3, 2.45);
+  const fork = pivot(0, 0, 2.7, root); bit(BOX(2.5, 0.9, 0.2), K, 0, 0.75, 0, fork); for (const a of [-0.75, 0.75]) { bit(BOX(0.36, 0.14, 2.3), S, a, 0.3, 1.15, fork); bit(BOX(0.36, 0.8, 0.16), S, a, 0.6, 0.14, fork); } melt(fork);
+  const eyes = [-1, 1].map(k => lit(BOX(0.55, 0.36, 0.12), 0xfff0a0, k * 1.05, 1.55, 2.14, root)); eyes.forEach((e, n) => { e.rotation.z = (n ? 1 : -1) * 0.3; }); melt(root);
+  const rat = pivot(0, 1.75, -0.45, root); part(SPH(0.52, 9, 7), TX.rat, 0, 0, 0, rat); const h = pivot(0, 0.62, 0.15, rat); part(SPH(0.4, 9, 7), TX.rat, 0, 0, 0, h); part(CONE(0.24, 0.6, 7), TX.rat, 0, -0.06, 0.46, h).rotation.x = 1.5708; part(SPH(0.09), TX.pink, 0, -0.06, 0.78, h); for (const k of [-1, 1]) part(SPH(0.2, 8, 6), TX.pink, k * 0.38, 0.2, -0.05, h); angryFace(h, 0.12, 0.33, 0.5); part(new THREE.SphereGeometry(0.4, 9, 5, 0, 6.3, 0, 1.4), TX.stripe, 0, 0.1, 0, h); const wh = part(new THREE.TorusGeometry(0.34, 0.06, 5, 12), TX.cap, 0, 0.15, 0.95, rat); wh.rotation.x = -0.7; bake(h); bake(rat);
+  const btn = new THREE.Mesh(CYL(0.95, 1.05, 0.5, 18), new THREE.MeshBasicMaterial({ color: 0xff2a1c })), ring = part(CYL(1.25, 1.3, 0.2, 18), TX.stripe, 0, 3.12, -0.05, root), gl = shine(0, 3.6, -0.05, 4.4, 0xff4030, 0.3, root); btn.position.set(0, 3.3, -0.05); root.add(btn);
+  return { top, root, fork, rat, btn, gl };
+}
+/* The foreman. He lines himself up, charges in a straight line, runs out of road, and has to stop and turn round. The big red button is on his roof:
+   get on it, or jump and whack it, while it is lit: after every charge, once. Three times. */
+class Forklift extends Enemy {
+  constructor(A) {
+    super(A.x, 0, A.z - 62); this.A = A; this.r = 1.9; this.h = 4; this.hp = 3; this.invuln = 0; this.awake = false; this.coming = true; this.v = 0; this.up = false; this.spent = false; this.beep = 0; this.m = liftModel(); this.model = this.m.top; World.group.add(this.model); this.model.position.copy(this.pos);
+    this.cab = { rot: true, hw: 1.5, l0: -1.5, l1: 2.3, y0: 0, y1: PF.roof, noCam: true }; this.rump = { rot: true, hw: 1.45, l0: -2.75, l1: -1.5, y0: 0, y1: 1.65, noCam: true };
   }
-  contact() { if (!this.coming) super.contact(); }
+  open() { return !this.dead && this.spent && this.invuln <= 0 && (this.state === 'turn' || this.state === 'brake'); }
+  solid(on) { const S = World.solids; if (on !== this.up) { this.up = on; for (const q of [this.cab, this.rump]) on ? S.push(q) : S.splice(S.indexOf(q), 1); } if (on) { turnSolid(this.cab, this.pos.x, this.pos.z, this.yaw); turnSolid(this.rump, this.pos.x, this.pos.z, this.yaw); } }
+  drive(dt) { // under the rising shutter, wherever Reggie is standing
+    const W = World, z = this.pos.z - this.A.z, m = W.shutter; m.position.y = Math.min(16.2, m.position.y + 7 * dt); m.visible = m.position.y < 16; if (m.position.y < 11) return; this.pos.z += 13 * dt; this.yaw = 0; this.model.position.copy(this.pos); this.model.rotation.y = 0; this.model.visible = true;
+    if (this.distToPlayer() < 3.2) hurtPlayer(1, this.pos.x, this.pos.z); if (z > -18) { this.coming = false; this.awake = true; this.set('turn'); this.t = 1; Sound.hiss(); HUD.toast('THE FOREMAN! Hit the red button when he stops to turn.', 3.6); }
+  }
+  think(dt) {
+    if (this.coming) return; const P = Player, A = this.A, s = this.state; this.invuln -= dt; let shake = 0.02, lean = 0, lift = 0;
+    if (s === 'turn') { // stop, beep, line it up again
+      this.v = 0; const want = Math.atan2(P.pos.x - this.pos.x, P.pos.z - this.pos.z); if (this.t < 2.7) this.yaw = turnToward(this.yaw, want, 1.7 * dt); else { shake = 0.07; lean = -0.05; lift = 0.5; } this.beep -= dt; if (this.beep <= 0 && this.t < 2.7) { this.beep = 0.5; Sound.tone(980, 980, 0.16, 'square', 0.07); }
+      if (this.t > 2.7 && this.t - dt <= 2.7) { Sound.noise(0.6, 180, 0.6); Sound.tone(70, 170, 0.55, 'sawtooth', 0.18); } if (this.t > 3.3) this.set(Math.abs(angDiff(want, this.yaw)) < 0.9 ? 'charge' : 'turn');
+    } else if (s === 'charge') {
+      this.v = Math.min([0, 13, 11.5, 10][this.hp], this.v + 13 * dt); this.yaw = turnToward(this.yaw, Math.atan2(P.pos.x - this.pos.x, P.pos.z - this.pos.z), 0.5 * dt); this.roll(dt); shake = 0.04; lean = 0.03; const ahead = (P.pos.x - this.pos.x) * Math.sin(this.yaw) + (P.pos.z - this.pos.z) * Math.cos(this.yaw);
+      if (Math.random() < dt * 20) dust(this.pos.x - Math.sin(this.yaw) * 2.6, 0.2, this.pos.z - Math.cos(this.yaw) * 2.6, 1, 2); if (ahead < -3 || this.t > 3.4) { this.set('brake'); this.spent = true; Sound.tone(700, 260, 0.5, 'sawtooth', 0.07); }
+    } else if (s === 'brake') { this.v = Math.max(0, this.v - 11 * dt); this.roll(dt); lean = 0.06; if (this.v < 0.2) this.set('turn'); }
+    else if (s === 'reel') { this.v = 0; shake = 0.12; this.yaw += 5 * Math.max(0, 1 - this.t) * dt; if (this.t > 1.4) { this.set('turn'); this.t = 1.1; } }
+    if (Math.hypot(this.pos.x - A.x, this.pos.z - A.z) > A.r - 6.5) { const dx = this.pos.x - A.x, dz = this.pos.z - A.z, k = (A.r - 6.5) / Math.hypot(dx, dz); this.pos.x = A.x + dx * k; this.pos.z = A.z + dz * k; if (this.state === 'charge' && this.t > 0.4) { this.set('brake'); this.spent = true; this.v = Math.min(this.v, 4); } }
+    this.solid(this.state === 'turn' || this.state === 'brake'); const m = this.m, hot = this.open(), k = Math.min(1, 8 * dt); m.root.position.set(Math.sin(Game.time * 71) * shake, Math.abs(Math.sin(Game.time * 53)) * shake, 0); m.root.rotation.x += (lean - m.root.rotation.x) * k; m.fork.position.y += (lift - m.fork.position.y) * k; m.rat.rotation.z = Math.sin(Game.time * (this.state === 'reel' ? 17 : 7)) * (this.state === 'reel' ? 0.4 : 0.07);
+    m.btn.material.color.set(hot ? (Math.sin(Game.time * 11) > 0 ? 0xff5a40 : 0xff1c10) : 0x7a1810); m.gl.material.opacity = hot ? 0.75 + Math.sin(Game.time * 11) * 0.25 : 0.12; m.btn.position.y = this.invuln > 0 ? 3.12 : 3.3;
+  }
+  roll(dt) { this.pos.x += Math.sin(this.yaw) * this.v * dt; this.pos.z += Math.cos(this.yaw) * this.v * dt; }
+  contact() {
+    const P = Player; if (!this.awake || this.dead) return; const dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z, s = Math.sin(this.yaw), c = Math.cos(this.yaw), across = dx * c - dz * s, ahead = dx * s + dz * c, y = P.pos.y, over = Math.abs(across) < 1.7 && Math.abs(ahead) < 1.8;
+    if (this.open() && over && y > PF.roof - 0.5 && y < PF.roof + 1.1 && (P.vel.y < -1 || P.ground === this.cab || P.state === 'pound')) return this.press();       // landed on it
+    if (this.open() && Math.hypot(across, ahead) < 3.4 && ((P.whipT > 0.08 && y > 0.5) || P.state === 'dive')) return this.press();       // jumped up and smacked it, or dived at it
+    if (this.state !== 'charge' || this.invuln > 0) { if (!this.up && y < 2.6 && Math.abs(across) < 1.9 && Math.abs(ahead) < 3) pushAway(P.pos, this.pos, 3.2); return; }
+    if (Math.abs(across) > 1.85 || ahead > 5.2 || ahead < -3 || y > (ahead > 2.6 ? 0.9 : 2.8)) return;
+    if (hurtPlayer(1, this.pos.x, this.pos.z)) { const k = Math.sign(across || 1); P.vel.set(c * k * 9 + s * 5, 10, -s * k * 9 + c * 5); } else pushAway(P.pos, this.pos, 3.2);
+  }
+  press() { const P = Player, dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z, k = Math.hypot(dx, dz) || 1; this.hit('stomp'); P.vel.set(dx / k * 8, 11, dz / k * 8); P.set('air'); P.jumpType = 'bounce'; P.airT = 0; P.ground = null; P.whipT = 0; }
+  hit(how) {
+    if (how !== 'stomp' || this.invuln > 0 || this.dead) return; this.solid(false); this.spent = false; this.hp--; this.invuln = 1.9; Sound.stomp(); Sound.crash(); Cam.shake = 0.5; puff(this.pos.x, 3.4, this.pos.z, 0xff5030, 20, 8);
+    if (this.hp <= 0) { this.kill(); this.awake = false; for (let i = 0; i < 4; i++) puff(this.pos.x + rand(-2, 2), 1 + i, this.pos.z + rand(-2, 2), i % 2 ? 0xffa020 : 0x50505a, 14, 10); World.enemyStar(PF.lid, this.A.x, 1.6, this.A.z, 'Foreman fired!'); }
+    else { this.set('reel'); HUD.toast('FOREMAN: ' + this.hp + ' HIT' + (this.hp > 1 ? 'S' : '') + ' LEFT', 2); }
+  }
+  shadow() { super.shadow(); if (this.blob.visible) this.blob.scale.setScalar(5); }
 }
 
 /* ---------- machinery ---------- */
 function popBelt(x0, x1, y, z, v, w, tex, alongZ) { // v: which way it runs, and how fast
-  const L = x1 - x0, c = (x0 + x1) / 2, s = alongZ ? block(z, y - 1, c, w, 1, L, null) : block(c, y - 1, z, L, 1, w, null); s.belt = alongZ ? { x: 0, z: v } : { x: v, z: 0 }; s.fast = Math.abs(v) >= PF.fast; World.belts.push(s);
+  const L = x1 - x0, c = (x0 + x1) / 2, s = alongZ ? block(z, y - 1, c, w, 1, L, null) : block(c, y - 1, z, L, 1, w, null); s.belt = alongZ ? { x: 0, z: v } : { x: v, z: 0 }; s.fast = Math.abs(v) === PF.hot; World.belts.push(s);
   const g = new THREE.PlaneGeometry(L, w - 1.6).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * L / 4, u.getY(i) * Math.max(1, Math.round((w - 1.6) / 4)));
   const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; m.rotation.y = (alongZ ? -Math.PI / 2 : 0) + (v < 0 ? Math.PI : 0); alongZ ? m.position.set(z, y + 0.03, c) : m.position.set(c, y + 0.03, z); World.group.add(m); if (alongZ) { for (const k of [-1, 1]) deco(boxGeo(0.8, 0.1, L, 2.6), TX.stripe, z + k * (w / 2 - 0.4), y, c); return s; }
   for (const k of [-1, 1]) { deco(boxGeo(L, 1.3, 0.8, 2.6), TX.stripe, c, y - 0.64, z + k * (w / 2 - 0.4)); for (let i = x0 + 2; i < x1; i += 4) paint(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 8).rotateX(Math.PI / 2), 0x8a949c, i, y - 0.6, z + k * (w / 2 + 0.2)); }
@@ -77,11 +123,28 @@ function popPresses(dt, playing) {
     if (playing && falling && P.pos.y > c.y - 0.5 && P.pos.y < c.y + 3 && c.s.y0 < P.pos.y + 1.4 && Math.abs(P.pos.x - c.x) < 2.3 && Math.abs(P.pos.z - c.z) < 4.7) { P.pos.x = c.x + c.back * 2.6; if (hurtPlayer(2, c.x, c.z)) { P.vel.set(c.back * 8, 7, 0); HUD.toast('FLATTENED!', 1.4); } else { P.vel.x = 0; } }
   }
 }
-function popVat(x, y, z, r, h, solid = true) {
-  for (const k of [0.125, 0.875]) paint(new THREE.CylinderGeometry(r, r, h * 0.25, 16), 0x5c666e, x, y + h * k, z); { const g = new THREE.CylinderGeometry(r * 0.94, r * 0.94, h * 0.5, 16, 1, true), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * Math.round(r * 0.9), u.getY(i) * h * 0.5 / 12); vatGlow(g, 0x62c814, x, y + h / 2, z, vatMat); }
-  for (let i = 0; i < 6; i++) { const a = i * 1.047; paint(new THREE.CylinderGeometry(0.18, 0.18, h * 0.5, 5), 0x3c444c, x + Math.cos(a) * r, y + h / 2, z + Math.sin(a) * r); }
-  for (const k of [0.25, 0.75]) { const g = new THREE.CylinderGeometry(r + 0.15, r + 0.15, 0.9, 16, 1, true); g.attributes.uv.array.forEach((v, i, a) => { if (i % 2 === 0) a[i] = v * Math.round(r * 2.4); }); deco(g, TX.stripe, x, y + h * k, z); }
-  if (solid) World.solids.push({ x0: x - r * 0.8, x1: x + r * 0.8, z0: z - r * 0.8, z1: z + r * 0.8, y0: y, y1: y + h, noCam: true });
+// what stands about in here, by kind: a bottler, a boiler, a generator, a bank of switches. Front is +z before it is turned. Returns nothing: it is all scenery and one solid
+function popRig(x, y, z, ry, kind, foot = 0) {
+  const c = Math.cos(ry), s = Math.sin(ry), at = (a, b) => [x + a * c + b * s, z - a * s + b * c], P = (geo, hex, a, h, b) => { const [p, q] = at(a, b); paint(geo, hex, p, y + h, q, ry); }, D = (geo, tex, a, h, b) => { const [p, q] = at(a, b); deco(geo, tex, p, y + h, q, ry); }, G = (geo, hex, a, h, b) => { const [p, q] = at(a, b); geo.rotateY(ry); vatGlow(geo, hex, p, y + h, q); };
+  const B = (w, h, d) => boxGeo(w, h, d, 0, 0.7), C = (r, l, ax, n = 14) => { const g = new THREE.CylinderGeometry(r, r, l, n); return ax === 'x' ? g.rotateZ(Math.PI / 2) : ax === 'z' ? g.rotateX(Math.PI / 2) : g; }, M = TX, steel = 0x707a84, dark = 0x2a3036, rust = 0x8a5a34, green = 0x4a6a52, yel = 0xe0a81c, high = [8.2, 7.4, 6.4, 7.6][kind];
+  const turned = Math.abs(s) > 0.7, w = turned ? 5.6 : 8, d = turned ? 8 : 5.6; World.solids.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y - foot, y1: y + high, noCam: true }); D(boxGeo(8, 0.9, 5.6, 2.6), M.stripe, 0, 0.45, 0); if (foot) { D(boxGeo(7.4, foot, 5, 4), M.plate, 0, -foot / 2, 0); }
+  const gauge = (a, h, b) => { P(C(0.42, 0.16, 'z'), 0xd8d8d0, a, h, b); P(C(0.5, 0.1, 'z'), dark, a, h, b - 0.02); P(new THREE.BoxGeometry(0.07, 0.36, 0.06).translate(0, 0.14, 0).rotateZ(a * 2.3), 0xc02018, a, h, b + 0.1); }, lamps = (a, h, b, n) => { for (let i = 0; i < n; i++) G(BOX(0.2, 0.2, 0.08), [0x58ff40, 0xffb020, 0x58ff40, 0xff3820][i % 4], a + i * 0.42, h, b); };
+  if (kind === 0) { // bottler: cans go in, pistons stamp, cans come out
+    D(boxGeo(7, 2.4, 4.6, 3), M.plate, 0, 2.1, 0); P(B(7.3, 0.35, 4.9), yel, 0, 3.4, 0); P(B(6.4, 2.6, 0.3), dark, 0, 4.7, -1.6); for (const a of [-3.1, 3.1]) P(B(0.5, 2.8, 3.8), steel, a, 4.8, -0.2); P(B(7, 1.5, 4.4), green, 0, 6.9, 0); P(B(5, 0.5, 2.6), dark, 0, 7.9, -0.3); for (const a of [-1.8, 0, 1.8]) { P(C(0.42, 1.2), 0x9ccc30, a, 4.2, 0.3); P(C(0.34, 1.3), 0xc8ccd4, a, 4.2, 0.3); }
+    P(B(2.4, 1.1, 0.25), 0x9aa4ae, 1.8, 2.3, 2.35); lamps(1.1, 2.5, 2.5, 4); gauge(-2, 2.3, 2.4); D(boxGeo(2.2, 1, 0.1, 2), M.stripe, 0, 6.9, 2.25);
+    const g = nest(x, y, z, ry), q = new THREE.Group(); g.add(q); for (const a of [-1.8, 0, 1.8]) { bit(CYL(0.16, 0.16, 1.5, 8), 0xc8d0d8, a, 6, 0.3, q); bit(CYL(0.5, 0.5, 0.25, 12), yel, a, 5.25, 0.3, q); } melt(q); World.movers.push({ update: t => { const k = (t * 0.9 + x * 0.37) % 1; q.position.y = k < 0.12 ? -k / 0.12 * 0.35 : -0.35 * (1 - smooth(Math.min(1, (k - 0.12) / 0.4))); } });
+  } else if (kind === 1) { // boiler: a fat rusty drum with a chimney
+    for (const a of [-2.3, 2.3]) P(B(0.7, 2, 4), dark, a, 1.8, 0); P(C(2.15, 6, 'x', 18), rust, 0, 4, 0); for (const k of [-1, 1]) P(new THREE.SphereGeometry(2.1, 14, 8).scale(0.35, 1, 1), 0x74492a, k * 3, 4, 0); for (const a of [-2, 0, 2]) P(C(2.24, 0.3, 'x', 18), dark, a, 4, 0); gauge(-1, 4.6, 2.2); gauge(0.95, 4.6, 2.2); P(new THREE.TorusGeometry(0.55, 0.12, 6, 14), 0xc03020, 2.9, 2.6, 2.6); P(C(0.12, 1.2, 'z', 6), steel, 2.9, 2.6, 2.1);
+    P(C(0.6, 3.4), steel, -1.4, 7.4, 0); P(C(0.78, 0.4), dark, -1.4, 9, 0); P(C(0.35, 1.6), steel, 1.5, 6.6, 0); const [u, v] = at(-1.4, 0); let next = rand(1, 4); World.movers.push({ update: t => { if (t > next + 6) next = t; if (t < next) return; next = t + 0.35; if (Math.hypot(Player.pos.x - u, Player.pos.z - v) < 42) puff(u, y + 9.3, v, 0xb8c4c4, 1, 2); } });
+  } else if (kind === 2) { // generator: ribs, a belt wheel, two stacks
+    D(boxGeo(7, 1.2, 4.4, 3), M.plate, 0, 1.5, 0); P(C(1.6, 4.4, 'x', 16), green, -1, 3.4, 0); for (let i = 0; i < 6; i++) P(C(1.8, 0.16, 'x', 16), dark, -2.9 + i * 0.75, 3.4, 0); P(B(2, 3, 3.4), steel, 2.5, 3.5, 0); lamps(1.9, 4.3, 1.75, 4); gauge(2.5, 3.2, 1.75); for (const b of [-0.8, 0.8]) { P(C(0.28, 2.6), rust, 2.5, 6, b); P(C(0.4, 0.25), dark, 2.5, 7.2, b); } const [u, v] = at(-3.5, 0); popGear(u, y + 3.4, v, 1.7, 2.2, ry + Math.PI / 2);
+  } else { // switchgear
+    for (const [i, a] of [-2.5, 0, 2.5].entries()) { P(B(2.3, 6.2, 3), i === 1 ? steel : green, a, 4, 0); for (let k = 0; k < 5; k++) P(B(1.5, 0.12, 0.08), dark, a, 1.9 + k * 0.35, 1.55); lamps(a - 0.6, 5.7, 1.55, 4); P(B(0.18, 0.9, 0.3), 0xc03020, a + 0.7, 4.5, 1.6); D(boxGeo(1.1, 1.1, 0.06, 1.2), M.stripe, a - 0.3, 4.4, 1.53); P(C(0.2, 2.4, '', 7), 0x1c1e22, a, 8.2, 0); } }
+}
+// a thin glass pipe with the stuff bubbling along it. from and to differ along one axis only
+function popPipe(x0, y0, z0, x1, y1, z1, r = 0.42) {
+  const L = Math.abs(x1 - x0) + Math.abs(y1 - y0) + Math.abs(z1 - z0), g = new THREE.CylinderGeometry(r, r, L, 9, 1, true), u = g.attributes.uv, ax = x1 !== x0 ? 'x' : z1 !== z0 ? 'z' : ''; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i), u.getY(i) * L / 5); const lay = q => ax === 'x' ? q.rotateZ(Math.PI / 2) : ax === 'z' ? q.rotateX(Math.PI / 2) : q, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
+  vatGlow(lay(g), 0x58b814, mx, my, mz, vatMat); const n = Math.max(2, Math.round(L / 7)); for (let i = 0; i <= n; i++) { const k = i / n; paint(lay(new THREE.CylinderGeometry(r + 0.13, r + 0.13, 0.4, 9)), 0x59636c, lerp(x0, x1, k), lerp(y0, y1, k), lerp(z0, z1, k)); }
 }
 function popLamp(x, y, z, drop) { // a caged light, and the dust in its beam
   paint(boxGeo(2.4, 0.5, 2.4, 0), 0x2a3036, x, y + 0.3, z); paint(boxGeo(0.14, PF.top - y, 0.14, 0), 0x2a3036, x, (PF.top + y) / 2, z); vatGlow(new THREE.BoxGeometry(2, 0.15, 2), 0xffe8b8, x, y, z); shine(x, y - 0.5, z, 11, 0xffd890, 0.45, World.group);
@@ -92,35 +155,40 @@ function popGear(x, y, z, r, v, ry) {
   const g = nest(x, y, z, ry), b = new THREE.Group(); g.add(b); bit(CYL(r, r, 1.2, 20), 0x8a5a34, 0, 0, 0, b, Math.PI / 2); bit(new THREE.CylinderGeometry(r * 0.3, r * 0.3, 1.8, 12), 0xf2b90c, 0, 0, 0, b, Math.PI / 2); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; bit(BOX(r * 0.24, r * 0.3, 1.2), 0x8a5a34, Math.cos(a) * r * 1.08, Math.sin(a) * r * 1.08, 0, b, 0, 0, a + 1.57); } for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; bit(CYL(r * 0.15, r * 0.15, 1.3, 9), 0x2a3036, Math.cos(a) * r * 0.64, Math.sin(a) * r * 0.64, 0, b, Math.PI / 2); } melt(b); World.movers.push({ update: q => { b.rotation.z = q * v; } });
 }
 
+// pop with no bin round it: grab it and go. The next one turns up when this one wears off
+function looseCan(x, y, z) { const it = { can: { x, y, z, live: false }, kind: 'rabid', drop: null, refill: false, refills: 0, bare: true }, W = World; (W.items = W.items || []).push(it); return it; }
+
 /* ---------- the building ---------- */
 function buildFactory() {
   seed = 8080; World = newWorld(); const W = World, M = TX, T = PF.top, S = PF.slime, A = PF.hall, H = PF.half, hx0 = A.x - H, hx1 = A.x + H; Player.steep = 0;
-  Object.assign(W, { level: 9, mood: 'factory', cell: 70, spawnYaw: Math.PI / 2, capFloor: S, kill: p => p.y < -40, belts: [], presses: [], wrecks: [], riders: [], shift: [], greenTip: -9, slimed: 0 }); W.spawn.set(-7.5, 7, 26);
-  const go = beltTex('#58b8ff'), slow = beltTex('#e8b818'), hot = beltTex('#ff4a2c'); W.movers.push({ update: t => { go.offset.x = -t * 6 / 4 % 1; slow.offset.x = -t % 1; hot.offset.x = -t * PF.fast / 4 % 1; TX.fizz.offset.y = -t * 0.16 % 1; } });
+  Object.assign(W, { level: 9, mood: 'factory', cell: 70, spawnYaw: Math.PI / 2, capFloor: S, kill: p => p.y < -40, belts: [], presses: [], riders: [], shift: [], greenTip: -9, slimed: 0 }); W.spawn.set(-7.5, 7, 26);
+  const go = beltTex('#58b8ff'), slow = beltTex('#e8b818'), hot = beltTex('#ff4a2c'); W.movers.push({ update: t => { go.offset.x = -t * PF.go / 4 % 1; slow.offset.x = -t * PF.slow / 4 % 1; hot.offset.x = -t * PF.hot / 4 % 1; TX.fizz.offset.y = -t * 0.16 % 1; } });
   const pipe = (c, r, l, x, y, z, ax) => { const g = new THREE.CylinderGeometry(r, r, l, 9); if (ax === 'x') g.rotateZ(Math.PI / 2); if (ax === 'z') g.rotateX(Math.PI / 2); paint(g, c, x, y, z); }, bx = (t, x, y, z, w, h, d, tile = 4) => deco(boxGeo(w, h, d, tile), t, x, y + h / 2, z);
 
   /* shell: the belt room, then the packing floor, one roof over both */
   const X0 = PF.x0, X1 = hx0 - 2, Z = PF.z, mx = (X0 + X1) / 2, L = X1 - X0; block(X0 - 1, -12, 0, 2, T + 12, Z * 2, M.plate, { tile: 7 }); for (const k of [-1, 1]) block(mx, -12, k * (Z + 1), L + 4, T + 12, 2, M.plate, { tile: 7 }); block(hx0 - 1, -12, 0, 2, 27, H * 2 + 2, M.plate, { tile: 7 }); bx(M.stripe, hx0 - 1, 14.4, 0, 2.3, 1, H * 2, 3);
   W.solids.push({ x0: X0 - 2, x1: hx1 + 2, z0: -H - 20, z1: H + 2, y0: T, y1: T + 3 }); bx(M.tin, (X0 + hx1) / 2, T, 0, hx1 - X0, 0.5, H * 2, 6); for (const k of [-1, 1]) bx(M.plate, hx0 - 1, 15, k * (Z + 1), 3, T - 15, 4, 5);
-  for (const k of [-1, 1]) { bx(M.stripe, mx, 11, k * (Z - 0.1), L, 1.3, 0.3, 3); for (let x = X0 + 6; x < X1; x += 16) bx(M.plate, x, -10, k * (Z - 0.9), 1.8, T + 10, 1.8, 3); for (const [y, c] of [[15, 0x3a8a28], [17.5, 0xa85a28], [20, 0x8a949c]]) pipe(c, 0.55, L, mx, y, k * (Z - 1.5), 'x'); }
+  for (const k of [-1, 1]) { bx(M.stripe, mx, 11, k * (Z - 0.1), L, 1.3, 0.3, 3); for (let x = X0 + 6; x < X1; x += 16) bx(M.plate, x, -10, k * (Z - 0.9), 1.8, T + 10, 1.8, 3); popPipe(X0, 15, k * (Z - 1.5), X1, 15, k * (Z - 1.5)); for (const [y, c] of [[17.5, 0xa85a28], [20, 0x8a949c]]) pipe(c, 0.55, L, mx, y, k * (Z - 1.5), 'x'); }
   for (let x = X0 + 10; x < hx1; x += 18) { bx(M.plate, x, T - 1.6, 0, 1, 1.2, Z * 2, 4); bx(M.plate, x, T - 4.6, 0, 0.8, 0.5, Z * 2, 4); for (let z = -36; z <= 36; z += 9) paint(boxGeo(0.4, 3, 0.4, 0), 0x343c44, x, T - 3, z); }
   const ooze = TX.water.clone(); ooze.needsUpdate = true; { const g = new THREE.PlaneGeometry(L, Z * 2).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * L / 11, u.getY(i) * Z / 5.5); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: ooze, color: 0x7cf030, emissive: 0x2c7c08 })); m.position.set(mx, S, 0); W.group.add(m); W.movers.push({ update: t => { ooze.offset.set(t * 0.03, Math.sin(t * 0.4) * 0.06); } }); }
   for (const [x, z] of [[20, 13], [60, 12], [50, -13], [95, -12], [66, 36], [30, -37]]) glowPool(x, S + 0.2, z, 30, 30, 0x9cff30, 0.35);
 
   /* lane one: a belt that helps, and one that does not */
-  const w = 9, z1 = 26, z2 = 0, z3 = -26, h = w / 2; popDeck(-8, 8, 0, z1 - h, z1 + h); popBelt(8, 38, 0, z1, 6, w, go); popDeck(38, 44, 0, z1 - h, z1 + h); popBelt(44, 78, 0, z1, -4, w, slow); popDeck(78, 92, 0, z1 - h, z1 + h);
+  const w = 9, z1 = 26, z2 = 0, z3 = -26, h = w / 2; popDeck(-8, 8, 0, z1 - h, z1 + h); popBelt(8, 38, 0, z1, PF.go, w, go); popDeck(38, 44, 0, z1 - h, z1 + h); popBelt(44, 78, 0, z1, -PF.slow, w, slow); popDeck(78, 92, 0, z1 - h, z1 + h);
   for (const [x, p] of [[52, 0], [61, 0.35], [70, 0.7]]) popPress(x, 0, z1, -1, 3.9, p); ramp(86, 0, 13, 8, 4, 17, '-z', M.tread); for (const k of [-1, 1]) bx(M.stripe, 86 + k * 4.1, -0.9, 13, 0.3, 0.9, 17, 2); bx(M.plate, 86, S, 13, 3, 8, 3, 3);
-  /* lane two: too fast for feet */
-  popDeck(78, 92, 4, z2 - h, z2 + h); popBelt(54, 78, 4, z2, PF.fast, w, hot); popDeck(46, 54, 4, z2 - h, z2 + h); popBelt(22, 46, 4, z2, PF.fast, w, hot); popDeck(8, 22, 4, z2 - h, z2 + h); popPress(34, 4, z2, 1, 3.4, 0.2); ramp(15, 4, -13, 8, 4, 17, '-z', M.tread); for (const k of [-1, 1]) bx(M.stripe, 15 + k * 4.1, 3.1, -13, 0.3, 0.9, 17, 2); bx(M.plate, 15, S, -13, 3, 12, 3, 3);
+  /* lane two: too slick for feet */
+  popDeck(78, 92, 4, z2 - h, z2 + h); popBelt(54, 78, 4, z2, PF.hot, w, hot); popDeck(46, 54, 4, z2 - h, z2 + h); popBelt(22, 46, 4, z2, PF.hot, w, hot); popDeck(8, 22, 4, z2 - h, z2 + h); popPress(34, 4, z2, 1, 3.4, 0.2); ramp(15, 4, -13, 8, 4, 17, '-z', M.tread); for (const k of [-1, 1]) bx(M.stripe, 15 + k * 4.1, 3.1, -13, 0.3, 0.9, 17, 2); bx(M.plate, 15, S, -13, 3, 12, 3, 3);
   /* lane three: the long one */
-  popDeck(8, 22, 8, z3 - h, z3 + h); popBelt(22, 46, 8, z3, -PF.fast, w, hot); popDeck(46, 52, 8, z3 - h, z3 + h); popBelt(52, 76, 8, z3, -PF.fast, w, hot); popDeck(76, 82, 8, z3 - h, z3 + h); popBelt(82, 106, 8, z3, -PF.fast, w, hot); popDeck(106, 122, 8, z3 - 7, z3 + 7);
+  popDeck(8, 22, 8, z3 - h, z3 + h); popBelt(22, 46, 8, z3, -PF.hot, w, hot); popDeck(46, 52, 8, z3 - h, z3 + h); popBelt(52, 76, 8, z3, -PF.hot, w, hot); popDeck(76, 82, 8, z3 - h, z3 + h); popBelt(82, 106, 8, z3, -PF.hot, w, hot); popDeck(106, 122, 8, z3 - 7, z3 + 7);
   for (const [x, p] of [[34, 0.1], [64, 0.5], [94, 0.8]]) popPress(x, 8, z3, -1, 3.4, p);
   for (const [x, y, z] of [[80.5, 4, 0], [50, 4, 0], [19.5, 8, z3], [49, 8, z3], [79, 8, z3]]) { itemCan(x, z, y, 'rabid').refill = true; glowPool(x, y + 0.12, z, 7, 7, 0x6cff18, 0.5); }
   for (const [x, z] of [[20, 24.5], [30, 27.5]]) W.enemies.push(new HatRat(x, z, 0)); W.enemies.push(new HatRat(85, 24, 0), new HatRat(12, -2, 4, true), new HatRat(111, z3 + 3, 8));
   capLine(12, z1, 34, z1, 8, 0.8); capLine(47, z1, 75, z1, 9, 0.8); capLine(86, 20, 86, 6, 5, 1.2, 4.6); capLine(75, 0, 57, 0, 5, 4.8); capLine(43, 0, 25, 0, 5, 4.8); capLine(15, -6, 15, -20, 5, 5.2, 8.6); for (const x of [25, 55, 85]) capLine(x, z3, x + 18, z3, 5, 8.8); addCan(-5, z1 - 3.4, 0); addCan(90, z1 + 3.4, 0); addCan(109, z3 - 5.5, 8);
 
   /* what fills the room */
-  for (const x of [-2, 16, 34, 52, 68]) popVat(x, S - 2, 13, 3.4, 22); popVat(104, S - 2, 12, 4.6, 26); popVat(118, S - 2, 24, 4.6, 26); for (const x of [-4, 32, 50, 68, 86, 102]) popVat(x, S - 2, -13, 3.4, 26);
+  for (const [i, x] of [-3, 9, 21, 33, 45, 57, 69].entries()) popRig(x, 1, 13, 0, [1, 0, 3, 2, 0, 1, 3][i], 1 - S + 2); for (const [i, x] of [-4, 29, 41, 53, 65, 77, 89, 101].entries()) popRig(x, 5, -13, i % 2 ? Math.PI : 0, [3, 0, 1, 2, 3, 0, 1, 2][i], 5 - S + 2);
+  for (const [x, y, z, k] of [[103, 1, 6, 1], [103, 1, 20, 0], [118, 1, 13, 2], [118, 1, 28, 1]]) popRig(x, y, z, -Math.PI / 2, k, y - S + 2);
+  popPipe(-8, 3.2, 16.4, 74, 3.2, 16.4); popPipe(-8, 2.1, 16.4, 74, 2.1, 16.4, 0.28); popPipe(24, 7.2, -9.6, 106, 7.2, -9.6); popPipe(24, 11, -16.4, 106, 11, -16.4); for (const x of [-8, 74]) popPipe(x, S, 16.4, x, 3.2, 16.4); for (const x of [24, 106]) { popPipe(x, S, -9.6, x, 7.2, -9.6); popPipe(x, S, -16.4, x, 11, -16.4); }
   for (const [x, y, z, n] of [[14, 14, z1, 15], [41, 14, z1, 15], [84, 16, 14, 16], [66, 18, 0, 15], [28, 18, 0, 15], [14, 21, -14, 16], [49, 22, z3, 15], [79, 22, z3, 15], [114, 23, z3, 16]]) popLamp(x, y, z, n);
   popGear(60, 12, Z - 1.8, 5, 0.5, 0); popGear(68.6, 7.2, Z - 1.8, 3.8, -0.66, 0); popGear(X0 + 1, 17, 0, 5.5, 0.4, Math.PI / 2); popGear(X0 + 1, 10.2, 8.2, 4, -0.55, Math.PI / 2); popGear(66, 20, -Z + 1.8, 5, -0.5, 0);
   neonBoard(['RABID POP!'], 30, 8.5, '#101416', '#c8ff50', mx + 4, 25, -Z + 0.6, W.group); deco(boxGeo(31.4, 9.9, 0.4, 3), M.stripe, mx + 4, 25, -Z + 0.3); shine(mx + 4, 25, -Z + 2, 40, 0x7cff20, 0.3, W.group);
@@ -144,27 +212,27 @@ function buildFactory() {
   for (const k of [-1, 1]) { bx(M.stripe, A.x + k * 8.4, 0, -H + 0.2, 1.4, 11.4, 1, 2.4); bx(M.plate, A.x + k * 8.6, 0, -H - 12, 1, 12, 20, 4); } bx(M.stripe, A.x, 11, -H + 0.2, 18, 1.4, 1, 2.4); paint(boxGeo(17, 0.2, 20, 0), 0x14171a, A.x, 0, -H - 11.5); paint(boxGeo(17, 12, 0.4, 0), 0x0a0c0e, A.x, 6, -H - 21); paint(boxGeo(17, 0.4, 20, 0), 0x0a0c0e, A.x, 11.6, -H - 12);
   { const m = W.shutter = new THREE.Mesh(new THREE.PlaneGeometry(15.6, 11), mat(M.tin)); const u = m.geometry.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, u.getY(i) * 5, u.getX(i) * 6); m.position.set(A.x, 5.5, -H - 0.6); W.group.add(m); }
   for (const [r, k] of [[9, 1], [32, 1.4]]) { const g = new THREE.RingGeometry(r, r + k, 56, 1).rotateX(-Math.PI / 2); hoopUV(g, Math.round(r * 6.283 / 3)); const m = new THREE.Mesh(g, mat(M.stripe)); m.position.set(A.x, 0.05, A.z); W.group.add(m); }
-  for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = A.x + a * 17, z = A.z + b * 16; W.wrecks.push(block(x, 0, z, 5, 4.6, 5, M.plate, { tile: 3 })); for (const [y, q] of [[0, 2.2], [3.5, 1.15]]) bx(M.stripe, x, y, z, 5.2, q, 5.2, 2.6); pipe(0xc8d0d8, 0.9, T - 4, x, 4 + (T - 4) / 2, z); W.solids.push({ x0: x - 0.9, x1: x + 0.9, z0: z - 0.9, z1: z + 0.9, y0: 4, y1: T, noCam: true });
-    popVat(A.x + a * 34, 0, A.z + b * 34, 7.4, 19); }
-  for (const k of [-1, 1]) { const x = A.x + k * 36.5; popBelt(-25, 25, 0.12, x, k * 4, 6.4, slow, true); for (const b of [-1, 1]) { bx(M.plate, x, 0, b * 25.6, 8, 7, 3, 3); bx(M.stripe, x, 5.6, b * 25.6, 8.2, 1.4, 3.2, 2.4); paint(boxGeo(5.6, 4, 0.1, 0), 0x0a0c0e, x, 2, b * 24.06); W.solids.push({ x0: x - 4, x1: x + 4, z0: b * 25.6 - 1.5, z1: b * 25.6 + 1.5, y0: 0, y1: 7 }); } for (let i = 0; i < 2; i++) { const it = itemCan(x, i * 24 - 12, 0.12, 'rabid'); it.refill = true; W.riders.push({ c: it.can, v: k * 4 }); } }
+  for (const a of [-1, 1]) for (const b of [-1, 1]) { const k = (a + 1) / 2 + b + 1; popRig(A.x + a * 27, 0, A.z + b * 38.6, b > 0 ? Math.PI : 0, [0, 1, 3, 2][k]); popRig(A.x + a * 38.6, 0, A.z + b * 31.5, -a * Math.PI / 2, [2, 3, 1, 0][k]); popPipe(A.x + a * 33.5, 0, A.z + b * 40.5, A.x + a * 33.5, 15, A.z + b * 40.5); popPipe(A.x + a * 41, 0, A.z + b * 36.6, A.x + a * 41, 15, A.z + b * 36.6, 0.3); }
+  popRig(A.x - 13.5, 0, A.z + 38.6, Math.PI, 3); popRig(A.x, 0, A.z + 38.6, Math.PI, 0); popRig(A.x + 13.5, 0, A.z + 38.6, Math.PI, 2); popRig(A.x - 14.8, 0, A.z - 38.6, 0, 3); popRig(A.x + 14.8, 0, A.z - 38.6, 0, 1);
+  for (const k of [-1, 1]) { const x = A.x + k * 36.5; popBelt(-25, 25, 0.12, x, k * PF.slow, 6.4, slow, true); for (const b of [-1, 1]) { bx(M.plate, x, 0, b * 25.6, 8, 7, 3, 3); bx(M.stripe, x, 5.6, b * 25.6, 8.2, 1.4, 3.2, 2.4); paint(boxGeo(5.6, 4, 0.1, 0), 0x0a0c0e, x, 2, b * 24.06); W.solids.push({ x0: x - 4, x1: x + 4, z0: b * 25.6 - 1.5, z1: b * 25.6 + 1.5, y0: 0, y1: 7 }); } for (let i = 0; i < 3; i++) W.riders.push({ it: looseCan(x, 0.12, i * 16 - 16), v: k * PF.slow }); }
   neonBoard(['RABID POP!'], 34, 9, '#101416', '#c8ff50', A.x, 21, -H + 0.7, W.group); deco(boxGeo(35.4, 10.4, 0.4, 3), M.stripe, A.x, 21, -H + 0.3); shine(A.x, 21, -H + 2.5, 44, 0x7cff20, 0.3, W.group); popGear(A.x - 28, 21, H - 1, 6, 0.4, 0); popGear(A.x - 17.8, 17, H - 1, 4, -0.6, 0); popGear(A.x + 24, 21, H - 1, 7, -0.35, 0);
-  for (const [x, z] of [[-17, 0], [17, 0], [0, -20], [0, 22]]) popLamp(A.x + x, 23, A.z + z, 23); for (const k of [-1, 1]) { pipe(0x3a8a28, 0.6, H * 2, hx1 - 0.9, 14 + k, 0, 'z'); bx(M.stripe, A.x + k * (H - 0.15), 10, 0, 0.3, 1.3, H * 2, 3); }
+  for (const [x, z] of [[-17, 0], [17, 0], [0, -20], [0, 22]]) popLamp(A.x + x, 23, A.z + z, 23); for (const k of [-1, 1]) { popPipe(hx1 - 0.9, 14 + k, -H, hx1 - 0.9, 14 + k, H); bx(M.stripe, A.x + k * (H - 0.15), 10, 0, 0.3, 1.3, H * 2, 3); }
   W.chutes = [[-12, -24], [12, -24], [-26, -6], [26, -6], [-10, 26], [10, 26]].map(([x, z]) => [A.x + x, A.z + z]); for (const [x, z] of W.chutes) { bx(M.plate, x, 17, z, 3.4, 5, 3.4, 3); bx(M.stripe, x, 16.4, z, 3.6, 1, 3.6, 2); pipe(0x8a949c, 1.3, T - 22, x, (T + 22) / 2, z); }
   capRing(A.x, A.z, 12, 10, 0.8); capRing(A.x, A.z, 28, 12, 0.8); for (const x of [-22, 22]) addCan(A.x + x, A.z + 27, 0);
   const red = [-1, 1].map(k => { const m = shine(A.x + k * 10.5, 12.6, -H + 1.6, 9, 0xff3818, 0, W.group); vatGlow(new THREE.SphereGeometry(0.6, 8, 6), 0xff4020, A.x + k * 10.5, 12.6, -H + 0.9); return m; }); W.siren = 0; W.movers.push({ update: t => { for (const [i, m] of red.entries()) m.material.opacity = W.siren > 0 ? 0.5 + Math.sin(t * 9 + i * 3.14) * 0.5 : 0; } });
-  W.plow = new PlowKing(A); W.plow.model.visible = false; W.fightAt = { st: 'wait', n: 0, t: 0, left: [] }; flushStatics(); W.arrive = () => { const P = Player; P.set('air'); P.jumpType = 'triple'; P.vel.set(4.5, 5, 0); P.softLand = true; puff(X0 + 1.5, 8, z1, 0x9cff20, 16, 6); };
+  W.plow = new Forklift(A); W.plow.model.visible = false; W.fightAt = { st: 'wait', n: 0, t: 0, left: [] }; flushStatics(); W.arrive = () => { const P = Player; P.set('air'); P.jumpType = 'triple'; P.vel.set(4.5, 5, 0); P.softLand = true; puff(X0 + 1.5, 8, z1, 0x9cff20, 16, 6); };
 }
 function hoopUV(g, n) { const u = g.attributes.uv, N = u.count / 2; for (let i = 0; i < u.count; i++) u.setXY(i, (i % N) / (N - 1) * n, i < N ? 0 : 1); }
 
 /* ---------- every step ---------- */
 function stepFactory(dt, playing) {
   const W = World, P = Player; popPresses(dt, playing); W.siren -= dt;
-  for (const q of W.riders) { const c = q.c; c.z += q.v * dt; if (Math.abs(c.z) > 24.4) c.z = -Math.sign(q.v) * 24.3; c.g.position.z = c.z; c.solid.z0 = c.z - 0.5; c.solid.z1 = c.z + 0.5; }
+  for (const q of W.riders) { const c = q.it.can; c.z += q.v * dt; if (Math.abs(c.z) > 24.4) c.z = -Math.sign(q.v) * 24.3; if (q.it.drop) q.it.drop.position.z = c.z; }
   if (playing) {
     for (const b of W.belts) { // a jump does not get him off the belt: it goes on moving underneath
       if (P.pos.x < b.x0 || P.pos.x > b.x1 || P.pos.z < b.z0 - 0.3 || P.pos.z > b.z1 + 0.3 || P.pos.y < b.y1 - 0.6 || P.pos.y > b.y1 + 9 || W.lift.on) continue;
       if (P.state !== 'ground' && P.state !== 'slide') { P.pos.x += b.belt.x * dt; P.pos.z += b.belt.z * dt; }
-      if (b.fast && !(P.rabid > 0) && P.vel.x * Math.sign(b.belt.x) < -CFG.run) P.vel.x = -Math.sign(b.belt.x) * CFG.run;      // no long-jumping up the fast ones: that is what the drink is for
+      if (b.fast && !(P.rabid > 0) && P.vel.x * Math.sign(b.belt.x) < -PF.grip) { P.vel.x = -Math.sign(b.belt.x) * PF.grip; if (P.state === 'ground' && Math.random() < dt * 14) puff(P.pos.x, P.pos.y + 0.15, P.pos.z, 0x9cff20, 1, 3); }      // the red ones are wet with pop: his feet slip, and only the drink gets him up them
       break;
     }
     if (P.state === 'ground' && P.ground && P.ground.deck) W.safe = P.ground.deck;
@@ -186,7 +254,7 @@ function magnetLift(dt, playing) { // stand on the ring and it grabs him by the 
   if (run >= 1.04) { L.on = false; L.t = 1; P.set('air'); P.jumpType = 'fall'; P.airT = 0; P.peak = P.pos.y; P.softLand = true; P.vel.y = -2; Sound.tone(420, 90, 0.4, 'sawtooth', 0.14); }
 }
 function shifts(dt) {
-  const W = World, F = W.fightAt, P = Player, inside = P.pos.x > PF.hall.x - PF.half; F.t += dt; if (F.st === 'done') { if (W.plow.coming) W.plow.drive(dt); return; }
+  const W = World, F = W.fightAt, P = Player, inside = P.pos.x > PF.hall.x - PF.half; F.t += dt; if (F.st === 'done') { const b = W.plow; if (b.coming) b.drive(dt); else if (!b.dead && b.distToPlayer() >= 60) b.update(dt); return; }
   if (F.st === 'wait') { if (inside && P.state === 'ground' && P.pos.y < 2) { F.st = 'call'; F.t = 0; } return; }
   if (F.st === 'call') { if (F.t < 1.3 || F.called === F.n) { if (F.t < 2.2) return; } else { F.called = F.n; W.siren = 3; Sound.horn ? Sound.horn() : 0; for (let i = 0; i < 3; i++) { Sound.tone(520, 760, 0.3, 'square', 0.1, i * 0.4); Sound.tone(390, 570, 0.3, 'square', 0.07, i * 0.4); }
       if (F.n < 3) HUD.toast(['SHIFT 1 OF 3! Clock in.', 'SHIFT 2 OF 3! Green ones need a can.', 'LAST SHIFT! Chug and charge.'][F.n], 2.6); return; }

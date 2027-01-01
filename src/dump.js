@@ -173,19 +173,19 @@ function plowParts() {                                          // returns the m
    Revs, charges, turns badly. Leave a wreck between you and him and he stalls: climb the hood, stomp the button on the roof.
    The button works while he is driving too, if you can get up there. */
 class RatKing extends Enemy {
-  constructor(A = DUMP.pit, lid = 17, hello = 'THE RAT KING! That is his plow.') {
-    super(A.x, 0, A.z - 14); this.A = A; this.lid = lid; this.hello = hello; this.r = 2.4; this.h = 6; this.hp = 3; this.invuln = 0; this.awake = false; this.v = 0; this.n = 0; const m = this.m = plowModel(); this.model = m.top; m.top.scale.setScalar(0.85); World.group.add(m.top);
+  constructor() {
+    const A = DUMP.pit; super(A.x, 0, A.z - 14); this.r = 2.4; this.h = 6; this.hp = 3; this.invuln = 0; this.awake = false; this.v = 0; this.n = 0; const m = this.m = plowModel(); this.model = m.top; m.top.scale.setScalar(0.85); World.group.add(m.top);
     this.birds = pivot(0, 10, 0.6, m.top); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshBasicMaterial({ color: 0xffe040 })); b.position.set(Math.cos(i * 1.57) * 1.7, 0, Math.sin(i * 1.57) * 1.7); this.birds.add(b); }
     this.hood = { x0: 0, x1: 0, z0: 0, z1: 0, y0: 0, y1: 3, noCam: true }; this.up = false; this.sweep = new THREE.Mesh(new THREE.RingGeometry(3.2, 8.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff4020, transparent: true, opacity: 0.28, depthWrite: false })); this.sweep.visible = false; World.group.add(this.sweep);
   }
   center() { return new V3(this.pos.x, 2.5, this.pos.z); }
-  here() { const A = this.A; return Math.hypot(Player.pos.x - A.x, Player.pos.z - A.z) < A.r + 1; }
+  here() { const A = DUMP.pit; return Math.hypot(Player.pos.x - A.x, Player.pos.z - A.z) < A.r + 1; }
   local() { const dx = Player.pos.x - this.pos.x, dz = Player.pos.z - this.pos.z, s = Math.sin(this.yaw), c = Math.cos(this.yaw); return [dx * c - dz * s, dx * s + dz * c]; }   // [across, ahead]
   solid(on) { const S = World.solids; if (on === this.up) return; this.up = on; if (on) { const q = Math.abs(Math.sin(this.yaw)) > 0.7, a = q ? 2.9 : 2, b = q ? 2 : 2.9; Object.assign(this.hood, { x0: this.pos.x - a, x1: this.pos.x + a, z0: this.pos.z - b, z1: this.pos.z + b }); S.push(this.hood); } else S.splice(S.indexOf(this.hood), 1); }
   speed() { return [0, 23, 20.5, 18][this.hp]; }
   think(dt) {
-    const P = Player, A = this.A, s = this.state, on = this.here(); this.invuln -= dt; let shake = 0, lean = 0;
-    if (on && !this.awake) { this.awake = true; this.set('intro'); Sound.roar(); HUD.toast(this.hello, 2.5); }
+    const P = Player, A = DUMP.pit, s = this.state, on = this.here(); this.invuln -= dt; let shake = 0, lean = 0;
+    if (on && !this.awake) { this.awake = true; this.set('intro'); Sound.roar(); HUD.toast('THE RAT KING! That is his plow.', 2.5); }
     if (!on && this.awake) { this.gone = (this.gone || 0) + dt; if (this.gone > 3) { this.awake = false; this.solid(false); this.set('patrol'); } } else this.gone = 0;
     if (s === 'patrol') { this.solid(false); this.pos.set(A.x, 0, A.z - 14); this.yaw = 0; shake = 0.02; }
     else if (s === 'intro') { this.face(P.pos.x, P.pos.z, dt, 4); shake = 0.08; if (this.t > 1.3) this.set('telegraph'); }
@@ -207,7 +207,7 @@ class RatKing extends Enemy {
     const m = this.m; m.root.position.set(Math.sin(Game.time * 71) * shake, Math.abs(Math.sin(Game.time * 53)) * shake, 0); m.root.rotation.x += (lean - m.root.rotation.x) * Math.min(1, 8 * dt); m.driver.rotation.z = Math.sin(Game.time * (s === 'stunned' ? 5 : 11)) * (s === 'stunned' ? 0.25 : 0.06); m.arm.rotation.x += ((s === 'spin' ? 0.55 : 0) - m.arm.rotation.x) * Math.min(1, 6 * dt);
     const hot = this.invuln <= 0; m.btn.visible = hot || Math.floor(Game.time * 16) % 2 === 0; m.gl.material.opacity = s === 'stunned' ? 0.75 + Math.sin(Game.time * 12) * 0.25 : 0.55; this.birds.visible = s === 'stunned'; this.birds.rotation.y += dt * 6;
   }
-  next() { this.solid(false); if (!this.awake) return this.set('patrol'); this.n++; this.v = 0; const A = this.A; this.set(Math.hypot(this.pos.x - A.x, this.pos.z - A.z) > 12 ? 'reverse' : this.hp === 1 ? 'spin' : 'telegraph'); }
+  next() { this.solid(false); if (!this.awake) return this.set('patrol'); this.n++; this.v = 0; const A = DUMP.pit; this.set(Math.hypot(this.pos.x - A.x, this.pos.z - A.z) > 12 ? 'reverse' : this.hp === 1 ? 'spin' : 'telegraph'); }
   contact() {
     const P = Player; if (!this.awake || this.dead) return; const [ax, az] = this.local(), y = P.pos.y, roof = 6.2, bx = this.pos.x + Math.sin(this.yaw) * 0.6, bz = this.pos.z + Math.cos(this.yaw) * 0.6, d = Math.hypot(P.pos.x - bx, P.pos.z - bz);
     if (P.vel.y < 0 && d < 2.1 && y > roof - 1.3 && y < roof + 1) { if (this.invuln <= 0) this.hit('stomp'); this.shove(9, 12); return; }
@@ -216,10 +216,10 @@ class RatKing extends Enemy {
     if (y > 2.7 && this.state !== 'attack') return;
     if (hurtPlayer(this.state === 'attack' ? 2 : 1, this.pos.x, this.pos.z)) { P.vel.x = Math.sin(this.yaw) * 9 + Math.cos(this.yaw) * Math.sign(ax || 1) * 8; P.vel.z = Math.cos(this.yaw) * 9 - Math.sin(this.yaw) * Math.sign(ax || 1) * 8; P.vel.y = 11; } else pushAway(P.pos, this.pos, 4);
   }
-  shove(v, up) { const P = Player, A = this.A; let dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z; if (Math.hypot(P.pos.x - A.x, P.pos.z - A.z) > 24) { dx = A.x - this.pos.x; dz = A.z - this.pos.z; } const k = Math.hypot(dx, dz) || 1; P.vel.set(dx / k * v, up, dz / k * v); P.set('air'); P.jumpType = 'bounce'; P.airT = 0; P.ground = null; P.whipT = 0; }
+  shove(v, up) { const P = Player, A = DUMP.pit; let dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z; if (Math.hypot(P.pos.x - A.x, P.pos.z - A.z) > 24) { dx = A.x - this.pos.x; dz = A.z - this.pos.z; } const k = Math.hypot(dx, dz) || 1; P.vel.set(dx / k * v, up, dz / k * v); P.set('air'); P.jumpType = 'bounce'; P.airT = 0; P.ground = null; P.whipT = 0; }
   hit(how) {
     if (how !== 'stomp') return; const y = 6.2; this.solid(false); this.hp--; this.invuln = 2; Sound.stomp(); Sound.crash(); Cam.shake = 0.5; puff(this.pos.x, y, this.pos.z, 0xff5030, 20, 8);
-    if (this.hp <= 0) { this.kill(); this.awake = false; this.sweep.visible = false; for (let i = 0; i < 4; i++) puff(this.pos.x + rand(-2, 2), 2 + i, this.pos.z + rand(-2, 2), i % 2 ? 0xffa020 : 0x50505a, 14, 10); World.enemyStar(this.lid, this.A.x, 1.6, this.A.z, 'Plow totalled!'); }
+    if (this.hp <= 0) { this.kill(); this.awake = false; this.sweep.visible = false; for (let i = 0; i < 4; i++) puff(this.pos.x + rand(-2, 2), 2 + i, this.pos.z + rand(-2, 2), i % 2 ? 0xffa020 : 0x50505a, 14, 10); World.enemyStar(17, DUMP.pit.x, 1.6, DUMP.pit.z, 'Plow totalled!'); }
     else { this.set('reeling'); HUD.toast('RAT KING: ' + this.hp + ' HIT' + (this.hp > 1 ? 'S' : '') + ' LEFT', 2); }
   }
   shadow() {}

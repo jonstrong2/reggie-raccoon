@@ -88,7 +88,7 @@ function rabidTouch(e) {
    The drink and the wand both hurt a boss, but only in the moment he has left himself open, and only one hit's worth. */
 function bossOpen(e) {
   if (e === World.shark) return e.state === 'stuck' && !e.bop; if (e.dead || e.invuln > 0 || e instanceof Thief) return false;
-  return e === World.rig ? e.state === 'stuck' : e instanceof Squid ? e.state === 'flop' && e.t > 0.25 : e.state === 'stunned';
+  if (e instanceof Forklift) return e.open(); return e === World.rig ? e.state === 'stuck' : e instanceof Squid ? e.state === 'flop' && e.t > 0.25 : e.state === 'stunned';
 }
 function bossSpot(e) { // the middle of him, and how big he is there
   if (e === World.shark) { bossSpot.r = 3; return new V3(e.pos.x + Math.sin(e.yaw) * 3, e.pos.y, e.pos.z + Math.cos(e.yaw) * 3); } if (e === World.rig) { bossSpot.r = 2.6; return e.pos.clone(); }

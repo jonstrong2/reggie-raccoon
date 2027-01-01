@@ -33,7 +33,8 @@ function dropBoard(it, x, y, z) { it.drop = lootModel(it.kind); it.drop.position
 function stepItems(dt, playing) {
   const W = World, P = Player; if (!W.items) return;
   for (const it of W.items) {
-    if (!it.can.live && !it.used) { it.used = true; if (it.refills++) for (const c of W.caps.slice(-5)) c.free = true; Sound.appear();   // caps from a refill heal, but the hundred has to be earned
+    if (it.bare) { if (!it.drop && !(P.sip === it && buzzing())) { dropBoard(it, it.can.x, it.can.y, it.can.z); it.drop.userData.wait = 0; } }
+    else if (!it.can.live && !it.used) { it.used = true; if (it.refills++) for (const c of W.caps.slice(-5)) c.free = true; Sound.appear();   // caps from a refill heal, but the hundred has to be earned
       dropBoard(it, it.can.x, it.can.y, it.can.z); }
     if (it.drop) { const d = it.drop, u = d.userData; u.wait -= dt; d.rotation.y += dt * 3; d.rotation.z = 0.45; d.position.y = u.y + Math.sin(Game.time * 3) * 0.12;
       if (playing && u.wait < 0 && !P.sk && ['ground', 'air', 'slide', 'dive', 'rollout', 'swim'].includes(P.state) && Math.hypot(P.pos.x - d.position.x, P.pos.z - d.position.z) < 1.5 && Math.abs(P.pos.y + 0.8 - d.position.y) < (P.state === 'swim' ? 2.6 : 1.8)) { W.group.remove(d); it.drop = null; if (it.kind === 'lid') { P.item = null; W.board = it; mount(); } else if (it.kind === 'rabid') chug(it); else takeItem(it); } }
