@@ -272,11 +272,14 @@ function drownedHall(B) {
   // lamps, then rock
   const M = [], glow = (x, y, z, k, hex) => { M.push([x, y, z, k, hex]); B.lamp(x, y + k * 1.4, z, hex, 0.6 + k * 0.3); };
   for (const [x, z, k, v] of [[-30, 57, 3.4, 0], [-26, 84, 4.6, 1], [31, 60, 4, 1], [27, 72, 2.6, 0], [-14, 56, 2.4, 0], [15, 57, 3, 0], [-17, 86, 3, 0], [32, 86, 3.6, 0], [-32, 70, 2.4, 1], [8, 88, 3, 1]]) glow(x, Y, z, k, v ? VI : CY); for (const [x, y, z, k, v] of [[-42.6, y0, 24, 1.2, 0], [-37.6, y0, 38, 1.4, 1], [-42.4, y0, 52, 1.3, 0], [22, 0.4, 89, 1.8, 0], [31, 0.4, 84, 1.4, 1], [-22, 0, 46.5, 1, 0], [33.5, 0, 46, 1.2, 0]]) glow(x, y, z, k, v ? VI : CY);
-  const wx = (x, z0, z1, a, b, s, o = dim) => B.quad(ck, T, [x, a, z0], [x, a, z1], [x, b, z1], [x, b, z0], Math.round((z1 - z0) / 2.7), Math.round((b - a) / 2.7) || 1, [s, 0, 0], o), wz = (z, x0, x1, a, b, s, o = dim) => B.quad(ck, T, [x0, a, z], [x1, a, z], [x1, b, z], [x0, b, z], Math.round((x1 - x0) / 2.7), Math.round((b - a) / 2.7) || 1, [0, 0, s], o), flat = (y, x0, x1, z0, z1, s, tex = T, o = dim) => B.quad(ck, tex, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], Math.round((x1 - x0) / 3), Math.round((z1 - z0) / 3), [0, s, 0], o);
+  const quad = (tex, a, b, c, d, w, h, face, o) => B.quad(ck, tex, a, b, c, d, Math.max(1, Math.round(w / 2.7)), Math.max(1, Math.round(h / 2.7)), face, { by: (u, v) => Math.min(1, Math.min(u, 1 - u) * w / 2, Math.min(v, 1 - v) * h / 2), ...o });      // the lumps die out at the edges, so neighbours always meet
+  const wx = (x, z0, z1, a, b, s, o = dim) => quad(T, [x, a, z0], [x, a, z1], [x, b, z1], [x, b, z0], z1 - z0, b - a, [s, 0, 0], o), wz = (z, x0, x1, a, b, s, o = dim) => quad(T, [x0, a, z], [x1, a, z], [x1, b, z], [x0, b, z], x1 - x0, b - a, [0, 0, s], o), flat = (y, x0, x1, z0, z1, s, tex = T, o = dim) => quad(tex, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], x1 - x0, z1 - z0, [0, s, 0], o);
   flat(Y, -36, 36, 44, 92, 1, TX.cvStone); wz(44, -20, 20, Y, 0, 1); wz(52, -36, -20, Y, 0, 1); wz(52, 20, 36, Y, 0, 1); wx(-20, 44, 52, Y, 0, 1); wx(20, 44, 52, Y, 0, -1); wz(52, -36, -28, 0, 9, 1); wz(52, 20, 28, 0, 9, 1); wx(20, 44, 52, 0, 9, -1);
   wx(36, 52, 92, Y, 22, -1); wx(-36, 68, 92, Y, 22, 1); wx(-36, 52, 68, Y, y0, 1); wx(-36, 52, 68, y1, 22, 1); wz(92, -36, 36, Y, 22, -1); flat(9, -20, 20, 44, 52, -1); flat(9, -36, 36, 52, 60, -1); wz(60, -36, 36, 9, 22, 1); B.sheet(ck, T, (u, v) => [-36 + u * 72, 22 - 6 * (u * 2 - 1) ** 2 - 2 * v, 60 + v * 32], 20, 10, [0, -1, 0], {});
   { const n = 18, m = 8; B.sheet(ck, TX.cvStone, (u, v) => { const a = v * Math.PI * 2; return [-40 + Math.cos(a) * 4, (y0 + y1) / 2 + Math.sin(a) * 4, 12 + u * 40]; }, n, 14, p => [-40 - p[0], -18 - p[1], 0], { flat: true, uvAt: (u, v) => [u * 10, v * 6] }); }
   wx(-44, 52, 68, y0, y1, 1); flat(y0, -44, -36, 52, 68, 1); flat(y1, -44, -36, 52, 68, -1); wz(68, -44, -36, y0, y1, -1); wz(52, -44, -36, y0, y0 + 0.1, 1);
+  for (const [z, f] of [[12, -1], [52, 1]]) B.sheet(ck, TX.cvStone, (u, v) => { const a = u * 6.28319, c = Math.cos(a), q = Math.sin(a), k = lerp(3.95, 4.1 / Math.max(Math.abs(c), Math.abs(q)), v); return [-40 + c * k, -18 + q * k, z]; }, 32, 2, [0, 0, f], { flat: true });      // round pipe, square hole: fill the corners
+  wz(12, -44, -36, LAKE.west, y0, -1, { flat: true });
   // a shelf on the far side
   box(16, 36, Y, 0.4, 82, 92); B.quad(ck, TX.cvStone, [16, 0.4, 82], [36, 0.4, 82], [36, 0.4, 92], [16, 0.4, 92], 6, 3, [0, 1, 0], { flat: true }); wz(82, 16, 36, Y, 0.4, -1, { ...dim, flat: true }); wx(16, 82, 92, Y, 0.4, -1, { ...dim, flat: true }); addCan(26, 88, 0.4); for (let i = 0; i < 4; i++) addCap(20 + i * 4, 84.5, 1.1);
   // broken columns
@@ -347,9 +350,8 @@ function smashWall(w, x, y, z, r) { // every brick this close to the blow goes
 }
 function breakPlate(p) { p.live = false; p.m.visible = false; wallOff(p.solid); Sound.crash(); Sound.pound(); Cam.shake = 0.4; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) puff(p.x + a, p.y - 0.4, p.z + b, 0xa4aec4, 6, 6); }
 function stepCave(dt, playing) {
-  const W = World, P = Player, k = P.pos.y < -9 ? -1 : storey(P.pos.y);
-  for (const c of W.chunks) c.m.visible = c.ck === '9,den' ? P.pos.y < 4 && P.pos.x > 14 : c.ck === '9,lake' ? P.pos.y < 14 : c.k === 9 || Math.abs(c.k * 16 + 4 - P.pos.y) < 17; W.shroomMesh.forEach((m, i) => { m.visible = Math.abs(i * 16 + 4 - P.pos.y) < (i ? 17 : 34); });
-  W.brickMesh.visible = k >= 0;
+  const W = World, P = Player, k = P.pos.y < -9 ? -1 : storey(P.pos.y), seen = f => f ? Math.abs(f * 16 + 4 - P.pos.y) < 17 : P.pos.y < 21;      // the bottom floor's pools go a long way down, so it shows all the way
+  for (const c of W.chunks) c.m.visible = c.ck === '9,den' ? P.pos.y < 4 && P.pos.x > 14 : c.ck === '9,lake' ? P.pos.y < 14 : c.k === 9 || seen(c.k); W.shroomMesh.forEach((m, i) => { m.visible = seen(i); });
   if (playing) {
     const roll = ['dive', 'slide', 'rollout'].includes(P.state), fast = (P.rabid > 0 || (P.sk && !P.sk.down)) && Math.hypot(P.vel.x, P.vel.z) > 5, whip = P.whipT > 0.06; if (roll || fast || whip) {
       const s = Math.sin(P.yaw), c = Math.cos(P.yaw); for (const w of W.walls) if (Math.abs(w.y - P.pos.y) < 6.5 && Math.hypot(w.x - P.pos.x, w.z - P.pos.z) < 5) smashWall(w, P.pos.x + s * 0.8, P.pos.y + 0.95, P.pos.z + c * 0.8, fast ? 2.3 : whip ? 1.75 : 1.55); }
@@ -500,7 +502,7 @@ function stepDen(dt) {
 }
 class Grunk extends Enemy {
   constructor() {
-    const D = CV.den; super(D.x, D.y, D.z - 12); this.r = 1.9; this.h = 5; this.hp = 3; this.invuln = 0; this.n = 0; this.ring = 0; this.awake = false; this.tile = tileAt(this.pos.x, this.pos.z);
+    const D = CV.den; super(D.x, D.y, D.z - 12); this.r = 1.9; this.h = 5; this.hp = 3; this.invuln = 0; this.n = 0; this.miss = 0; this.ring = 0; this.awake = false; this.tile = tileAt(this.pos.x, this.pos.z);
     const root = this.model = new THREE.Group(), b = this.body = pivot(0, 1.6, 0, root), F = TX.cvFur, K = TX.cvSkin; World.group.add(root);
     part(SPH(1.75, 12, 9), F, 0, 1, 0, b).scale.set(1.12, 1.05, 0.95); part(SPH(1, 10, 7), K, 0, 0.7, 0.85, b).scale.set(1, 1.05, 0.7); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; part(CONE(0.45, 1.2, 4), F, Math.sin(a) * 1.5, -0.1, Math.cos(a) * 1.25, b).rotation.x = Math.PI; }
     part(SPH(1.2, 10, 7), F, 0, 2, -0.75, b).scale.set(1.35, 0.9, 1); for (let i = 0; i < 9; i++) part(CONE(0.3, 0.9, 4), F, i * 0.32 - 1.3, 2.6 + (i % 3) * 0.13, -0.8 - (i % 2) * 0.4, b).rotation.set(-0.5, 0, (i - 4) * -0.1); bake(b);
@@ -520,9 +522,9 @@ class Grunk extends Enemy {
     if (s === 'patrol') this.face(D.x, D.z, dt, 2);
     else if (s === 'intro') { raise = -2.7; off = -2.6; club = 2.9; this.face(P.pos.x, P.pos.z, dt, 5); if (this.t > 1.4) this.next(); }
     else if (s === 'leap') { const k = Math.min(1, this.t / 0.8); this.pos.x = lerp(this.fx, this.tx, k); this.pos.z = lerp(this.fz, this.tz, k); this.pos.y = D.y + Math.sin(k * Math.PI) * 4.6; raise = -2.3; off = -2; sw = 0.8; this.face(P.pos.x, P.pos.z, dt, 5); if (k >= 1) { this.pos.y = D.y; Sound.pound(); Cam.shake = 0.35; dust(this.pos.x, D.y + 0.3, this.pos.z, 14, 6); if (this.distToPlayer() < 2.5 && P.pos.y < D.y + 1) hurtPlayer(1, this.pos.x, this.pos.z); this.set('telegraph'); Sound.aim(); } }
-    else if (s === 'telegraph') { raise = -2.95; off = -2.3; club = 2.9; lean = -0.3; const T = [0, 0.62, 0.8, 0.98][this.hp]; if (this.t < T - 0.24) this.face(P.pos.x, P.pos.z, dt, 6); if (this.t > T) { this.set('attack'); Sound.whip(); Sound.roar(); this.did = false; } }
+    else if (s === 'telegraph') { raise = -2.95; off = -2.3; club = 2.9; lean = -0.3; const T = [0, 0.8, 0.95, 1.1][this.hp]; if (this.t < T - 0.24) this.face(P.pos.x, P.pos.z, dt, 6); if (this.t > T) { this.set('attack'); Sound.whip(); Sound.roar(); this.did = false; } }
     else if (s === 'attack') { raise = -1.15; off = -1; club = 2.85; lean = 0.62; quick = 24; if (this.t > 0.13 && !this.did) this.slam(); if (this.t > 0.5) this.set('cooldown'); }
-    else if (s === 'stunned') { raise = -1.7 + Math.sin(this.t * 13) * 0.07; off = -1.6 + Math.sin(this.t * 13) * 0.1; club = 2.95; lean = 0.2 + Math.sin(this.t * 13) * 0.06; if (this.t > 3.3) { if (this.post) dropPost(this.post); this.post = null; Sound.roar(); this.set('cooldown'); } }
+    else if (s === 'stunned') { raise = -1.7 + Math.sin(this.t * 13) * 0.07; off = -1.6 + Math.sin(this.t * 13) * 0.1; club = 2.95; lean = 0.2 + Math.sin(this.t * 13) * 0.06; if (this.t > 4.8) { if (this.post) dropPost(this.post); this.post = null; Sound.roar(); this.set('cooldown'); } }
     else if (s === 'reeling') { raise = -0.3; off = -1.2; lean = -0.35 + Math.sin(this.t * 14) * 0.12; if (this.t > 1.6) this.next(); }
     else { raise = -0.9; lean = 0.35; if (this.t > (this.hp === 1 ? 0.45 : 0.85)) this.next(); }
     if (this.ring > 0) { this.ring += 12 * dt; const d = Math.hypot(P.pos.x - this.wx, P.pos.z - this.wz); if (!this.rung && Math.abs(d - this.ring) < 0.8 && P.pos.y < D.y + 0.6 && P.pos.y > D.y - 1) { this.rung = true; hurtPlayer(1, this.wx, this.wz); } if (this.ring > 17) this.ring = 0; } this.wave.visible = this.ring > 0; if (this.ring > 0) { this.wave.position.set(this.wx, D.y + 0.3, this.wz); this.wave.scale.set(this.ring, 6, this.ring); }
@@ -531,16 +533,19 @@ class Grunk extends Enemy {
   }
   slam() {
     this.did = true; const P = Player, D = CV.den, s = Math.sin(this.yaw), c = Math.cos(this.yaw), x = this.pos.x + s * 4.2, z = this.pos.z + c * 4.2; Cam.shake = 0.6;
-    const p = World.posts.filter(p => p.live).find(p => { const dx = p.x - this.pos.x, dz = p.z - this.pos.z, f = dx * s + dz * c, o = Math.abs(dx * c - dz * s); return f > 0.5 && f < 6.4 && o < 2.3; });
-    if (Math.hypot(P.pos.x - x, P.pos.z - z) < (p ? 1.7 : 2.4) && P.pos.y < D.y + 2.4 && P.pos.y > D.y - 1) hurtPlayer(2, this.pos.x, this.pos.z);
-    if (p) { this.post = p; this.set('stunned'); Sound.crash(); Sound.land(); puff(p.x - s * 1.4, D.y + 3, p.z - c * 1.4, 0xa4aec4, 14, 6); HUD.toast(this.hp === 3 ? 'His club is STUCK! Get him!' : 'STUCK!', 1.8); return; }
-    Sound.pound(); Sound.crash(); puff(x, D.y + 0.3, z, 0xa4aec4, 16, 8); for (const t of World.tiles) { const d = Math.hypot(t.x - x, t.z - z); if (t !== this.tile && d < 3.4) crackTile(t, d < 1.9 && this.hp < 3); }
-    if (this.hp < 3) { this.ring = 1; this.rung = false; this.wx = x; this.wz = z; }
+    const p = World.posts.filter(p => p.live).find(p => { const dx = p.x - this.pos.x, dz = p.z - this.pos.z, f = dx * s + dz * c, o = Math.abs(dx * c - dz * s); return f > 0.5 && f < 7.4 && o < 2.9; });
+    if (Math.hypot(P.pos.x - x, P.pos.z - z) < (p ? 1.7 : 2.4) && P.pos.y < D.y + 2.4 && P.pos.y > D.y - 1) hurtPlayer(1, this.pos.x, this.pos.z);
+    if (p) { this.post = p; this.set('stunned'); Sound.crash(); Sound.land(); puff(p.x - s * 1.4, D.y + 3, p.z - c * 1.4, 0xa4aec4, 14, 6); HUD.toast(this.hp === 3 ? 'His club is STUCK! Run round and whip him!' : 'STUCK! Get him!', 2.2); return; }
+    if (++this.miss % 3 === 2 && this.hp === 3) HUD.toast('Stand BEHIND a pillar. Let him hit that instead!', 2.6);
+    Sound.pound(); Sound.crash(); puff(x, D.y + 0.3, z, 0xa4aec4, 16, 8); for (const t of World.tiles) { const d = Math.hypot(t.x - x, t.z - z); if (t !== this.tile && d < 3.4) crackTile(t, d < 1.9 && this.hp < 2); }
+    if (this.hp < 2) { this.ring = 1; this.rung = false; this.wx = x; this.wz = z; }
   }
   next() {
     const P = Player, W = World; if (!this.here()) { this.awake = Game.state !== 'play'; if (!this.awake) return this.set('patrol'); } this.n++; if (!W.posts.some(p => p.live)) { for (const p of W.posts) { p.live = true; p.g.visible = true; W.solids.push(p.solid); if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 2.4) { p.live = false; p.g.visible = false; wallOff(p.solid); } else { if (p.tile.st !== 'ok') { if (p.tile.st === 'gone') W.solids.push(p.tile.solid); p.tile.st = 'ok'; } dust(p.x, CV.den.y + 1, p.z, 12, 6); } } Sound.rumble(); Cam.shake = 0.6; HUD.toast('More rock comes down!', 1.6); }
-    if (this.distToPlayer() < 5.6 && this.distToPlayer() > 2.6 && this.n % 3) return this.set('telegraph');
-    let best = this.tile, bd = 1e9; for (const t of W.tiles) { if (t.st === 'drop' || t.st === 'gone' || (t.post && t.post.live) || Math.hypot(t.i, t.j) > 3.7) continue; const d = Math.hypot(t.x - P.pos.x, t.z - P.pos.z), v = Math.abs(d - 4.4) + (d < 3 ? 6 : 0) + Math.hypot(t.x - this.pos.x, t.z - this.pos.z) * 0.06 + (t === this.tile ? 1 : 0); if (v < bd) { bd = v; best = t; } }
+    if (this.distToPlayer() < 5.6 && this.distToPlayer() > 2.6 && this.n % 3 && !W.posts.some(p => p.live && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 4.6)) return this.set('telegraph');
+    // hiding by a pillar works: he comes down on the far side of it
+    const hide = W.posts.filter(p => p.live && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 4.6).sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0], behind = t => { if (!hide) return 0; const ax = t.x - P.pos.x, az = t.z - P.pos.z, l = Math.hypot(ax, az) || 1, hx = hide.x - P.pos.x, hz = hide.z - P.pos.z, f = (hx * ax + hz * az) / l, o = Math.abs(hx * az - hz * ax) / l; return f > 0 && f < l - 1.5 && l < 8.5 ? Math.max(0, 1 - o / 2.6) * 7 : 0; };
+    let best = this.tile, bd = 1e9; for (const t of W.tiles) { if (t.st === 'drop' || t.st === 'gone' || (t.post && t.post.live) || Math.hypot(t.i, t.j) > 3.7) continue; const d = Math.hypot(t.x - P.pos.x, t.z - P.pos.z), v = Math.abs(d - 4.4) + (d < 3 ? 6 : 0) + Math.hypot(t.x - this.pos.x, t.z - this.pos.z) * 0.06 + (t === this.tile ? 1 : 0) - behind(t); if (v < bd) { bd = v; best = t; } }
     this.tile = best; this.fx = this.pos.x; this.fz = this.pos.z; this.tx = best.x; this.tz = best.z; this.set('leap'); Sound.longJump();
   }
   contact() {
