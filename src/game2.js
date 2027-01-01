@@ -1063,8 +1063,10 @@ const Title = {
   }
 };
 
+const PhoneApp = window.ReggieApp;      // set when the game runs inside its own app, which is full screen already
+let wasFull = false;
 function goFullScreen() {
-  if (document.fullscreenElement) return;
+  if (PhoneApp || document.fullscreenElement) return;
   try {
     const p = document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     if (p) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
@@ -1195,7 +1197,7 @@ const Game = {
   // Nothing to lose: everything he wins is saved as he wins it. A page may only close itself if it was opened as an app, so there is a goodbye picture for when it can not
   quit() {
     if (this.state === 'pause') { Menu.go(''); this.toTitle(); } Dev.leave(); if (slot === 'D') useSlot(0); this.state = 'off'; $('title').style.display = 'none'; $('bye').style.display = 'flex'; Input.pressed = {}; if (Sound.ctx) Sound.ctx.suspend();
-    const shut = () => { try { window.close(); } catch (e) {} }; if (document.fullscreenElement) document.exitFullscreen().then(shut, shut); else shut();
+    if (PhoneApp) return PhoneApp.quit(); const shut = () => { try { window.close(); } catch (e) {} }; if (document.fullscreenElement) document.exitFullscreen().then(shut, shut); else shut();
   },
   wakeUp() { $('bye').style.display = 'none'; this.toTitle(); Sound.init(); goFullScreen(); Input.pressed = {}; },
   die(fell) {

@@ -2,8 +2,8 @@
 /* ---------- everything is loaded: go ---------- */
 HUD.init();
 Title.build(); Title.select(0);
-document.addEventListener('fullscreenchange', () => { $('full').style.display = document.fullscreenElement ? 'none' : ''; resize(); });
-if (!document.documentElement.requestFullscreen) $('full').style.display = 'none';
+document.addEventListener('fullscreenchange', () => { wasFull = true; $('full').style.display = document.fullscreenElement ? 'none' : ''; resize(); });
+if (PhoneApp || !document.documentElement.requestFullscreen) $('full').style.display = 'none';
 
 Game.load('hub');
 $('play').addEventListener('click', e => { e.currentTarget.blur(); Title.files(true); });
@@ -27,6 +27,9 @@ const Boot = {
   },
   go() { if (Game.state !== 'boot' || !this.ready) return; Sound.init(); goFullScreen(); $('boot').style.display = 'none'; $('title').style.display = 'flex'; Title.t = 0; Input.pressed = {}; Game.state = 'title'; }
 };
+// The very first touch fills the screen, loaded or not. Whoever leaves it after that meant to
+for (const e of ['pointerup', 'keydown']) addEventListener(e, () => { if (!wasFull) goFullScreen(); });
+window.ReggieBack = () => { if (Game.state === 'boot' || Game.state === 'off') return PhoneApp.quit(); if (Game.state === 'title' && $('how').style.display !== 'flex' && $('files').style.display !== 'flex') return Game.quit(); Input.pressed.pause = true; };      // the phone's back button
 $('boot').addEventListener('click', () => Boot.go()); addEventListener('keydown', () => Boot.go());
 for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { if (Sound.ctx && Sound.ctx.state !== 'running') Sound.init(); });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && Game.state === 'play' && !Input.pad && Game.hadLock) Game.pause(true); Game.hadLock = !!document.pointerLockElement; });

@@ -6,6 +6,8 @@ A low-poly 3D platformer in a 1996 console style.
 
 Or download `index.html` and open it in a browser. It runs offline.
 
+**Android app:** https://jonstrong2.github.io/reggie-raccoon/Reggie.apk. Full screen, always fetches the newest version by itself, and plays offline once it has one. Source in `android/`.
+
 | Move | Controller | Keyboard |
 |---|---|---|
 | Run | Left stick | WASD / arrows |

@@ -93,7 +93,11 @@ const Dev = {
   async save(T) {
     if (!T.chunks.length) return this.say('Nothing was recorded', 3); const mp4 = T.type.includes('mp4'), raw = new Blob(T.chunks, { type: mp4 ? 'video/mp4' : 'video/webm' }); let blob = raw; try { blob = await (mp4 ? Mux.mp4(raw) : Mux.webm(raw, T.t)); } catch (e) { console.warn('kept the video as the browser wrote it', e); } const d = new Date(), h = d.getHours(), two = n => String(n).padStart(2, '0');
     const name = 'reggie-' + ({ hub: 'street', level: 'trailer-park', snow: 'snow-globe', cave: 'undercroft', cellar: 'basement', skate: 'night-grind', castle: 'sky-castle' }[T.where] || T.where) + '-' + two(h % 12 || 12) + two(d.getMinutes()) + (h < 12 ? 'am' : 'pm') + (mp4 ? '.mp4' : '.webm');
+    if (PhoneApp) { const ok = await this.hand(blob, name); this.last = null; return this.say(ok ? 'Saved to your gallery' : 'The phone would not save it', 4, name + ' · ' + this.clock(T.t) + ' · ' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB'); }
     const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); this.last = { blob, name }; this.say('Saved to Downloads', 4, name + ' · ' + this.clock(T.t) + ' · ' + Math.max(1, Math.round(blob.size / 1e6)) + ' MB');
+  },
+  async hand(blob, name) { // to the app, a piece at a time
+    if (!PhoneApp.begin(name, blob.type)) return false; const n = 3 << 18; let ok = true; for (let i = 0; ok && i < blob.size; i += n) { const d = await new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = () => done(''); r.readAsDataURL(blob.slice(i, i + n)); }); ok = !!d && PhoneApp.chunk(d.slice(d.indexOf(',') + 1)); } return PhoneApp.end(ok) && ok;
   },
   canShare() { try { return !!(this.last && navigator.canShare && navigator.canShare({ files: [new File([this.last.blob], this.last.name, { type: this.last.blob.type })] })); } catch (e) { return false; } },
   share() { const L = this.last; navigator.share({ files: [new File([L.blob], L.name, { type: L.blob.type })] }).catch(e => { if (e.name !== 'AbortError') this.say('Tap SHARE with your finger', 3, 'The browser will not open it from a controller'); }); },
