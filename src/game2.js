@@ -123,6 +123,7 @@ function animateReggie(dt) {
   }
   else if (P.state === 'fin') { bx = 1.35 - P.pitch; armA = armB = -2.75; armOut = 0.12; legA = Math.sin(t * 12) * 0.15; legB = -legA; bz = -Input.moveX * 0.35; }
   else if (P.state === 'flush') { hipY = 0.42; bx = -0.35 + Math.sin(t * 9) * 0.05; legA = -1.5 + Math.sin(t * 11) * 0.12; legB = -1.5 - Math.sin(t * 11) * 0.12; armA = armB = -2.5 + Math.sin(t * 8) * 0.3; armOut = 0.9; bz = -Input.moveX * 0.35; }
+  else if (P.state === 'dead' || P.state === 'limp') ({ bx, by, bz, hipY, legA, legB, armA, armB, armOut } = deadPose(P, t));
   else if (P.state === 'star') { armB = -3.0; armA = 0.3; armOut = 0.45; legA = 0.1; legB = -0.1; bz = 0.06; }
   if (World.binned) { armA = armB = -1.6; armOut = 0.15; }
   if (P.whipT > 0 && P.item && P.item.kind === 'wand') { armB = -1.75; }
@@ -133,7 +134,7 @@ function animateReggie(dt) {
   const q = 1 - Math.exp(-20 * dt);
   if (P.state !== 'skate') {                       // on the lid, poseSkate has him to itself
   R.body.position.y = hipY;
-  const snap = P.whipT > 0 || P.jumpType === 'triple' || P.jumpType === 'side' || P.state === 'pound' || P.state === 'rollout' || P.state === 'handstand' || P.state === 'eject' || P.state === 'ragdoll' || P.state === 'getup';
+  const snap = P.whipT > 0 || P.jumpType === 'triple' || P.jumpType === 'side' || P.state === 'pound' || P.state === 'rollout' || P.state === 'handstand' || P.state === 'eject' || P.state === 'ragdoll' || P.state === 'getup' || (P.state === 'dead' && !P.fate.down && P.fate.kind !== 'drown');
   const k = snap ? 1 : 1 - Math.exp(-18 * dt);
   R.body.rotation.x += angDiff(bx, R.body.rotation.x) * k;
   R.body.rotation.y += angDiff(by, R.body.rotation.y) * k;
@@ -152,7 +153,7 @@ function animateReggie(dt) {
   R.tail[0].scale.setScalar(P.whipT > 0 ? 1.35 : 1);
   R.root.visible = !(P.invuln > 0 && P.state !== 'hurt' && Math.floor(t * 18) % 2);
 
-  poseSkate(dt); poseRabid(dt);
+  poseSkate(dt); poseRabid(dt); dressDead();
   const g = groundAt(P.pos.x, P.pos.y, P.pos.z, 0.2);
   const wet = waterAt(P.pos.x, P.pos.z); blob.visible = g.h > -Infinity && !(wet && wet.y > g.h + 0.2 && (World.level === 2 || World.level === 8));
   if (blob.visible) {
@@ -172,7 +173,7 @@ const Player = {
   set(state) { this.state = state; this.stateT = 0; },
   reset(p, yaw) {
     this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.set('ground');
-    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0, over: false, rabid: 0, chugT: 0, yawnT: 0 });
+    Object.assign(this, { jumpType: '', airT: 0, coyote: 0, buffer: 0, chain: 0, chainT: 0, skid: 0, whipT: 0, whipCd: 0, invuln: 0, landT: 0, lastWall: null, ground: null, ledge: null, ledgeCd: 0, drift: null, pole: null, poleCd: 0, poleH: 0, poleA: 0, pitch: 0, swimV: 0, strokeT: 9, sink: 0, air: 0, under: false, slip: 0, gunk: 0, peak: p.y, softLand: true, item: null, fuel: 0, jetT: 0, over: false, rabid: 0, chugT: 0, yawnT: 0, hitBy: '', tossed: false });
   }
 };
 /* ---------- pole climbing ---------- */
@@ -444,6 +445,7 @@ function updatePlayer(dt, camYaw) {
     }
     return;
   }
+  if (P.state === 'limp') { stepLimp(dt); return; }
   if (P.state === 'cheer') { if (P.stateT > 1) P.set('ground'); return; }
   if (P.state === 'getup') { if (P.stateT > 1.5) { P.set('ground'); P.invuln = 0.5; } return; }
   P.ledgeCd -= dt;
@@ -622,7 +624,7 @@ function fallHurt() {
   const P = Player, drop = (P.peak - P.pos.y) * World.grav, soft = P.softLand; P.peak = P.pos.y; P.softLand = false; if (soft || drop < FALL.safe || Game.state !== 'play') return false;
   const n = Math.round(lerp(1, FALL.max, clamp((drop - FALL.safe) / (FALL.worst - FALL.safe), 0, 1)));
   P.health = Math.max(0, P.health - n); Sound.hurt(); Sound.pound(); HUD.hurt(); Cam.shake = 0.25 + n * 0.07; puff(P.pos.x, P.pos.y + 0.3, P.pos.z, 0xd8c8a8, 8 + n * 3, 6);
-  P.vel.set(0, 0, 0); P.jumpType = ''; P.whipT = 0; P.chain = 0; P.chainT = 0; P.buffer = 0; P.crouching = false; P.set('getup'); if (n < 3) P.stateT = 0.7; P.invuln = 2; if (P.health <= 0) Game.die();
+  P.vel.set(0, 0, 0); P.jumpType = ''; P.whipT = 0; P.chain = 0; P.chainT = 0; P.buffer = 0; P.crouching = false; P.set('getup'); if (n < 3) P.stateT = 0.7; P.invuln = 2; if (P.health <= 0) { P.hitBy = 'fall'; Game.die(); }
   return true;
 }
 function land(mag) {
@@ -1038,12 +1040,12 @@ const Title = {
     const open = $('how').style.display === 'flex', x = Math.abs(Input.moveX) > 0.5 ? Math.sign(Input.moveX) : 0;
     if (open) { if (Input.pressed.start || Input.pressed.jump || Input.pressed.crouch || Input.pressed.pause) this.how(false); }
     else {
-      if (x && x !== this.prevX) this.select(x > 0 ? 1 : 0);
-      if (Input.pressed.start || Input.pressed.jump) this.sel ? this.how(true) : this.files(true);
+      if (x && x !== this.prevX) this.select(clamp(this.sel + x, 0, 2));
+      if (Input.pressed.start || Input.pressed.jump) [() => this.files(true), () => this.how(true), () => Game.quit()][this.sel]();
     }
     this.prevX = x;
   },
-  select(i) { this.sel = i; $('play').classList.toggle('sel', i === 0); $('howbtn').classList.toggle('sel', i === 1); },
+  select(i) { this.sel = i; ['play', 'howbtn', 'quitbtn'].forEach((n, k) => $(n).classList.toggle('sel', i === k)); },
   how(on) { $('how').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex'; },
   camera() {                                   // Reggie faces the lens under the logo
     Player.yaw = 0;
@@ -1073,6 +1075,7 @@ function easyCamera(dt, sp) {
 function updateCamera(dt, snap) {
   const P = Player;
   if (Game.state === 'finale') return finaleCamera(dt);
+  if (P.state === 'dead') return deathCamera(dt);
   if (Game.state === 'unlock') return unlockCamera(dt);
   if (Game.state === 'star') {
     const k = 1 - Math.exp(-3 * dt), a = P.yaw;
@@ -1111,7 +1114,7 @@ function updateCamera(dt, snap) {
   const cp = Math.cos(Cam.pitch);
   const off = new V3(-Math.sin(Cam.yaw) * cp, Math.sin(Cam.pitch), -Math.cos(Cam.yaw) * cp);
   if (!P.sk) Cam.back = rabidCam(dt);
-  const reach = Cam.dist + (Cam.back || 0), want = Cam.look.clone().addScaledVector(off, reach);
+  const reach = P.state === 'limp' ? 4.6 : Cam.dist + (Cam.back || 0), want = Cam.look.clone().addScaledVector(off, reach);
   const free = Math.max(2.2, rayBlocked(Cam.look, want, true) * reach - 0.4);
   Cam.cur = snap || free < Cam.cur ? free : lerp(Cam.cur, free, 1 - Math.exp(-4 * dt));
   camera.position.copy(Cam.look).addScaledVector(off, Cam.cur);
@@ -1146,7 +1149,7 @@ const HUD = {
 };
 
 const Game = {
-  state: 'title', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null, fresh: [], freshT: 0,      // fresh: gates his last lid opened, waiting for him to get home and see it
+  state: 'boot', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null, fresh: [], freshT: 0,      // fresh: gates his last lid opened, waiting for him to get home and see it
   load(where) {
     const fade = $('fade'), slow = where === 'bay'; fade.style.background = slow ? '#fff' : ''; fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = slow ? 'opacity 1.6s' : 'opacity .55s'; fade.style.opacity = 0;
     if (World) {
@@ -1178,12 +1181,18 @@ const Game = {
     $('hud').style.display = 'none'; $('toast').style.opacity = 0; $('title').style.display = 'flex'; Title.t = 0;
     if (document.pointerLockElement) document.exitPointerLock();
   },
+  // Nothing to lose: everything he wins is saved as he wins it. A page may only close itself if it was opened as an app, so there is a goodbye picture for when it can not
+  quit() {
+    if (this.state === 'pause') { Menu.go(''); this.toTitle(); } this.state = 'off'; $('title').style.display = 'none'; $('bye').style.display = 'flex'; Input.pressed = {}; if (Sound.ctx) Sound.ctx.suspend();
+    const shut = () => { try { window.close(); } catch (e) {} }; if (document.fullscreenElement) document.exitFullscreen().then(shut, shut); else shut();
+  },
+  wakeUp() { $('bye').style.display = 'none'; this.toTitle(); Sound.init(); goFullScreen(); Input.pressed = {}; },
   die(fell) {
     if (this.state !== 'play') return;
-    this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = '';
+    this.state = 'dead'; this.t = 0; this.lives--; Sound.die(); Player.health = 0; HUD.last = ''; this.wait = beginDeath(fell) + (this.lives <= 0 ? 0.9 : 0);
     $('big').textContent = this.lives <= 0 ? 'GAME OVER' : fell === 'drown' ? 'GLUB GLUB!' : fell === 'lava' ? 'WELL DONE!' : fell === 'void' ? 'LIGHTS OUT!' : fell ? 'SPLOOSH!' : 'OUCH!';
-    $('sub').textContent = this.lives <= 0 ? 'Your lids are safe.' : '';
-    $('banner').style.display = 'flex';
+    $('sub').textContent = '';
+    $('banner').style.display = 'flex'; $('banner').classList.add('low');
   },
   getStar(s) {
     s.live = false; const P = Player;
@@ -1247,19 +1256,14 @@ const Game = {
         }
       }
     } else if (this.state === 'dead') {
-      this.t += dt;
-      if (this.t > 2.2) {
-        this.endBanner();
-        if (this.lives <= 0) this.lives = CFG.startLives;
-        const bank = this.where === 'hub' ? World.bank : this.where === 'sewer' || this.where === 'bay' ? [4, -162.2] : null;
-        const lv = World.level || 1; this.state = 'play'; this.load('hub'); bank ? this.washUp(bank) : this.arrive('died', lv);
-      }
+      this.t += dt; stepDeath(dt);
+      if (this.t > this.wait && !Wipe.on) Wipe.go(() => { this.endBanner(); if (this.lives > 0) return this.comeRound(); this.state = 'over'; Sound.gameOver(); Menu.go('over'); return 'stay'; });
     } else if (this.state === 'star') {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
       if (this.t > 3.6 && !World.level) { this.endBanner(); this.state = 'play'; World.group.remove(s.m); P.set(waterAt(P.pos.x, P.pos.z) ? 'swim' : 'air'); P.jumpType = 'fall'; HUD.toast('That one was not on any list.', 4); }      // won on the street: he is home already
-      else if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
+      else if (this.t > 3.6 && !Wipe.on) Wipe.go(() => { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); });
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');
@@ -1295,15 +1299,23 @@ const Game = {
     }
   },
   doorCd: 0,
+  // after a death: back on the street, by whatever way he was thrown out
+  comeRound() {
+    const was = this.where, bank = was === 'hub' ? World.bank : was === 'sewer' || was === 'bay' ? RES_BANK : null, lv = World.level || 1;
+    this.state = 'play'; this.load('hub'); this.noFade(); if (!bank) this.arrive('died', lv); else if (bank[1] === RES_BANK[1]) spatOut(); else this.washUp(bank);
+  },
+  goHome() { const lv = World.level || 1; this.state = 'leave'; Wipe.go(() => { this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('walk', lv); }); },
+  noFade() { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 0; },      // the lid is over the picture already
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind, level = 1) {
-    if (level === 6) return this.washUp([4, -162.2]);          // nobody ever sees where he comes out
+    if (kind === 'star' && (level === 2 || level === 6)) return leapOut();
+    if (level === 6) return this.washUp(RES_BANK);          // nobody ever sees where he comes out
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
     const x = d.x + n.x * out, z = d.z + n.z * out;
     P.reset(new V3(x, walk ? Math.max(0, terrainAt(x, z)) : level === 7 ? terrainAt(x, z) + 1.5 : level === 9 ? 1.6 : 0.4, z), Math.atan2(n.x, n.z));
     if (kind === 'star') { P.set('eject'); P.vel.set(n.x * 7, level === 2 ? 15 : level === 9 ? 14 : 11.5, n.z * 7); Sound.triple(); }
     if (level === 9 && !walk) { puff(d.x, 2.8, d.z, 0x9cff20, 24, 9); Sound.noise(0.4, 5200, 0.4); }
-    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * (level === 7 ? 15 : 10), level === 7 ? 11 : 8, n.z * (level === 7 ? 15 : 10)); P.bounced = false; Sound.hurt(); }
+    if (kind === 'died') { P.set('ragdoll'); P.vel.set(n.x * (level === 7 ? 15 : 10), level === 7 ? 11 : 8, n.z * (level === 7 ? 15 : 10)); P.bounced = false; P.tossed = true; Sound.hurt(); }
     Cam.yaw = Math.atan2(-n.x, -n.z); Cam.pitch = 0.3; Cam.idle = 0; updateCamera(0.016, true);
   },
   // washed up on the bank, coughing up water (the sewer will use this too)
@@ -1364,13 +1376,16 @@ function frame(now) {
 }
 function tick(dt) {
   pollInput();
+  if (Game.state === 'boot') return Boot.step(dt);
+  if (Game.state === 'off') { if (Input.pressed.start || Input.pressed.jump) Game.wakeUp(); Input.pressed = {}; return; }
   if (Input.pressed.fps) $('fps').style.display = $('fps').style.display === 'block' ? 'none' : 'block';
   if (Input.pressed.mute) { Sound.muted = !Sound.muted; HUD.toast(Sound.muted ? 'Sound off' : 'Sound on', 1); }
   if (Game.state === 'title') Title.input();
   else if (Input.pressed.pause && Game.state === 'play') Game.pause(true);
-  else if (Game.state === 'pause') Menu.input(dt);
+  else if (Game.state === 'pause' || Game.state === 'over') Menu.input(dt);
 
-  if (Game.state !== 'pause') {
+  Wipe.step(dt);
+  if (Game.state !== 'pause' && Game.state !== 'over' && !Wipe.shut) {
     acc += dt;
     while (acc >= STEP) {
       if (Game.state !== 'title') Game.step(STEP);
@@ -1384,8 +1399,9 @@ function tick(dt) {
 
   sun.position.set(Player.pos.x + (World.day ? 18 : 30), Player.pos.y + 42, Player.pos.z + (World.day ? 30 : 22)); sun.target.position.copy(Player.pos);
   Sound.music(Game.state === 'pause' && Menu.page === 'options' ? 'play' : Game.state);
-  sky.position.copy(camera.position); if (World.dome) sky.position.y = World.dome.position.y; sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
+  sky.position.copy(camera.position); if (World.dome) sky.position.y = World.dome.position.y; sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera(); farEnemies();
   renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);
+  Wipe.draw();
 }
 

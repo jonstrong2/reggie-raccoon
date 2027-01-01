@@ -120,7 +120,7 @@ function popPresses(dt, playing) {
     const d = Math.hypot(P.pos.x - c.x, P.pos.z - c.z); c.lamp.material.color.set(t > hold - 0.25 ? 0xff3018 : 0x401008);
     if (up === 0.05 && c.was !== 0.05) { if (d < 34) { Sound.pound(); Sound.noise(0.35, 2400, 0.16); Cam.shake = Math.max(Cam.shake, d < 14 ? 0.2 : 0.07); for (const k of [-1, 1]) puff(c.x + k * 2.2, c.y + 0.4, c.z + rand(-3, 3), 0xdfe8ea, 4, 5); } }
     const falling = up < c.was - 0.01 || up === 0.05; c.was = up; c.s.y0 = c.y + up; c.s.y1 = c.y + up + 2.6; c.m.position.y = c.y + up;
-    if (playing && falling && P.pos.y > c.y - 0.5 && P.pos.y < c.y + 3 && c.s.y0 < P.pos.y + 1.4 && Math.abs(P.pos.x - c.x) < 2.3 && Math.abs(P.pos.z - c.z) < 4.7) { P.pos.x = c.x + c.back * 2.6; if (hurtPlayer(2, c.x, c.z)) { P.vel.set(c.back * 8, 7, 0); HUD.toast('FLATTENED!', 1.4); } else { P.vel.x = 0; } }
+    if (playing && falling && P.pos.y > c.y - 0.5 && P.pos.y < c.y + 3 && c.s.y0 < P.pos.y + 1.4 && Math.abs(P.pos.x - c.x) < 2.3 && Math.abs(P.pos.z - c.z) < 4.7) { P.pos.x = c.x + c.back * 2.6; P.hitBy = 'press'; if (hurtPlayer(2, c.x, c.z)) { P.vel.set(c.back * 8, 7, 0); HUD.toast('FLATTENED!', 1.4); } else { P.vel.x = 0; } P.hitBy = ''; }
   }
 }
 // what stands about in here, by kind: a bottler, a boiler, a generator, a bank of switches. Front is +z before it is turned. Returns nothing: it is all scenery and one solid

@@ -1,10 +1,11 @@
 /* ========================= THE PAUSE MENU ============================ */
 // One thing on the screen at a time: the main list, the lids (six to a page), the options, or how to play.
 const Menu = {
-  page: '', row: 0, view: 0, px: 0, py: 0, ps: 0, hold: 0,
+  sure: false, page: '', row: 0, view: 0, px: 0, py: 0, ps: 0, hold: 0,
   LISTS: {
     main: () => [['RESUME', () => Menu.close()], ['LIDS', () => Menu.go('lids')], ['OPTIONS', () => Menu.go('options')], ['HOW TO PLAY', () => Menu.go('how')],
-      ...(Game.where === 'hub' ? [] : [['BACK TO THE STREET', () => { const lv = World.level || 1; Menu.close(); Game.load('hub'); Game.arrive('walk', lv); }]]), ['CHANGE FILE', () => Game.toTitle()]],
+      ...(Game.where === 'hub' ? [] : [['BACK TO THE STREET', () => { Menu.close(); Game.goHome(); }]]), ['TITLE SCREEN', () => Game.toTitle()], [Menu.sure ? 'SURE? PRESS AGAIN' : 'QUIT GAME', () => { if (Menu.sure) return Game.quit(); Menu.sure = true; Menu.draw(); }, 0, Menu.sure ? 'Your lids are saved.' + (World.level ? ' You start this level over next time.' : '') : '']],
+    over: () => [['CONTINUE', () => { Menu.go(''); Game.lives = CFG.startLives; Game.comeRound(); lockPointer(); Wipe.open(); }], ['TITLE SCREEN', () => { Game.lives = CFG.startLives; Game.toTitle(); Wipe.open(); }]],
     options: () => [
       ['EASY CAMERA', 'easy', 0, 'The camera stays behind Reggie by itself. The right stick and the mouse do nothing.'],
       ['CAMERA SPEED', 'speed', 5, 'How fast the camera turns when you move it.'],
@@ -13,15 +14,15 @@ const Menu = {
   },
   open() { this.go('main'); this.px = this.dir(Input.moveX); this.py = this.dir(Input.moveY); this.ps = this.dir(Input.spin); this.hold = Infinity; },   // a stick that is already held does not count
   close() { Input.pressed = {}; Game.pause(false); },
-  back() { this.page === 'main' ? this.close() : this.go('main'); },
+  back() { if (this.page === 'over') return; this.page === 'main' ? this.close() : this.go('main'); },
   go(page) {
-    const from = this.page; this.page = page; this.row = page === 'main' ? Math.max(0, { lids: 1, options: 2, how: 3 }[from] || 0) : 0;
+    const from = this.page; this.page = page; this.sure = false; this.row = page === 'main' ? Math.max(0, { lids: 1, options: 2, how: 3 }[from] || 0) : 0;
     $('hud').style.visibility = page ? 'hidden' : ''; $('pause').style.display = page && page !== 'how' ? 'flex' : 'none'; $('how').style.display = page === 'how' ? 'flex' : 'none'; this.draw();
   },
   draw() {
     const p = this.page, list = $('mlist'), lids = p === 'lids'; if (!p || p === 'how') return;
-    $('mhead').textContent = p === 'main' ? 'PAUSED' : 'OPTIONS'; $('mhead').style.display = list.style.display = $('mnote').style.display = lids ? 'none' : ''; $('lidpage').style.display = lids ? 'flex' : 'none';
-    const pad = Input.pad; $('mkeys').textContent = (lids ? World.level ? '' : (pad ? 'LB / RB' : 'Q / R') + ' next level · ' : p === 'options' ? 'Left / right to change · ' : (pad ? 'A' : 'Space') + ' choose · ') + (pad ? 'B' : 'Esc') + ' back';
+    $('pause').classList.toggle('over', p === 'over'); $('mhead').textContent = p === 'main' ? 'PAUSED' : p === 'over' ? 'GAME OVER' : 'OPTIONS'; $('mhead').style.display = list.style.display = $('mnote').style.display = lids ? 'none' : ''; $('lidpage').style.display = lids ? 'flex' : 'none';
+    const pad = Input.pad; $('mkeys').textContent = (lids ? World.level ? '' : (pad ? 'LB / RB' : 'Q / R') + ' next level · ' : p === 'options' ? 'Left / right to change · ' : (pad ? 'A' : 'Space') + ' choose · ') + (p === 'over' ? '' : (pad ? 'B' : 'Esc') + ' back');
     if (lids) return this.drawLids();
     const rows = this.LISTS[p](); list.className = p; list.textContent = '';
     rows.forEach(([name, act, max], i) => {
@@ -29,7 +30,7 @@ const Menu = {
       if (typeof act === 'string') { const v = Opt[act], s = document.createElement('span'); s.className = 'val' + (max === 0 && v ? ' on' : ''); if (max) { const bar = document.createElement('i'), fill = document.createElement('u'); fill.style.width = v / max * 100 + '%'; bar.append(fill); s.append(bar, String(v)); } else s.append(v ? 'ON' : 'OFF'); b.append(s); }
       b.onclick = e => { b.blur(); this.row = i; if (max) { const r = b.querySelector('i').getBoundingClientRect(); this.change(e.clientX > r.left + r.width / 2 ? 1 : -1); } else this.choose(); }; list.append(b);
     });
-    $('mnote').textContent = rows[this.row][3] || '';
+    $('mnote').textContent = p === 'over' ? 'Your golden lids are safe.' : rows[this.row][3] || '';
   },
   drawLids() {
     const street = !World.level, l = street ? LEVEL_ORDER[this.view] : World.level, name = l === 6 && !starsIn(6) && street ? '? ? ?' : LEVEL_NAMES[l];   // the bay keeps its name to itself until he has been there
@@ -48,13 +49,14 @@ const Menu = {
   dir: v => Math.abs(v) > 0.5 ? Math.sign(v) : 0,
   input(dt) {
     const I = Input.pressed, x = this.dir(Input.moveX), y = this.dir(Input.moveY), s = this.dir(Input.spin), p = this.page;
-    if (I.pause) return I.start ? this.close() : this.back();         // Start always goes straight back to the game, Esc goes back one page
+    if (p === 'over' && I.pause && !I.start) return;
+    if (I.pause && p !== 'over') return I.start ? this.close() : this.back();         // Start always goes straight back to the game, Esc goes back one page
     if (I.crouch) return this.back();
     const fresh = x !== this.px || y !== this.py; this.hold = fresh ? 0.4 : this.hold - dt; const go = fresh || this.hold <= 0; if (go && !fresh) this.hold = 0.12;
     const mx = go && x && (fresh ? x !== this.px : p === 'options') ? x : 0, my = go && (fresh ? y !== this.py : true) ? y : 0, ms = s !== this.ps ? s : 0; this.px = x; this.py = y; this.ps = s;
     if (p === 'how') { if (I.jump || I.start) this.back(); return; }
     if (p === 'lids') { if (mx || ms) this.flip(mx || ms); else if (I.jump || I.start) this.back(); return; }
-    if (my) { const n = this.LISTS[p]().length; this.row = (this.row - my + n) % n; Sound.tick(); this.draw(); }
+    if (my) { const n = this.LISTS[p]().length; this.row = (this.row - my + n) % n; this.sure = false; Sound.tick(); this.draw(); }
     else if (mx && p === 'options') this.change(mx);
     else if (I.jump || I.start) this.choose();
   }

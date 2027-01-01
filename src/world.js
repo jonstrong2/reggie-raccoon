@@ -34,26 +34,29 @@ function slopeAt(x, z) {
 }
 // Ground mesh in 50 x 50 chunks, so anything off screen is skipped.
 function buildTerrain(height = hillHeight, half = 100, holes = PITS, pick = null) {
-  const chunks = new Map(), S = 2;
-  const push = (mat, x0, z0) => {
+  const chunks = new Map(), S = 2, grass = vmat(TX.grass), dirt = vmat(TX.dirt), slag = vmat(TX.scrap);
+  const patch = (x, z) => Math.sin(x * 0.083 + Math.sin(z * 0.061) * 1.7) * Math.sin(z * 0.097 + Math.sin(x * 0.047) * 2.1);
+  const isDirt = (x, z) => { // the edge of a dirt track wanders a little, and the grass beside it is trodden brown
+    const cx = x + Math.sin(z * 0.55 + Math.sin(x * 0.3)) * 1.1, cz = z + Math.sin(x * 0.5 + Math.sin(z * 0.37) * 1.3) * 1.1;
+    return height(x, z) > 3.2 || (cx < -52 && cz < 34 && cz > -34) || (cx > 40 && cx < 52 && Math.abs(cz) < 50) || (cx > 14 && cx < 40 && cz < -36 && cz > -50) || (Math.abs(cx) < 4 && cz > 44) || (cz > 52 && cx > 52 && Math.abs(cz - 68) < 5);
+  };
+  const edge = (x, z) => { if (pick) return 0; let n = 0; for (const a of [-2.5, 0, 2.5]) for (const b of [-2.5, 0, 2.5]) n += isDirt(x + a, z + b); return 1 - Math.abs(n / 4.5 - 1); };
+  const push = (mat, x0, z0, half) => { // half: only the near or the far triangle of the square
     const key = mat.uuid + Math.floor((x0 + 100) / 50) + ',' + Math.floor((z0 + 100) / 50);
     if (!chunks.has(key)) chunks.set(key, { mat, pos: [], uv: [], col: [], nor: [] });
     const c = chunks.get(key);
-    for (const [x, z] of [[x0, z0], [x0, z0 + S], [x0 + S, z0 + S], [x0, z0], [x0 + S, z0 + S], [x0 + S, z0]]) {
-      const h = height(x, z), g = slopeAt(x, z), l = Math.hypot(g.x, 1, g.z), v = clamp(0.88 + h * 0.025, 0.8, 1.1);
-      c.pos.push(x, h, z); c.uv.push(x / 6, -z / 6); c.col.push(v, v, v); c.nor.push(-g.x / l, 1 / l, -g.z / l);
+    for (const [x, z] of [[x0, z0], [x0, z0 + S], [x0 + S, z0 + S], [x0, z0], [x0 + S, z0 + S], [x0 + S, z0]].slice(half === 2 ? 3 : 0, half === 1 ? 3 : 6)) {
+      const h = height(x, z), g = slopeAt(x, z), l = Math.hypot(g.x, 1, g.z), v = clamp(0.88 + h * 0.025, 0.8, 1.1) * (1 + 0.13 * patch(x, z)), w = 0.06 * patch(z + 40, x - 90), e = edge(x, z), on = mat === grass;      // broad light and dark patches, some warm, some cool
+      c.pos.push(x, h, z); c.uv.push(x / 6, -z / 6); c.col.push(v * (1 + w) * (on ? 1 + e * 0.75 : 1 - e * 0.1), v * (on ? 1 - e * 0.12 : 1 + e * 0.04), v * (1 - w) * (on ? 1 + e * 0.1 : 1 - e * 0.15)); c.nor.push(-g.x / l, 1 / l, -g.z / l);
     }
   };
-  const grass = vmat(TX.grass), dirt = vmat(TX.dirt), slag = vmat(TX.scrap);
   for (let x = -half; x < half; x += S) for (let z = -half; z < half; z += S) {
     const cx = x + 1, cz = z + 1;
     if (holes.some(p => inRect(cx, cz, p))) continue;
     const h = height(cx, cz);
     if (pick) { push(pick(cx, cz, h), x, z); continue; }
     const isSlag = Math.hypot(cx + 92, cz + 92) < 13;
-    const isDirt = h > 3.2 || (cx < -52 && cz < 34 && cz > -34) || (cx > 40 && cx < 52 && Math.abs(cz) < 50) ||
-      (cx > 14 && cx < 40 && cz < -36 && cz > -50) || (Math.abs(cx) < 4 && cz > 44) || (cz > 52 && cx > 52 && Math.abs(cz - 68) < 5);
-    push(isSlag ? slag : isDirt ? dirt : grass, x, z);
+    if (isSlag) { push(slag, x, z); continue; } const a = isDirt(x + 0.67, z + 1.33), b = isDirt(x + 1.33, z + 0.67); if (a === b) push(a ? dirt : grass, x, z); else { push(a ? dirt : grass, x, z, 1); push(b ? dirt : grass, x, z, 2); }
   }
   for (const c of chunks.values()) {
     const g = new THREE.BufferGeometry();

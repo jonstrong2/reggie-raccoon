@@ -179,7 +179,7 @@ const Sound = {
       const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
       this.loadSongs();
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running' && Game.state !== 'off') this.ctx.resume().catch(() => 0);
   },
   mix() { if (this.ctx) { this.fx.gain.value = (Opt.sounds / 10) ** 1.6; this.tunes.gain.value = (Opt.music / 10) ** 1.6; } },
   tick() { this.tone(880, 1175, 0.06, 'triangle', 0.16); },
@@ -229,6 +229,7 @@ const Sound = {
   hiss() { this.noise(0.3, 4500, 0.2); },
   crash() { this.noise(0.5, 300, 0.9); this.tone(90, 40, 0.4, 'square', 0.25); },
   die() { [500, 400, 300, 200].forEach((f, i) => this.tone(f, f * 0.8, 0.22, 'triangle', 0.25, i * 0.18)); },
+  gameOver() { [[392, 0], [370, 0.28], [349, 0.56], [330, 0.84], [262, 1.3]].forEach(([f, d]) => { const l = d > 1.2 ? 1.3 : 0.26; this.tone(f, f * 0.97, l, 'square', 0.13, d); this.tone(f / 2, f / 2.06, l, 'triangle', 0.24, d); }); },
   appear() { [523, 784, 1046, 1568].forEach((f, i) => this.tone(f, f, 0.25, 'triangle', 0.2, i * 0.1)); },
   fanfare() {
     [[523, 0], [523, .14], [523, .28], [659, .42], [784, .7], [659, .9], [784, 1.05], [1046, 1.3]].forEach(([f, t]) => {
@@ -246,6 +247,7 @@ const Sound = {
       delete MUSIC[k]; this.packed[k] = bytes.buffer;
     }
   },
+  unpack(want) { if (!this.songs[want] && !this.opening && this.packed[want]) { this.opening = want; const done = b => { this.opening = ''; if (b) this.songs = { [want]: b }; else delete this.packed[want]; }; this.ctx.decodeAudioData(this.packed[want].slice(0), done, () => done(null)); } },
   lap(at) {
     if (!this.songs[this.song]) return;                            // still being unpacked
     const s = this.ctx.createBufferSource();
@@ -267,7 +269,7 @@ const Sound = {
     if (!this.ctx || !this.bus) return;
     const now = this.ctx.currentTime, want = World.fight > 0 ? 'boss' : World.day ? 'hub' : World.mood === 'cave' || World.mood === 'cellar' ? 'sewer' : World.mood === 'factory' ? 'dump' : ['sewer', 'snow', 'dump', 'diner', 'bay', 'skate'].includes(World.mood) ? World.mood : 'level';
     // unpacked, a song is 30 MB: only the one that is playing stays open
-    if (!this.songs[want] && !this.opening && this.packed[want]) { this.opening = want; const done = b => { this.opening = ''; if (b) this.songs = { [want]: b }; else delete this.packed[want]; }; this.ctx.decodeAudioData(this.packed[want].slice(0), done, () => done(null)); }
+    this.unpack(want);
     if (want !== this.song && this.songs[want]) {
       const slow = want === 'boss' || this.song === 'boss'; this.ease = slow ? 0.5 : 0.15;   // into and out of a fight one song melts into the other
       if (this.songGain) { const old = this.songGain; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, slow ? 0.6 : 0.12); const was = this.heard; this.heard = []; setTimeout(() => { for (const s of was) s.stop(); old.disconnect(); }, slow ? 3200 : 900); }
@@ -276,12 +278,12 @@ const Sound = {
     }
     if (!this.songGain) return;
     if (now > this.nextLap - 0.5) this.lap(Math.max(now + 0.02, this.nextLap));
-    const buzz = this.buzzSong(), vol = this.muted || buzz ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14, finale: 0.22 }[state];
+    const buzz = this.buzzSong(), vol = this.muted || buzz ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14, finale: 0.22, over: 0.05 }[state] ?? 0.14;
     if (vol !== this.vol || this.volFor !== this.songGain) { this.vol = vol; this.volFor = this.songGain; this.songGain.gain.setTargetAtTime(vol, now, this.ease); if (now > this.easeEnd) this.ease = 0.15; }
     const cut = Mood.under ? (this.song === 'boss' ? 9000 : World.mood === 'bay' ? 2600 : 520) : 20000; if (cut !== this.cut) { this.cut = cut; this.bus.frequency.setTargetAtTime(cut, now, 0.08); }   // muffled under water
   }
 };
-document.addEventListener('visibilitychange', () => { const c = Sound.ctx; if (c) document.hidden ? c.suspend() : c.resume(); });
+document.addEventListener('visibilitychange', () => { const c = Sound.ctx; if (c) document.hidden || Game.state === 'off' ? c.suspend() : c.resume().catch(() => 0); });
 
 /* =========================== TEXTURES ================================ */
 // Tiny canvases + bilinear filtering = the blurry 64-bit cartridge look.
@@ -483,6 +485,8 @@ function setMood(day) {
 // thick blue-green haze while the lens is below the surface
 function moodCamera() {
   const w = waterAt(camera.position.x, camera.position.z), under = !!w && camera.position.y < w.y;
+  // where the haze is a plain wall with no sky behind it, nothing past it can be seen, so nothing past it gets drawn
+  const far = indoors() && !under ? Mood.far + 1 : 600; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
   if (under !== Mood.under) {
     Mood.under = under; sky.visible = !under && !indoors(); sunDisc.visible = !under && World.day; for (const c of World.clouds) c.visible = !under;
     if (under) { scene.fog.color.set(w.fog); scene.fog.near = 2; scene.fog.far = w.far || 58; scene.background = new THREE.Color(w.fog); }
@@ -491,6 +495,8 @@ function moodCamera() {
   }
 }
 
+// a hidden thing needs no sums done for it: three.js would still place every piece of it in the world for every picture
+{ const place = THREE.Object3D.prototype.updateMatrixWorld; THREE.Object3D.prototype.updateMatrixWorld = function (force) { if (this.visible) place.call(this, force); }; }
 let World = null;
 function newWorld() {
   return { group: new THREE.Group(), solids: [], statics: new Map(), caps: [], slices: [], enemies: [], pellets: [], effects: [], movers: [], stars: [], poles: [], wires: [], cans: [], gates: [], holes: [], waters: [], clouds: [], cell: 80, day: false, mood: 'dusk', level: 0, spaces: null, shells: [], slide: null, balls: [], valves: [], vents: [], decals: [], grav: 1, cliffs: false, ride: null, air: 0, icy: null, terrain: null, spawn: new V3(), spawnYaw: Math.PI, capCount: 0, sliceCount: 0 };

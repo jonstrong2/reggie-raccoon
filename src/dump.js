@@ -277,7 +277,7 @@ function crushers(dt, playing) {
     if (t < hold) up = 6; else if (t < hold + 0.4) up = 6 + Math.sin(t * 90) * 0.12; else if (t < hold + 0.54) up = lerp(6, 0.1, (t - hold - 0.4) / 0.14); else if (t < hold + 1.05) up = 0.1; else up = lerp(0.1, 6, smooth((t - hold - 1.05) / 0.7));
     const near = Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < 30; if (near && up === 0.1 && c.was !== 0.1) { Sound.pound(); dust(c.x, c.y + 0.3, c.z, 8, 7); if (near) Cam.shake = Math.max(Cam.shake, 0.18); }
     const falling = up < c.was - 0.01 || up === 0.1; c.was = up; c.s.y0 = c.y + up; c.s.y1 = c.y + up + 12; c.m.position.set(c.x, c.y + up, c.z);
-    if (playing && falling && P.pos.y > c.y - 0.5 && P.pos.y < c.y + 3 && c.s.y0 < P.pos.y + 1.4 && Math.abs(P.pos.x - c.x) < c.w / 2 + 0.3 && Math.abs(P.pos.z - c.z) < 3.2) { P.pos.x = c.x - c.w / 2 - 0.6; if (hurtPlayer(3, c.x, c.z)) { P.vel.set(-9, 7, 0); HUD.toast('SQUASHED!', 1.4); } }
+    if (playing && falling && P.pos.y > c.y - 0.5 && P.pos.y < c.y + 3 && c.s.y0 < P.pos.y + 1.4 && Math.abs(P.pos.x - c.x) < c.w / 2 + 0.3 && Math.abs(P.pos.z - c.z) < 3.2) { P.pos.x = c.x - c.w / 2 - 0.6; P.hitBy = 'press'; if (hurtPlayer(3, c.x, c.z)) { P.vel.set(-9, 7, 0); HUD.toast('SQUASHED!', 1.4); } P.hitBy = ''; }
   }
 }
 // the crane's magnet: waits, swings over, waits, comes back

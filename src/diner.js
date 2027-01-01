@@ -18,7 +18,7 @@ function bit(geo, col, x, y, z, p, rx = 0, ry = 0, rz = 0) { const m = new THREE
 function lit(geo, col, x, y, z, p, rx, ry, rz) { const m = bit(geo, col, x, y, z, p, rx, ry, rz); m.material = GLOW; return m; }
 const nest = (x, y, z, ry = 0, p = World.group) => { const g = pivot(x, y, z, p); g.rotation.y = ry; return g; };
 function melt(T) {
-  T.updateMatrixWorld(true); const inv = T.matrixWorld.clone().invert(), by = new Map(), gone = [], c = new THREE.Color();
+  T.updateWorldMatrix(true, true); const inv = T.matrixWorld.clone().invert(), by = new Map(), gone = [], c = new THREE.Color();
   T.traverse(o => { if (!o.isMesh || o.userData.live) return; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = g.attributes.position.count; g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     if (!g.attributes.color) { c.set(o.userData.col === undefined ? 0xffffff : o.userData.col); const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(g); gone.push(o); });
