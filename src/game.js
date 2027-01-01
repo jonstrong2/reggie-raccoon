@@ -267,8 +267,11 @@ const Sound = {
     if (this.buzz) { const cut = !on && RABID.time < 10 ? clamp(Player.yawnT / 1.3, 0, 1) : 1; this.buzz.g.gain.value = this.muted ? 0 : 0.54 * cut; this.buzz.s.playbackRate.value = 0.35 + 0.65 * cut; }     // a short can winds down like a dying tape
     return !!this.buzz;
   },
+  // the song stops, and the next one starts from its beginning
+  hold: 0,
+  rest() { if (!this.songGain) return; const now = this.ctx.currentTime, old = this.songGain, was = this.heard; old.gain.cancelScheduledValues(now); old.gain.setTargetAtTime(0, now, 0.12); setTimeout(() => { for (const s of was) s.stop(); old.disconnect(); }, 800); this.songGain = null; this.song = ''; this.heard = []; },
   music(state) {
-    if (!this.ctx || !this.bus) return;
+    if (!this.ctx || !this.bus || this.ctx.currentTime < this.hold) return;
     const now = this.ctx.currentTime, want = World.fight > 0 ? 'boss' : World.day ? 'hub' : World.mood === 'cave' || World.mood === 'cellar' ? 'sewer' : World.mood === 'factory' ? 'dump' : ['sewer', 'snow', 'dump', 'diner', 'bay', 'skate', 'castle'].includes(World.mood) ? World.mood : 'level';
     // unpacked, a song is 30 MB: only the one that is playing stays open
     this.unpack(want);

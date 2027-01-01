@@ -1049,12 +1049,12 @@ const Title = {
     const open = $('how').style.display === 'flex', x = Math.abs(Input.moveX) > 0.5 ? Math.sign(Input.moveX) : 0;
     if (open) { if (Input.pressed.start || Input.pressed.jump || Input.pressed.crouch || Input.pressed.pause) this.how(false); }
     else {
-      if (x && x !== this.prevX) this.select(clamp(this.sel + x, 0, 2));
-      if (Input.pressed.start || Input.pressed.jump) [() => this.files(true), () => this.how(true), () => Game.quit()][this.sel]();
+      if (x && x !== this.prevX) this.select(clamp(this.sel + x, 0, 3));
+      if (Input.pressed.start || Input.pressed.jump) [() => this.files(true), () => this.how(true), () => Opener.start(), () => Game.quit()][this.sel]();
     }
     this.prevX = x;
   },
-  select(i) { this.sel = i; ['play', 'howbtn', 'quitbtn'].forEach((n, k) => $(n).classList.toggle('sel', i === k)); },
+  select(i) { this.sel = i; ['play', 'howbtn', 'storybtn', 'quitbtn'].forEach((n, k) => $(n).classList.toggle('sel', i === k)); },
   how(on) { $('how').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex'; },
   camera() {                                   // Reggie faces the lens under the logo
     Player.yaw = 0;
@@ -1392,7 +1392,7 @@ function frame(now) {
 }
 function tick(dt) {
   pollInput();
-  if (Game.state === 'boot') return Boot.step(dt);
+  if (Game.state === 'boot') return Boot.step(dt); if (Game.state === 'opener') return Opener.tick(dt);
   if (Game.state === 'off') { if (Input.pressed.start || Input.pressed.jump) Game.wakeUp(); Input.pressed = {}; return; }
   if (Dev.on) Dev.take(); const rate = Game.state === 'title' ? 1 : Dev.rate();      // slow motion takes smaller steps, not fewer of them
   if (Input.pressed.fps) $('fps').style.display = $('fps').style.display === 'block' ? 'none' : 'block';

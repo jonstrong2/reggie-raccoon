@@ -87,6 +87,8 @@ body.nohud #hud,body.nohud #banner,body.nohud #flash{opacity:0!important}
 #devrec,#devinfo,#devmsg{display:none;position:fixed;pointer-events:none;z-index:8;text-shadow:0 1px 3px #000,0 0 4px #000}
 #devrec{left:2vh;bottom:6vh;font:bold 3.2vh Arial;color:#ff4a38}#devinfo{left:2vh;bottom:2vh;font:bold 2.3vh Arial;color:#8f8;white-space:pre}
 #devmsg{left:0;right:0;top:21vh;text-align:center;font-size:5vh;color:#8fdcff}#devmsg small{display:block;font-size:2.6vh;color:#fff;opacity:1;margin-top:.6vh}
+#opener{display:none;position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}#opener i{position:absolute;left:0;right:0;height:9.5vh;background:#000;transition:height .8s ease-in}#opener i:first-child{top:0}#opener i:nth-child(2){bottom:0}#opener.out i{height:0}
+#opener p{position:absolute;left:0;right:0;bottom:11.5vh;margin:0;padding:0 8vw;text-align:center;font:bold min(4.6vh,4.4vw)/1.2 Arial;color:#fff;text-shadow:0 .3vh .2vh #000,0 0 .8vh #000,0 0 .4vh #000}#opener small{position:absolute;right:3vh;bottom:3vh;font:bold 2.8vh Arial;color:#cfc8e8;opacity:0;transition:opacity .3s}
 small{font:bold 1.8vh Arial;opacity:.8}
 </style>
 </head>
@@ -109,6 +111,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
   <div class="o" id="toast"></div>
 </div>
 <div id="flash"></div>
+<div id="opener"><i></i><i></i><p></p><small></small></div>
 <div id="fps"></div>
 <div id="devrec"></div><div id="devinfo"></div><div id="devmsg"><b></b><small></small></div>
 <div id="title" class="screen" style="display:none">
@@ -116,6 +119,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
   <div id="menu">
     <button id="play">PLAY</button>
     <button id="howbtn" class="alt">HOW TO PLAY</button>
+    <button id="storybtn" class="alt">STORY</button>
     <button id="quitbtn" class="alt">QUIT</button>
   </div>
 </div>
@@ -183,7 +187,8 @@ small{font:bold 1.8vh Arial;opacity:.8}
 <script>MUSIC.boss = '/*BOSS*/'; bootBar(0.66);</script>
 <script>MUSIC.rabid = '/*RABID*/'; bootBar(0.73);</script>
 <script>MUSIC.skate = '/*SKATE*/'; bootBar(0.78);</script>
-<script>MUSIC.castle = '/*CASTLE*/'; bootBar(0.84);</script>
+<script>MUSIC.castle = '/*CASTLE*/'; bootBar(0.82);</script>
+<script>MUSIC.openerMusic = '/*OPENERMUSIC*/'; MUSIC.openerSounds = '/*OPENERSOUNDS*/'; bootBar(0.85);</script>
 <script>
 /*GAME*/
 </script>
