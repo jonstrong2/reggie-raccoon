@@ -131,7 +131,7 @@ small{font:bold 1.8vh Arial;opacity:.8}
     <tr><td>Leap out of water</td><td colspan="2">at the surface, pull down and jump</td></tr>
     <tr><td>Ride the lid: ollie, flip, grab, grind</td><td>A, X, B, Y (add the stick)</td><td>Space, J, K, L</td></tr>
     <tr><td>Ride the lid: lip trick, manual</td><td>Hold Y at a ramp top, flick stick up down</td><td>Hold L, flick W S</td></tr>
-    <tr><td>Ride the lid: spin, slide, hop off</td><td>LB / RB, LT / RT, Back</td><td>Q / R, Shift, X</td></tr>
+    <tr><td>Ride the lid: spin, slide (hold: cross ramps), hop off</td><td>LB / RB, LT / RT, Back</td><td>Q / R, Shift, X</td></tr>
     <tr><td>Rollout</td><td colspan="2">jump as your dive lands</td></tr>
   </table>
   <button id="howback">BACK</button>
@@ -4677,7 +4677,7 @@ function pollInput() {
   let x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
   let y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
   let camX = (k.KeyR ? 1 : 0) - (k.KeyQ ? 1 : 0), camY = 0;
-  let spin = camX, grab = !!k.KeyK, rail = !!k.KeyL, camR = 0;
+  let left = !!k.KeyQ, right = !!k.KeyR, slide = !!(k.ShiftLeft || k.ShiftRight), grab = !!k.KeyK, rail = !!k.KeyL, camR = 0;
   let jump = !!k.Space, crouch = !!(k.ShiftLeft || k.ShiftRight || k.KeyC);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = [...pads].find(p => p && p.connected);
@@ -4690,7 +4690,7 @@ function pollInput() {
     x += lx + (b[15] ? 1 : 0) - (b[14] ? 1 : 0);
     y += -ly + (b[12] ? 1 : 0) - (b[13] ? 1 : 0);
     if (Opt.easy) rx = ry = 0;                       // easy camera: the right stick is only for mashing
-    camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; spin += (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camR = rx; grab = grab || b[1]; rail = rail || b[3];
+    camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; left = left || b[4]; right = right || b[5]; slide = slide || b[6] || b[7]; camR = rx; grab = grab || b[1]; rail = rail || b[3];
     if (edge(1)) Input.pressed.grab = true; if (edge(3)) Input.pressed.grind = true; if (edge(6) || edge(7)) Input.pressed.slide = true;
     jump = jump || b[0]; crouch = crouch || b[1] || b[6] || b[7];
     if (edge(0)) Input.pressed.jump = true;
@@ -4702,7 +4702,8 @@ function pollInput() {
     Cheat.pad(b, edge, lx, ly); Input.prevPad = b;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
-  Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab; Input.grindHeld = rail;
+  const spin = left && right ? Input.spin || 1 : right ? 1 : left ? -1 : 0;      // both held: he keeps going the way he was going
+  Input.slideHeld = slide; Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab; Input.grindHeld = rail;
   Input.jumpHeld = jump; Input.crouchHeld = crouch;
 }
 
@@ -5641,14 +5642,16 @@ function postbox(x, z, hex) {
   paint(boxGeo(1.4, 1.2, 2.2, 0, 0.8), hex, x, 3.2, z); paint(new THREE.CylinderGeometry(0.7, 0.7, 2.2, 8, 1).rotateX(Math.PI / 2), hex, x, 3.7, z); paint(boxGeo(0.12, 0.9, 0.5, 0), 0xe03a2a, x + 0.8, 4, z + 0.4);
 }
 // a full size car: hood, then roof, are both grab-and-climb height
-function bigCar(x, z, alongX, tex) {
-  const s = (a, y, b, la, h, lb, t, ghost) => block(alongX ? x + a : x + b, y, alongX ? z + b : z + a, alongX ? la : lb, h, alongX ? lb : la, t, { tile: 5, ghost });
-  groundShade(x, z, alongX ? 20 : 9.5, alongX ? 9.5 : 20);
-  s(0, 1.1, 0, 18, 2.4, 7.4, tex, true); World.solids.push({ x0: x - (alongX ? 9 : 3.7), x1: x + (alongX ? 9 : 3.7), z0: z - (alongX ? 3.7 : 9), z1: z + (alongX ? 3.7 : 9), y0: 0, y1: 3.5 });
+function bigCar(x, z, alongX, tex, k = 1) {      // k: size, 1 is the giant one in the street at home
+  const s = (a, y, b, la, h, lb, t, ghost) => block(x + (alongX ? a : b) * k, y * k, z + (alongX ? b : a) * k, (alongX ? la : lb) * k, h * k, (alongX ? lb : la) * k, t, { tile: 5 * k, ghost });
+  const solid = (a, b, y) => World.solids.push({ x0: x - (alongX ? a : b) * k, x1: x + (alongX ? a : b) * k, z0: z - (alongX ? b : a) * k, z1: z + (alongX ? b : a) * k, y0: 0, y1: y * k });
+  groundShade(x, z, (alongX ? 20 : 9.5) * k, (alongX ? 9.5 : 20) * k);
+  s(0, 1.1, 0, 18, 2.4, 7.4, tex, true); solid(9, 3.7, 3.5);
   s(1.2, 3.5, 0, 8.6, 1.9, 6.6, TX.glass, true); s(1.2, 5.4, 0, 9, 0.35, 6.9, tex, true);
   s(1.2, 3.5, 0, 9, 2.25, 6.9, null).grind = true;
-  for (const e of [-1, 1]) { s(e * 9.1, 1.1, 0, 0.5, 0.8, 7.6, TX.tin, true); for (const b of [-2.6, 2.6]) { const [px, pz] = alongX ? [x + e * 9.05, z + b] : [x + b, z + e * 9.05]; paint(boxGeo(alongX ? 0.2 : 1.3, 0.8, alongX ? 1.3 : 0.2, 0), e < 0 ? 0xfff6c8 : 0xd02a20, px, 2.7, pz); } }
-  for (const a of [-5.6, 5.6]) for (const b of [-3.4, 3.4]) { const [px, pz] = alongX ? [x + a, z + b] : [x + b, z + a]; for (const [r, w, hex] of [[1.45, 1.1, 0x26242a], [0.75, 1.2, 0xc8ccd0]]) { const g = new THREE.CylinderGeometry(r, r, w, 12); g.rotateX(Math.PI / 2); paint(g, hex, px, 1.45, pz, alongX ? 0 : Math.PI / 2); } }
+  const at = (a, b) => alongX ? [x + a * k, z + b * k] : [x + b * k, z + a * k];
+  for (const e of [-1, 1]) { s(e * 9.1, 1.1, 0, 0.5, 0.8, 7.6, TX.tin, true); for (const b of [-2.6, 2.6]) { const [px, pz] = at(e * 9.05, b); paint(boxGeo((alongX ? 0.2 : 1.3) * k, 0.8 * k, (alongX ? 1.3 : 0.2) * k, 0), e < 0 ? 0xfff6c8 : 0xd02a20, px, 2.7 * k, pz); } }
+  for (const a of [-5.6, 5.6]) for (const b of [-3.4, 3.4]) { const [px, pz] = at(a, b); for (const [r, w, hex] of [[1.45, 1.1, 0x26242a], [0.75, 1.2, 0xc8ccd0]]) { const g = new THREE.CylinderGeometry(r * k, r * k, w * k, 12); g.rotateX(Math.PI / 2); paint(g, hex, px, 1.45 * k, pz, alongX ? 0 : Math.PI / 2); } }
 }
 function utilityPole(x, z, h, nx = 1, nz = 0) {
   const y = Math.max(0, terrainAt(x, z));
@@ -10304,7 +10307,7 @@ function mount() {
   P.sk = { mode: 'air', v, spin: 0, stance: 0, trick: null, combo: [], grace: 0, atk: 0, bal: 0, charge: 0, grab: 9, flip: 9, grind: 9, up: 9, down: 9, man: 9, slide: 9, slideT: 0, kick: 0, lean: 0, n: new V3(0, 1, 0), f: new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), dead: 0, roll: 0 }; P.vel.set(Math.sin(P.yaw) * v, 4, Math.cos(P.yaw) * v);
   if (!lidBoard.children.length) { const m = lidModel(); m.remove(m.userData.glow); boardGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffb020, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); boardGlow.position.y = -0.07; boardGlow.scale.setScalar(3); m.add(boardGlow); boardTail = m.userData.tail; lidBoard.add(m); }
   P.sk.dead = deadCount(); Sound.appear(); Sound.double();
-  HUD.toast(Input.pad ? 'A ollie, X flip, B grab, Y grind, LB / RB spin, LT / RT slide, BACK hop off' : 'SPACE ollie, J flip, K grab, L grind, Q / R spin, SHIFT slide, X hop off', 7);
+  HUD.toast(Input.pad ? 'A ollie, X flip, B grab, Y grind, LB / RB spin, LT / RT slide or cross ramps, BACK hop off' : 'SPACE ollie, J flip, K grab, L grind, Q / R spin, SHIFT slide or cross ramps, X hop off', 7);
 }
 function unmount() { const P = Player; P.sk = null; reggie.body.rotation.order = 'XYZ'; reggie.body.position.x = 0; reggie.head.rotation.x = 0; for (const l of reggie.legs) l.visible = true; skLegs.visible = false; spray.visible = false; lidBoard.visible = false; $('bal').style.display = 'none'; HUD.last = ''; }
 function hopOff() { const P = Player, S = P.sk, it = World.board; if (S.combo.length) payOut(); World.board = null; unmount(); if (it) { const g = skFloor(P.pos.x, P.pos.y, P.pos.z).h; if (g > P.pos.y - 6) { dropBoard(it, P.pos.x, g, P.pos.z); it.drop.userData.wait = 1.2; } } P.set('air'); P.jumpType = 'single'; P.airT = 0; P.vel.y = 8; P.vel.x *= 0.5; P.vel.z *= 0.5; Sound.jump(); }
@@ -10333,15 +10336,18 @@ function lureCaps(dt) { let old = false; for (const c of World.caps) if (c.lure)
    (x, z) is the middle of the lip, n points out of the ramp. Riding one is done on the exact curve, not on the collision boxes. */
 function quarterPipe(x, z, nx, nz, hw, R, o = {}) {
   const W = World, deep = o.deck || 3.4, tex = o.tex || TX.wood, y0 = o.y === undefined ? terrainAt(x + nx * R, z + nz * R) : o.y, p = { x, z, nx, nz, hw, R, y0, deck: deep, yaw: Math.atan2(-nx, -nz) }; p.rx = -Math.cos(p.yaw); p.rz = Math.sin(p.yaw);
-  p.d = (X, Z) => (X - x) * nx + (Z - z) * nz; p.u = (X, Z) => (X - x) * p.rx + (Z - z) * p.rz; p.h = d => R - Math.sqrt(Math.max(0, R * R - (R - d) ** 2)); p.has = (X, Z) => { const d = p.d(X, Z); return d >= 0 && d < R && Math.abs(p.u(X, Z)) <= hw; };
+  const cut = p.notch = o.notch;       // { w, d }: a channel sawn through the middle of the lip, w to either side, down to where the curve is d from the edge
+  p.d = (X, Z) => (X - x) * nx + (Z - z) * nz; p.u = (X, Z) => (X - x) * p.rx + (Z - z) * p.rz; p.h = d => R - Math.sqrt(Math.max(0, R * R - (R - d) ** 2)); p.has = (X, Z) => { const d = p.d(X, Z), u = Math.abs(p.u(X, Z)); return d >= 0 && d < R && u <= hw && !(cut && u < cut.w && d < cut.d); };
+  const wide = cut ? [[-hw, -cut.w], [cut.w, hw]] : [[-hw, hw]];
   if (!W.pipes) { W.pipes = []; const land = W.terrain; W.terrain = (X, Z) => { let h = land(X, Z); for (const q of W.pipes) if (q.has(X, Z)) h = Math.max(h, q.y0 + q.h(q.d(X, Z))); return h; }; } W.pipes.push(p);
-  W.wires.push({ x0: x + p.rx * hw, z0: z + p.rz * hw, x1: x - p.rx * hw, z1: z - p.rz * hw, y: y0 + R, lip: p });
-  const box = (d0, d1, h) => { const X = [x + nx * d0, x + nx * d1], Z = [z + nz * d0, z + nz * d1], e = Math.abs(nx) > 0.5 ? [0, hw] : [hw, 0]; W.solids.push({ x0: Math.min(...X) - e[0], x1: Math.max(...X) + e[0], z0: Math.min(...Z) - e[1], z1: Math.max(...Z) + e[1], y0: y0 - 1, y1: y0 + h, noCam: true }); };
+  for (const [a, b] of wide) W.wires.push({ x0: x + p.rx * b, z0: z + p.rz * b, x1: x + p.rx * a, z1: z + p.rz * a, y: y0 + R, lip: p });
+  const box = (d0, d1, h) => { for (const [a, b] of cut && d0 < cut.d - 0.01 ? wide : [[-hw, hw]]) { const X = [x + nx * d0 + p.rx * a, x + nx * d1 + p.rx * b], Z = [z + nz * d0 + p.rz * a, z + nz * d1 + p.rz * b]; W.solids.push({ x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), y0: y0 - 1, y1: y0 + h, noCam: true }); } };
   box(-deep, 0, R); for (let i = 0; i < 9; i++) { const d = (i + 1) * R / 10; box(i * R / 10, d, p.h(d) - 0.03); }
   const at = (u, d, h) => [x + p.rx * u + nx * d, y0 + h, z + p.rz * u + nz * d], pos = [], uv = [], N = 14, quad = (a, b, c, e, U) => { [[a, 0], [b, 1], [c, 2], [a, 0], [c, 2], [e, 3]].forEach(([q, k]) => { pos.push(...q); uv.push(...U[k]); }); };
-  for (let i = 0; i < N; i++) { const a = i / N * Math.PI / 2, b = (i + 1) / N * Math.PI / 2, A = [R - R * Math.sin(a), R - R * Math.cos(a)], B = [R - R * Math.sin(b), R - R * Math.cos(b)]; quad(at(-hw, ...A), at(hw, ...A), at(hw, ...B), at(-hw, ...B), [[0, a * R / 3], [hw * 2 / 3, a * R / 3], [hw * 2 / 3, b * R / 3], [0, b * R / 3]]); for (const s of [-hw, hw]) quad(at(s, ...A), at(s, ...B), at(s, B[0], 0), at(s, A[0], 0), [[A[0] / 3, A[1] / 3], [B[0] / 3, B[1] / 3], [B[0] / 3, 0], [A[0] / 3, 0]]); }
+  const am = cut ? Math.asin(1 - cut.d / R) : 0, ang = i => cut ? i <= 5 ? am * i / 5 : am + (Math.PI / 2 - am) * (i - 5) / (N - 5) : i / N * Math.PI / 2;
+  for (let i = 0; i < N; i++) { const a = ang(i), b = ang(i + 1), A = [R - R * Math.sin(a), R - R * Math.cos(a)], B = [R - R * Math.sin(b), R - R * Math.cos(b)]; for (const [l, r] of cut && i >= 5 ? wide : [[-hw, hw]]) quad(at(l, ...A), at(r, ...A), at(r, ...B), at(l, ...B), [[l / 3, a * R / 3], [r / 3, a * R / 3], [r / 3, b * R / 3], [l / 3, b * R / 3]]); for (const s of [-hw, hw]) quad(at(s, ...A), at(s, ...B), at(s, B[0], 0), at(s, A[0], 0), [[A[0] / 3, A[1] / 3], [B[0] / 3, B[1] / 3], [B[0] / 3, 0], [A[0] / 3, 0]]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, color: o.color || 0xffe2b8 })); m.receiveShadow = m.castShadow = true; W.group.add(m);
-  const c = at(0, -deep / 2, R / 2), long = Math.abs(nx) > 0.5; deco(boxGeo(long ? deep : hw * 2, R, long ? hw * 2 : deep, 3), tex, ...c); const lip = new THREE.CylinderGeometry(0.13, 0.13, hw * 2, 8).rotateX(Math.PI / 2); if (!long) lip.rotateY(Math.PI / 2); paint(lip, 0xe8ecf4, ...at(0, 0.02, R)); return p;
+  const long = Math.abs(nx) > 0.5; for (const [l, r] of wide) { const w = r - l, c = at((l + r) / 2, -deep / 2, R / 2); deco(boxGeo(long ? deep : w, R, long ? w : deep, 3), tex, ...c); const lip = new THREE.CylinderGeometry(0.13, 0.13, w, 8).rotateX(Math.PI / 2); if (!long) lip.rotateY(Math.PI / 2); paint(lip, 0xe8ecf4, ...at((l + r) / 2, 0.02, R)); } return p;
 }
 /* ---------- bowls ----------
    A pool sunk into flat ground: two round ends joined by straight sides, a full quarter circle deep all the way round, and a sloping channel out of the +x end to roll in and out of.
@@ -10422,7 +10428,7 @@ function skateGround(dt, pop) {
   if (S.wet) wakeMark(P.pos.x, P.pos.y, P.pos.z, fx, fz);
 }
 // a bank too steep to ride up is a wall: back to where he was, and turned along it
-function bankWall(x, z) { const P = Player; if (terrainAt(P.pos.x, P.pos.z) < P.pos.y + CFG.step - 0.02) return null; const b = pipeAt(P.pos); if (b && !(b.aim && P.pos.y < b.y0 + b.h(b.d(P.pos.x, P.pos.z)) - 0.9)) return null; const g = slopeAt(P.pos.x, P.pos.z), m = Math.hypot(g.x, g.z) || 1, soft = !!World.bowls && P.pos.y < -0.3; P.pos.x = x; P.pos.z = z; return { x: -g.x / m, z: -g.z / m, soft }; }
+function bankWall(x, z) { const P = Player; if (terrainAt(P.pos.x, P.pos.z) < P.pos.y + CFG.step - 0.02) return null; const b = pipeAt(P.pos); if (b && !((b.aim || b.notch) && P.pos.y < b.y0 + b.h(b.d(P.pos.x, P.pos.z)) - (b.notch ? 0.45 : 0.9))) return null; const g = slopeAt(P.pos.x, P.pos.z), m = Math.hypot(g.x, g.z) || 1, soft = !!World.bowls && (P.pos.y < -0.3 || !!(b && b.notch)); P.pos.x = x; P.pos.z = z; return { x: -g.x / m, z: -g.z / m, soft }; }
 // flying (or rolling in from the channel) into the side of a bowl puts him on the wall, at the height he is at
 function bowlWall() {
   const P = Player, S = P.sk; if (!World.bowls || P.pos.y > -0.15) return false; const q = pipeAt(P.pos); if (!q || !q.aim || P.pos.y > q.y0 + q.h(q.d(P.pos.x, P.pos.z)) - 0.25) return false;
@@ -10433,10 +10439,11 @@ const rampAhead = () => { const p = Player.pos, a = Player.yaw; return World.pip
 const pipeAt = p => { const q = World.pipes && World.pipes.find(q => q.has(p.x, p.z)); if (q && q.aim) q.aim(p.x, p.z); return q; };
 // over the edge from the deck: nose down and ride it, no fall
 function dropIn(q, fx, fz) { const P = Player, S = P.sk, v = Math.max(5, S.v); S.mode = 'pipe'; S.manual = false; S.pipe = q; S.a = Math.PI / 2 - 0.02; S.vs = -Math.max(4, (fx * q.nx + fz * q.nz) * v); S.vu = (fx * q.rx + fz * q.rz) * v; S.phi = Math.atan2(S.vu, S.vs); S.uPos = clamp(q.u(P.pos.x, P.pos.z), -q.hw, q.hw); S.climb = 0; P.ground = null; Sound.noise(0.2, 900, 0.16); }
-function takeOff() { const P = Player, S = P.sk; S.mode = 'air'; S.manual = false; S.wet = false; S.whipped = false; wakeCut(); S.climb = 0; S.spin = 0; S.pipe = null; S.high = P.pos.y; P.ground = null; }
+function takeOff() { const P = Player, S = P.sk; S.mode = 'air'; S.cross = null; S.popped = null; S.manual = false; S.wet = false; S.whipped = false; wakeCut(); S.climb = 0; S.spin = 0; S.pipe = null; S.high = P.pos.y; P.ground = null; }
+const inChannel = p => World.pipes && World.pipes.some(q => { if (!q.notch) return false; const d = q.d(p.x, p.z); return d > -q.deck - 1 && d < q.notch.d + 1 && Math.abs(q.u(p.x, p.z)) < q.notch.w + 0.5; });      // its sides turn him, they never stop him dead
 function hitWall(w) { // head on is a crash; anything else turns him along the wall
   const P = Player, S = P.sk, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), into = -(fx * w.x + fz * w.z); if (into <= 0) return true;
-  if (into > 0.8 && S.v > 9 && !w.soft) { bail('CRUNCH!'); return false; } if (into > 0.8 && !w.soft) { S.v = 0; return true; }
+  const soft = w.soft || inChannel(P.pos); if (into > 0.8 && S.v > 9 && !soft) { bail('CRUNCH!'); return false; } if (into > 0.8 && !soft) { S.v = 0; return true; }
   const tx = fx + w.x * into, tz = fz + w.z * into, l = Math.hypot(tx, tz) || 1; P.yaw = Math.atan2(tx / l + w.x * 0.05, tz / l + w.z * 0.05); S.v *= 1 - into * 0.25; return true;
 }
 function enterPipe(q, up, side) { const P = Player, S = P.sk, d = clamp(q.d(P.pos.x, P.pos.z), 0, q.R); S.mode = 'pipe'; S.manual = false; S.pipe = q; S.a = Math.asin(clamp(1 - d / q.R, 0, 1)); S.vs = up; S.vu = side; S.phi = Math.atan2(side, up); S.uPos = q.u(P.pos.x, P.pos.z); P.ground = null; }
@@ -10449,9 +10456,10 @@ function skatePipe(dt, pop) {
   S.a += S.vs / q.R * dt; S.uPos += S.vu * dt; S.grace = S.whipped ? 1.1 : 0.6; if (S.vs < 0 && S.man < 0.35) S.keep = true;   // a combo stays alive on the ramp: flick on the way down and he rolls out balancing
   S.v = Math.hypot(S.vs, S.vu);
   if (S.a <= 0) { S.a = 0; place(); const vx = -q.nx * S.vs + q.rx * S.vu, vz = -q.nz * S.vs + q.rz * S.vu; P.pos.x += q.nx * 0.05; P.pos.z += q.nz * 0.05; P.pos.y = Math.max(q.y0, terrainAt(P.pos.x, P.pos.z)); P.yaw = Math.atan2(vx, vz); S.mode = 'ground'; S.pipe = null; S.climb = 0; S.v = Math.min(SK.max, Math.hypot(vx, vz)); return; }
-  if (S.a >= Math.PI / 2) { S.a = Math.PI / 2; S.mode = 'vert'; S.whipped = false; S.spin = 0; S.high = 0; S.turned = false; P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, q.y0 + q.R, q.z + q.nz * 0.16 + q.rz * S.uPos); S.vs = Math.min(SK.launch, S.vs); P.vel.set(q.rx * S.vu, S.vs, q.rz * S.vu); S.trick = null; if (S.grind < 0.4 || I.grindHeld) lipOrGrind(); else Sound.whip(); return; }
+  if (S.a >= Math.PI / 2) { S.a = Math.PI / 2; S.mode = 'vert'; S.whipped = false; S.spin = 0; S.high = 0; S.turned = false; P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, q.y0 + q.R, q.z + q.nz * 0.16 + q.rz * S.uPos); S.vs = Math.min(SK.launch, S.vs); S.from = S.uPos; P.vel.set(q.rx * S.vu, S.vs, q.rz * S.vu); S.trick = null; if ((S.grind < 0.4 || I.grindHeld) && !I.slideHeld) lipOrGrind(); else Sound.whip(); return; }
   if (Math.abs(S.uPos) > q.hw) { place(); const c = Math.cos(S.a); P.vel.set(-q.nx * S.vs * c + q.rx * S.vu, S.vs * Math.sin(S.a), -q.nz * S.vs * c + q.rz * S.vu); P.yaw = Math.atan2(P.vel.x, P.vel.z); P.pos.x += q.rx * Math.sign(S.uPos) * 0.5; P.pos.z += q.rz * Math.sign(S.uPos) * 0.5; S.v = Math.hypot(P.vel.x, P.vel.z); takeOff(); return; }
-  place(); if (q.aim) { if (!q.has(P.pos.x, P.pos.z)) { P.yaw = Math.atan2(P.vel.x, P.vel.z); S.v = Math.hypot(P.vel.x, P.vel.z); takeOff(); return; } q.aim(P.pos.x, P.pos.z); S.uPos = 0; }
+  place(); if (q.notch && !q.has(P.pos.x, P.pos.z)) { const y = terrainAt(P.pos.x, P.pos.z); P.yaw = Math.atan2(P.vel.x, P.vel.z); S.v = Math.hypot(S.vs, S.vu); if (y > P.pos.y - 0.6) { P.pos.y = y; S.mode = 'ground'; S.pipe = null; S.climb = 0; } else takeOff(); return; }      // up the channel, or over its side
+  if (q.aim) { if (!q.has(P.pos.x, P.pos.z)) { P.yaw = Math.atan2(P.vel.x, P.vel.z); S.v = Math.hypot(P.vel.x, P.vel.z); takeOff(); return; } q.aim(P.pos.x, P.pos.z); S.uPos = 0; }
   function place() { const s = Math.sin(S.a), c = Math.cos(S.a), d2 = q.R * (1 - s); P.pos.set(q.x + q.nx * d2 + q.rx * S.uPos, q.y0 + q.R * (1 - c), q.z + q.nz * d2 + q.rz * S.uPos); P.vel.set(-q.nx * S.vs * c + q.rx * S.vu, S.vs * s, -q.nz * S.vs * c + q.rz * S.vu); S.n.set(q.nx * s, c, q.nz * s); S.phi = turnToward(S.phi, Math.atan2(S.vu, S.vs), 11 * dt); pipeFace(); }
 }
 function pipeFace() { const S = Player.sk, q = S.pipe, a = Math.sin(S.phi), b = Math.cos(S.phi), c = Math.cos(S.a), s = Math.sin(S.a); S.f.set(q.rx * a - q.nx * c * b, s * b, q.rz * a - q.nz * c * b); }
@@ -10460,24 +10468,57 @@ function airTricks(dt) {
   if (!S.trick) { if (S.flip < 0.14) { const m = MOVES.flip[stickWay()]; S.flip = 9; S.trick = { kind: 'flip', m, t: 0 }; addTrick(m[0]); Sound.whip(); } else if (S.grab < 0.14) { S.grab = 9; const w = stickWay(); S.trick = { kind: 'grab', w, t: 0 }; addTrick(MOVES.grab[w]); Sound.dive(); } }
   else { S.trick.t += dt; if (S.trick.kind === 'flip' ? S.trick.t >= S.trick.m[1] : S.trick.t > 0.22 && !I.grabHeld) S.trick = null; }
 }
-// a tap of slide in the air over a ramp: he leans over the edge, on to the deck, or down the other side if there is a ramp there too
+// Slide held over a ramp: is there another one he can come down in? Straight behind this one (a spine, or a gap with decks) or further along the same way.
+// Every flight is worked out first: he only goes if the air he has is enough to get there.
+const airLeft = y => { const P = Player, g = SK.g * 0.8 * World.grav, k = P.vel.y * P.vel.y + 2 * g * (P.pos.y - y); return k < 0 ? 0 : (P.vel.y + Math.sqrt(k)) / g; };
+const SK_REACH = { far: 17, speed: 17 };
+function crossOver(q) {
+  const P = Player, S = P.sk; let best = null, bd = 1e9;
+  for (const t of World.pipes) { if (t === q || t.aim || q.aim) continue; const same = t.nx * q.nx + t.nz * q.nz, y = t.y0 + t.R, T = airLeft(y); if (T < 0.2) continue;
+    if (same < -0.9) { // behind: he keeps his place along the edge
+      const back = -((t.x - q.x) * q.nx + (t.z - q.z) * q.nz); if (back < 0.1 || back > SK_REACH.far) continue; const x = P.pos.x - q.nx * (back + 0.3) + q.rx * S.vu * T * 0.5, z = P.pos.z - q.nz * (back + 0.3) + q.rz * S.vu * T * 0.5, u = t.u(x, z), c = clamp(u, 0.6 - t.hw, t.hw - 0.6); if (Math.abs(c - u) > 3 || (t.notch && Math.abs(c) < t.notch.w + 0.4)) continue;
+      const X = t.x + t.nx * 0.16 + t.rx * c, Z = t.z + t.nz * 0.16 + t.rz * c, d = Math.hypot(X - P.pos.x, Z - P.pos.z); if (d / T < SK_REACH.speed && d < bd) { bd = d; best = { t, x: X, z: Z, T, y, over: true, name: back < 1.5 ? 'OVER THE SPINE' : 'ROOF RAT' }; }
+    } else if (same > 0.9 && Math.abs(t.d(q.x, q.z)) < 1.5) { // beside: only the way he is already drifting
+      const u = t.u(P.pos.x, P.pos.z), dir = -Math.sign(u), way = S.vu * (t.rx * q.rx + t.rz * q.rz) || Input.moveX; if (Math.abs(u) < t.hw || way * dir <= 0) continue; const gap = Math.abs(u) - t.hw + 1; if (gap > SK_REACH.far || gap / T > SK_REACH.speed) continue; const c = -dir * (t.hw - 1), X = t.x + t.nx * 0.16 + t.rx * c, Z = t.z + t.nz * 0.16 + t.rz * c; if (gap < bd) { bd = gap; best = { t, x: X, z: Z, T, y, name: 'MIND THE GAP' }; }
+    } }
+  if (!best) return false; go(best); return true;
+}
+// Pops out of the ramp and on to something to grind: the nearest rail or edge behind the lip that his jump can reach
+function aimRail(nx, nz) {
+  const P = Player, S = P.sk; let best = null, bd = 1e9;
+  for (const w of grindLines(P.pos.x - nx * 5, P.pos.y - 1, P.pos.z - nz * 5, 9)) { if (w.lip) continue; const dx = w.x1 - w.x0, dz = w.z1 - w.z0, L = Math.hypot(dx, dz), t = clamp(((P.pos.x - nx - w.x0) * dx + (P.pos.z - nz - w.z0) * dz) / (L * L), Math.min(0.5, 1 / L), 1 - Math.min(0.5, 1 / L)), x = w.x0 + dx * t, z = w.z0 + dz * t, back = -(x - P.pos.x) * nx - (z - P.pos.z) * nz, d = Math.hypot(x - P.pos.x, z - P.pos.z), y = lineY(w, t), T = airLeft(y); if (back < 0.3 || d > 12 || back < d * 0.6 || T < 0.12 || d / T > SK_REACH.speed || d > bd || !bareEdge(w, x, z)) continue; bd = d; best = { rail: { w, L, t: t * L, x: dx / L, z: dz / L }, x, z, T, y }; }
+  if (!best) return false; go(best); return true;
+}
+function go(c) { const P = Player, S = P.sk; S.cross = Object.assign(c, { k: 0, x0: P.pos.x, z0: P.pos.z, yaw: Math.atan2(c.x - P.pos.x, c.z - P.pos.z), side: S.pipe ? S.vu * S.pipe.rx : P.vel.x, sidez: S.pipe ? S.vu * S.pipe.rz : P.vel.z }); S.slide = 9; S.popped = null; S.mode = 'vert'; if (c.t) { S.pipe = c.t; addTrick(c.name); } S.over = 0; Sound.whip(); }
+function fly(dt) {
+  const P = Player, S = P.sk, c = S.cross; c.k = Math.min(1, c.k + dt / c.T); P.pos.y = Math.max(c.y + (c.k < 1 ? 0.02 : 0), P.pos.y + P.vel.y * dt); P.pos.x = lerp(c.x0, c.x, c.k); P.pos.z = lerp(c.z0, c.z, c.k); S.v = Math.hypot(c.x - c.x0, c.z - c.z0) / c.T; P.yaw = c.yaw;
+  if (c.over || c.rail) { const a = c.k * (c.rail ? Math.PI / 2 : Math.PI), X = Math.sin(c.yaw), Z = Math.cos(c.yaw), s = Math.sin(a), k = Math.cos(a); S.f.set(X * s, k, Z * s); S.n.set(-X * k, s, -Z * k); }      // nose up, over the top, nose down
+  else { S.phi = turnToward(S.phi, c.k > 0.4 ? Math.PI : 0, 7 * dt); S.n.set(c.t.nx, 0, c.t.nz); pipeFace(); P.yaw = c.t.yaw; }
+  if (c.k < 1) return; S.cross = null; P.pos.y = c.y;
+  if (c.rail) { const r = c.rail, near = Math.round(S.spin / Math.PI), off = Math.abs(S.spin - near * Math.PI); if (S.trick) { bail('Mid-trick!'); return; } if (off > 1.05) { bail('Sideways!'); return; } const along = c.side * r.x + c.sidez * r.z; startGrind(r, Math.abs(along) > 0.8 ? along < 0 : Math.abs(Input.moveX) > 0.3 ? Input.moveX * (Math.sin(c.yaw - Math.PI / 2) * r.x + Math.cos(c.yaw - Math.PI / 2) * r.z) < 0 : r.t > r.L / 2, 10); return; }
+  S.mode = 'pipe'; S.pipe = c.t; S.uPos = c.t.u(P.pos.x, P.pos.z); S.a = Math.PI / 2 - 0.001; S.vs = Math.max(-SK.max, Math.min(-4, P.vel.y)); S.vu = 0; S.phi = Math.PI; if (!landed()) { if (P.state === 'hurt') P.vel.set(c.t.nx * 5, 5, c.t.nz * 5); return; } P.pos.y = c.y - 0.02;
+}
+// a tap of slide in the air over a ramp with nothing behind it: he leans over the edge and on to the deck
 function overDeck(q, up) {
-  const P = Player, S = P.sk, far = q.deck < 1.5 ? q.deck + 1.5 : Math.min(q.deck * 0.5, 2.4) + 0.4, t = (P.vel.y + Math.sqrt(P.vel.y * P.vel.y + 2 * SK.g * Math.max(0.1, up))) / SK.g, vy = P.vel.y, v = clamp(far / Math.max(0.25, t), 1.5, 12);
-  S.slide = 9; P.yaw = q.yaw; P.pos.x -= q.nx * 0.5; P.pos.z -= q.nz * 0.5; S.v = v; P.vel.set(-q.nx * v, vy, -q.nz * v); const spin = S.spin; takeOff(); S.spin = spin; S.phi = 0; addTrick(q.deck < 1.5 ? 'HOP THE SPINE' : 'DECK HOP'); Sound.whip();
+  const P = Player, S = P.sk, far = Math.min(q.deck * 0.5, 2.4) + 0.4, t = (P.vel.y + Math.sqrt(P.vel.y * P.vel.y + 2 * SK.g * Math.max(0.1, up))) / SK.g, vy = P.vel.y, v = clamp(far / Math.max(0.25, t), 1.5, 12);
+  S.slide = 9; P.yaw = q.yaw; P.pos.x -= q.nx * 0.5; P.pos.z -= q.nz * 0.5; S.v = v; P.vel.set(-q.nx * v, vy, -q.nz * v); const spin = S.spin; takeOff(); S.spin = spin; S.phi = 0; S.popped = q; addTrick('DECK HOP'); Sound.whip();
 }
 function landed() { // true if he rides away
   const P = Player, S = P.sk, t = S.trick; if (t && (t.kind === 'grab' ? t.t > 0.22 || t.t < 0.12 : t.t < t.m[1] * 0.74)) { bail(t.kind === 'grab' ? 'Let go of the lid!' : 'Mid-flip!'); return false; }
   const near = Math.round(S.spin / Math.PI), off = Math.abs(S.spin - near * Math.PI); if (off > 1.05) { bail('Sideways!'); return false; }
-  if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.trick = null; S.grace = 0.45; Sound.land(); Sound.noise(0.1, 700, 0.18); if (S.combo.length > 1) puff(P.pos.x, P.pos.y + 0.1, P.pos.z, 0xffe080, 8, 5); return true;
+  if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.trick = null; S.popped = null; if (Input.slideHeld) S.slide = 0; S.grace = 0.45; Sound.land(); Sound.noise(0.1, 700, 0.18); if (S.combo.length > 1) puff(P.pos.x, P.pos.y + 0.1, P.pos.z, 0xffe080, 8, 5); return true;
 }
 function skateAir(dt) {
-  const P = Player, S = P.sk, I = Input, W = World; airTricks(dt); if (S.grind < 0.3 && tryGrind()) return;
+  const P = Player, S = P.sk, I = Input, W = World; airTricks(dt); if (S.grind < 0.3 && !S.cross && !(S.mode === 'vert' && I.slideHeld) && tryGrind()) return;
   P.vel.y = Math.max(-CFG.maxFall, P.vel.y - (S.mode === 'vert' ? SK.g * 0.8 : SK.g) * W.grav * dt);
+  if (S.cross) { fly(dt); return; }
+  if (S.popped && !S.trick && S.grind < 0.3 && aimRail(S.popped.nx, S.popped.nz)) return;
   if (S.mode === 'vert') { // straight up over the lip, and back down the same wall
-    const q = S.pipe; S.uPos = clamp(S.uPos + S.vu * dt, -q.hw + 0.4, q.hw - 0.4); P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, P.pos.y + P.vel.y * dt, q.z + q.nz * 0.16 + q.rz * S.uPos); if (q.aim) { q.aim(P.pos.x, P.pos.z); S.uPos = 0; }
-    const up = P.pos.y - q.y0 - q.R; if (S.slide < 0.2 && !S.trick && (P.vel.y > 2 || up > 2)) { overDeck(q, up); return; }
+    const q = S.pipe; if (q.notch && P.vel.y < 0 && P.pos.y <= q.y0 + q.R && Math.abs(S.uPos) < q.notch.w) { P.yaw = q.yaw + Math.PI; S.v = 5; P.vel.x = q.nx * 5; P.vel.z = q.nz * 5; const y = P.vel.y, spin = S.spin; takeOff(); P.vel.y = y; S.spin = spin; return; }      // came down in the channel
+    S.uPos = clamp(S.uPos + S.vu * dt, -q.hw + 0.4, q.hw - 0.4); P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, P.pos.y + P.vel.y * dt, q.z + q.nz * 0.16 + q.rz * S.uPos); if (q.aim) { q.aim(P.pos.x, P.pos.z); S.uPos = 0; }
+    const up = P.pos.y - q.y0 - q.R; if (!S.trick && (P.vel.y > 2 || up > 2) && !S.cross) { const tap = S.slide < 0.2, rail = (S.grind < 0.3 || I.grindHeld) && (tap || I.slideHeld); if (rail && aimRail(q.nx, q.nz)) return; if ((tap || I.slideHeld) && crossOver(q)) return; if (tap) { overDeck(q, up); return; } }
     S.phi = turnToward(S.phi, S.over ? Math.PI : 0, 7 * dt); S.n.set(q.nx, 0, q.nz); pipeFace(); P.yaw = q.yaw;       // he comes about as the camera does
-    if (P.vel.y < 0 && P.pos.y <= q.y0 + q.R) { S.mode = 'pipe'; S.a = Math.PI / 2 - 0.001; S.vs = Math.max(-SK.max, P.vel.y); if (!landed()) { if (P.state === 'hurt') P.vel.set(q.nx * 5, 5, q.nz * 5); return; } P.pos.y = q.y0 + q.R - 0.02; } return;
+    if (P.vel.y < 0 && P.pos.y <= q.y0 + q.R) { if (q.notch && S.from * S.uPos < 0) addTrick('CLEARED THE CHANNEL'); S.mode = 'pipe'; S.a = Math.PI / 2 - 0.001; S.vs = Math.max(-SK.max, P.vel.y); if (!landed()) { if (P.state === 'hurt') P.vel.set(q.nx * 5, 5, q.nz * 5); return; } P.pos.y = q.y0 + q.R - 0.02; } return;
   }
   P.yaw -= I.moveX * 0.9 * dt; S.v = Math.hypot(P.vel.x, P.vel.z); P.vel.x = Math.sin(P.yaw) * S.v; P.vel.z = Math.cos(P.yaw) * S.v; S.n.lerp(new V3(0, 1, 0), Math.min(1, 6 * dt)).normalize(); S.f.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); S.high = Math.max(S.high || -99, P.pos.y);
   const n = Math.max(1, Math.ceil(Math.hypot(S.v, P.vel.y) * dt / 0.18)), h = dt / n;
@@ -10514,7 +10555,10 @@ function tryGrind() {
   const P = Player, S = P.sk; if (P.vel.y > 5 || S.trick) return false; if (S.mode === 'vert') { const y = P.pos.y - S.pipe.y0 - S.pipe.R; if (y > 1.5) return false; lipOrGrind(); return true; } let best = null, bd = 1.7;
   for (const w of grindLines(P.pos.x, P.pos.y, P.pos.z, 1.7)) { const dx = w.x1 - w.x0, dz = w.z1 - w.z0, L = Math.hypot(dx, dz), t = clamp(((P.pos.x - w.x0) * dx + (P.pos.z - w.z0) * dz) / (L * L), 0, 1), y = P.pos.y - lineY(w, t); let d = Math.hypot(P.pos.x - w.x0 - dx * t, P.pos.z - w.z0 - dz * t); if (w.drawn) d -= 0.5; if (d < bd && y > -0.7 && y < 1.5 && bareEdge(w, w.x0 + dx * t, w.z0 + dz * t)) { bd = d; best = { w, L, t: t * L, x: dx / L, z: dz / L }; } }
   if (!best) return false; const side = P.vel.x * best.x + P.vel.z * best.z, back = side < 0 || (Math.abs(side) < 0.5 && I0() < 0); if (best.w.s && Math.abs(side) < 0.4 * Math.hypot(P.vel.x, P.vel.z) && Math.hypot(P.vel.x, P.vel.z) > 3) { const f = Math.sin(P.yaw) * best.x + Math.cos(P.yaw) * best.z; if (Math.abs(f) < 0.25) return false; }
-  S.rail = best; S.dir = back ? -1 : 1; S.v = clamp(Math.max(Math.abs(side), S.v * 0.8), 8, SK.max); S.grind = 9; const near = Math.round(S.spin / Math.PI); if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.way = stickWay(); addTrick(MOVES.grind[S.way]); S.mode = 'grind'; S.pipe = null; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.26 : 0.26; S.clang = 0; Sound.tone(900, 500, 0.12, 'square', 0.12); return true;
+  startGrind(best, back, Math.max(Math.abs(side), S.v * 0.8)); return true;
+}
+function startGrind(best, back, v) {
+  const P = Player, S = P.sk; S.rail = best; S.dir = back ? -1 : 1; S.v = clamp(v, 8, SK.max); S.popped = null; S.grind = 9; const near = Math.round(S.spin / Math.PI); if (near) addTrick(Math.abs(near) * 180 + ' SPIN'); S.stance += near * Math.PI; S.spin = 0; S.way = stickWay(); addTrick(MOVES.grind[S.way]); S.mode = 'grind'; S.pipe = null; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.26 : 0.26; S.clang = 0; Sound.tone(900, 500, 0.12, 'square', 0.12);
 }
 const I0 = () => Input.moveX;
 // at the top of a ramp: going sideways he grinds the edge, going straight up he balances on it for as long as the button is held
@@ -10607,7 +10651,7 @@ function drawWake() {
 // Going up a ramp it squares up behind him. Halfway up the air it starts to swing, and by the top it has gone right round and over his head, so the ramp sits at the bottom of the screen,
 // the ground he is about to ride fills the rest, and "up" is already the way he will roll out. Then it sinks in behind him as the curve flattens.
 function skateCamera(dt) {
-  const P = Player, S = P.sk, C = Cam, vert = S.mode === 'vert', lip = S.mode === 'lip', pipe = S.mode === 'pipe', q = S.pipe, climb = pipe && S.vs > 0 && S.a > 0.2, g = SK.g * 0.8 * World.grav, up = vert ? P.pos.y - q.y0 - q.R : 0, rise = vert ? Math.max(0, P.vel.y) : 0, fall = (vert && up >= rise * rise / (2 * g)) || (pipe && S.vs <= 0), k = clamp(S.over || 0, 0, 1);
+  const P = Player, S = P.sk, C = Cam, vert = S.mode === 'vert' && !(S.cross && S.cross.rail), lip = S.mode === 'lip', pipe = S.mode === 'pipe', q = S.pipe, climb = pipe && S.vs > 0 && S.a > 0.2, g = SK.g * 0.8 * World.grav, up = vert ? P.pos.y - q.y0 - q.R : 0, rise = vert ? Math.max(0, P.vel.y) : 0, fall = (vert && up >= rise * rise / (2 * g)) || (pipe && S.vs <= 0), k = clamp(S.over || 0, 0, 1);
   if (fall) {
     if (!k) { S.camT = Math.max(0.42, rise / g); S.camYaw = C.yaw; S.camPitch = C.pitch; const out = q.yaw + Math.PI; S.camTurn = angDiff(out, C.yaw); if (Math.abs(S.camTurn) > 2.6) S.camTurn = (S.vu < 0 ? -1 : 1) * (S.camTurn * (S.vu < 0 ? -1 : 1) + Math.PI * 2) % (Math.PI * 2); }
     S.over = Math.min(1, k + dt / S.camT);
@@ -12127,7 +12171,7 @@ function unlockCamera(dt) {
    LEVEL 10: NIGHT GRIND. A city made for the lid: a walled skatepark with a giant wooden halfpipe, the rough side of town behind its fence,
    a park full of flower boxes across the road, and a smart downtown street. +x east, +z south, the ground is flat at 0.
    ===================================================================== */
-const PK = { high: 12.3, x0: -150, x1: 150, z0: -112, z1: 112, lid: 44, pipe: { x: 0, z: -28, R: 8, flat: 5, hw: 20, gap: 2.8, deck: 6 }, top: 10, lip: 2.6, tw: 15, drain: { x: -15.6, z: 70 } };
+const PK = { high: 12.3, x0: -190, x1: 190, z0: -150, z1: 150, lid: 44, pipe: { x: -10, z: -32, R: 8, flat: 5, hw: 20, gap: 2.8, deck: 6, cut: 4 }, top: 10, lip: 2.6, back: -46.5, drain: { x: -15.6, z: 70 } };      // back: where the storm pipe lets him out
 
 /* ---------- pictures ---------- */
 TX.smooth = canvasTex(128, 128, g => { speckle(g, 128, 128, '#a9acb2', ['#a2a5ab', '#b0b3b9', '#a6a9af'], 500, 3); g.strokeStyle = 'rgba(70,72,84,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, 128, 128); });
@@ -12189,8 +12233,10 @@ const skyline = near => canvasTex(2048, 256, g => { // towers all the way round,
 TX.sky10 = citySky; TX.line10a = skyline(false); TX.line10b = skyline(true);
 
 /* ---------- pieces ---------- */
-const parkHeight = (x, z) => { // the roll-in through the middle of the halfpipe's west side, and the two bowls
-  const p = PK.pipe, a = -p.x - p.R - p.flat; if (Math.abs(z - p.z) < p.gap && x > -17 && x < -17 + PK.tw) { const t = (x + 17) / PK.tw; return PK.top * (1 - smooth(t)); }
+// The channel runs in under the lip, straight and level with the foot of the curve, so that nothing stands up in the halfpipe
+const CH = (() => { const p = PK.pipe, e = p.R - p.cut, x1 = p.x - p.flat - p.cut, y1 = p.R - Math.sqrt(p.R * p.R - e * e), m = e / Math.sqrt(p.R * p.R - e * e), k = 3, top = x1 - (PK.top - y1) / m; return { x0: top - k, x1, y(x) { const t = top - x; return t >= k ? PK.top : t > -k ? PK.top - m * (k - t) ** 2 / (4 * k) : y1 + m * (x1 - x); } }; })();
+const parkHeight = (x, z) => { // the channel, and the two bowls
+  if (x > CH.x0 && x < CH.x1 && Math.abs(z - PK.pipe.z) < PK.pipe.gap) return CH.y(x);
   let h = 0; for (const b of World.bowls) h = Math.min(h, b.floor(x, z)); return h;
 };
 function tower(x0, x1, z0, z1, h, face, o = {}) {
@@ -12215,77 +12261,87 @@ function nightLights(list) { const pos = [], uv = [], W = World, puff3 = []; for
 function streetLamp(x, z, dx, dz, L) { addPole(x, z, 0, 9, TX.tin, 0.17); paint(boxGeo(dx ? 2.6 : 0.16, 0.16, dz ? 2.6 : 0.16, 0), 0x6c7480, x + dx * 1.3, 8.9, z + dz * 1.3); paint(boxGeo(1, 0.24, 1, 0), 0xffe9b8, x + dx * 2.5, 8.75, z + dz * 2.5); L.push([x + dx * 2.5, z + dz * 2.5, 8.5, 8.5]); }
 function kicker(x, z, w, h, l, dir) { ramp(x, 0, z, dir[1] === 'x' ? l : w, h, dir[1] === 'x' ? w : l, dir, TX.wood); }
 // steps up to a front door on the east side of the street: walls to slide down either side, a rail down the middle
-function frontSteps(z, w, n = 5, x = 104) { const H = n * 0.42, land = x - 6, L = World; block(x - 3, 0, z, 6, H, w, TX.stone, { tile: 4, grind: false }); for (let i = 1; i < n; i++) block(land - i * 1.2 + 0.6, 0, z, 1.2, H - i * 0.42, w, TX.stone, { tile: 4, grind: false }); const x0 = land - (n - 1) * 1.2; for (const s of [-1, 1]) block((x0 - 1.5 + x) / 2, 0, z + s * (w / 2 + 0.7), x - x0 + 1.5, H + 0.75, 1.4, TX.stone, { tile: 4 }); slopeRail(land + 0.6, z, H, x0 - 1, z, 0); return H; }
+function frontSteps(z, w, n = 5, x = 124) { const H = n * 0.42, land = x - 6, L = World; block(x - 3, 0, z, 6, H, w, TX.stone, { tile: 4, grind: false }); for (let i = 1; i < n; i++) block(land - i * 1.2 + 0.6, 0, z, 1.2, H - i * 0.42, w, TX.stone, { tile: 4, grind: false }); const x0 = land - (n - 1) * 1.2; for (const s of [-1, 1]) block((x0 - 1.5 + x) / 2, 0, z + s * (w / 2 + 0.7), x - x0 + 1.5, H + 0.75, 1.4, TX.stone, { tile: 4 }); slopeRail(land + 0.6, z, H, x0 - 1, z, 0); return H; }
 
 /* ---------- the whole town ---------- */
 function buildPark() {
-  seed = 2026; World = newWorld(); const W = World, K = PK, p = K.pipe, L = []; Object.assign(W, { level: 10, mood: 'skate', cell: 150, cliffs: true, spawnYaw: Math.PI / 2, bowls: [], kill: q => q.y < -40, capFloor: -7 }); W.terrain = parkHeight; W.spawn.set(-25, K.top, p.z);
+  seed = 2026; World = newWorld(); const W = World, K = PK, p = K.pipe, L = []; Object.assign(W, { level: 10, mood: 'skate', cell: 150, cliffs: true, spawnYaw: Math.PI / 2, bowls: [], kill: q => q.y < -40, capFloor: -7 }); W.terrain = parkHeight; W.spawn.set(PK.back + 2, K.top, p.z);
   const box = (x0, x1, z0, z1, y0, y1, tex, o = {}) => block((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, tex, { tile: 4, ...o }), wall = { tex: TX.smooth, color: 0xffffff };
-  for (const [x0, x1, z0, z1] of [[K.x0 - 2, K.x0, -130, 130], [K.x1, K.x1 + 2, -130, 130], [-152, 152, K.z0 - 2, K.z0], [-152, 152, K.z1, K.z1 + 2]]) block((x0 + x1) / 2, -2, (z0 + z1) / 2, x1 - x0, 140, z1 - z0, null).noCam = true;
+  for (const [x0, x1, z0, z1] of [[K.x0 - 2, K.x0, -170, 170], [K.x1, K.x1 + 2, -170, 170], [-192, 192, K.z0 - 2, K.z0], [-192, 192, K.z1, K.z1 + 2]]) block((x0 + x1) / 2, -2, (z0 + z1) / 2, x1 - x0, 140, z1 - z0, null).noCam = true;
+  const qp = (x, z, nx, nz, hw, R, deck = 3, o = wall) => quarterPipe(x, z, nx, nz, hw, R, { deck, ...o });
 
-  /* ---- the skatepark ---- */
-  // giant wooden halfpipe, with a channel cut through its west side and a taller platform behind that
-  const half = (p.hw - p.gap) / 2; for (const s of [-1, 1]) quarterPipe(p.x - p.flat - p.R, p.z + s * (p.gap + half), 1, 0, half, p.R, { deck: p.deck }); quarterPipe(p.x + p.flat + p.R, p.z, -1, 0, p.hw, p.R, { deck: p.deck }); const pipes = W.pipes, land = W.terrain;
-  W.bowls.push(bowl(-70, -52, -34, 13, 5.5, 3, 11), bowl(-74, -66, 2, 9.5, 4.4, 2.6, 9)); for (const b of W.bowls) pipes.push(b);
-  slab(-5, 5, p.z - p.hw, p.z + p.hw, TX.wood, 0.03, 3);
-  box(-27, -19, p.z - 5, p.z + 5, 0, K.top, TX.wood); quarterPipe(-27, p.z, 1, 0, 4, K.lip, { deck: 4, y: K.top });       // turns him round if he comes back up the channel
-  box(-19, -17, p.z - p.gap, p.z + p.gap, 0, K.top, TX.wood, { grind: false }); ramp(-21.5, 0, p.z + 16.5, 5, K.top, 23, '-z', TX.wood);
-  { const n = 12, f = i => -17 + K.tw * i / n, y = x => K.top * (1 - smooth((x + 17) / K.tw)); for (let i = 0; i < n; i++) { const a = f(i), b = f(i + 1), A = y(a), B = y(b); addStatic(quadGeo([[a, A, p.z - p.gap], [b, B, p.z - p.gap], [b, B, p.z + p.gap], [a, A, p.z + p.gap]], [0, 1, 0], [[i * 0.5, 0], [i * 0.5 + 0.5, 0], [i * 0.5 + 0.5, 2], [i * 0.5, 2]], 0.86), vmat(TX.wood)); for (const s of [-1, 1]) addStatic(quadGeo([[a, 0, p.z + s * p.gap], [b, 0, p.z + s * p.gap], [b, B, p.z + s * p.gap], [a, A, p.z + s * p.gap]], [0, 0, s], [[a / 3, 0], [b / 3, 0], [b / 3, B / 3], [a / 3, A / 3]], 0.7), vmat(TX.wood)); }
-    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) paint(boxGeo(0.9, 0.06, 0.35, 0), 0xff4a3a, -15.5 + i * 2.6, y(-15.5 + i * 2.6) + 0.08, p.z + s * 1.3 * (1 - i * 0.12), s * 0.5, Math.atan((y(-15.1 + i * 2.6) - y(-15.9 + i * 2.6)) / 0.8)); }
+  /* ---- the skatepark: x -120..64, z -74..56 ---- */
+  // giant wooden halfpipe. The west lip has a channel sawn through it; the east deck has another ramp down its back
+  const lw = p.x - p.flat - p.R, le = p.x + p.flat + p.R, B = K.back, plank = {}; quarterPipe(lw, p.z, 1, 0, p.hw, p.R, { deck: p.deck, notch: { w: p.gap, d: p.cut } }); qp(le, p.z, -1, 0, p.hw, p.R, p.deck, plank); qp(le + p.deck, p.z, 1, 0, p.hw, p.R, 0.1, plank); qp(lw - p.deck, p.z - 13, -1, 0, 7, p.R, 0.1, plank);
+  const pipes = W.pipes; W.bowls.push(bowl(-98, -82, -42, 13, 5.5, 3, 11), bowl(-100, -92, 4, 9.5, 4.4, 2.6, 9)); for (const b of W.bowls) pipes.push(b);
+  slab(p.x - p.flat, p.x + p.flat, p.z - p.hw, p.z + p.hw, TX.wood, 0.03, 3);
+  box(B, CH.x0, p.z - 5, p.z + 5, 0, K.top, TX.wood); quarterPipe(B, p.z, 1, 0, 4, K.lip, { deck: 4, y: K.top });       // turns him round if he comes back up the channel
+  ramp((B + CH.x0) / 2, 0, p.z + 16.5, 5, K.top, 23, '-z', TX.wood);
+  { const n = 20, f = i => lerp(CH.x0, CH.x1, i / n), g = p.gap, edge = x => { const d = x - lw; return d < 0 ? x < lw - p.deck ? 0 : p.R : p.R - Math.sqrt(p.R * p.R - (p.R - d) ** 2); }; for (let i = 0; i < n; i++) { const a = f(i), b = f(i + 1), A = CH.y(a), D = CH.y(b); addStatic(quadGeo([[a, A, p.z - g], [b, D, p.z - g], [b, D, p.z + g], [a, A, p.z + g]], [0, 1, 0], [[i * 0.5, 0], [i * 0.5 + 0.5, 0], [i * 0.5 + 0.5, 2], [i * 0.5, 2]], 0.86), vmat(TX.wood));
+      for (const s of [-1, 1]) { const z = p.z + s * g, e0 = edge(a + 0.01), e1 = edge(b - 0.01); if (b > lw - p.deck) { const C = e0 || p.R; paintTex(quadGeo([[a, A, z], [b, D, z], [b, Math.max(D, e1), z], [a, Math.max(A, C), z]], [0, 0, -s], [[a / 3, A / 3], [b / 3, D / 3], [b / 3, e1 / 3], [a / 3, C / 3]]), TX.wood, 0, 0, 0, 0.5); } if (a < lw - p.deck) addStatic(quadGeo([[a, 0, z], [b, 0, z], [b, D, z], [a, A, z]], [0, 0, s], [[a / 3, 0], [b / 3, 0], [b / 3, D / 3], [a / 3, A / 3]], 0.7), vmat(TX.wood)); } }
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const x = CH.x0 + 3 + i * 3; paint(boxGeo(0.9, 0.06, 0.35, 0), 0xff4a3a, x, CH.y(x) + 0.08, p.z + s * 1.3 * (1 - i * 0.12), s * 0.5, Math.atan(CH.y(x + 0.5) - CH.y(x - 0.5))); } }
   // the end of the storm drain that brought him here
-  { const T = K.top + K.lip, g = new THREE.CylinderGeometry(1.9, 1.9, 9, 14, 1, true).rotateZ(Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.tin, side: THREE.DoubleSide })); m.position.set(-31.8, T + 1.5, p.z); W.group.add(m); const d = new THREE.Mesh(new THREE.CircleGeometry(1.85, 16).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x06060c })); d.position.set(-29.4, T + 1.5, p.z); W.group.add(d); paint(new THREE.TorusGeometry(1.95, 0.2, 6, 18).rotateY(Math.PI / 2), 0x8a94a0, -27.35, T + 1.5, p.z); W.solids.push({ x0: -36, x1: -27.3, z0: p.z - 2, z1: p.z + 2, y0: T - 0.5, y1: T + 3.5, noCam: true }); for (const x of [-34.5, -32]) paint(boxGeo(0.6, T, 0.6, 0), 0x4a4e58, x, T / 2, p.z); W.solids.push({ x0: -35, x1: -31.5, z0: p.z - 0.5, z1: p.z + 0.5, y0: 0, y1: T - 0.5, noCam: true }); }
+  { const T = K.top + K.lip, g = new THREE.CylinderGeometry(1.9, 1.9, 9, 14, 1, true).rotateZ(Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: TX.tin, side: THREE.DoubleSide })); m.position.set(B - 4.8, T + 1.5, p.z); W.group.add(m); const d = new THREE.Mesh(new THREE.CircleGeometry(1.85, 16).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x06060c })); d.position.set(B - 2.4, T + 1.5, p.z); W.group.add(d); paint(new THREE.TorusGeometry(1.95, 0.2, 6, 18).rotateY(Math.PI / 2), 0x8a94a0, B - 0.35, T + 1.5, p.z); W.solids.push({ x0: B - 9, x1: B - 0.3, z0: p.z - 2, z1: p.z + 2, y0: T - 0.5, y1: T + 3.5, noCam: true }); for (const x of [B - 7.5, B - 5]) paint(boxGeo(0.6, T, 0.6, 0), 0x4a4e58, x, T / 2, p.z); W.solids.push({ x0: B - 8, x1: B - 4.5, z0: p.z - 0.5, z1: p.z + 0.5, y0: 0, y1: T - 0.5, noCam: true }); }
   // ground: smooth concrete with the bowls cut out of it
-  const gx0 = -90, gx1 = 50, gz0 = -60, gz1 = 40, sh = new THREE.Shape([[gx0, -gz0], [gx0, -gz1], [gx1, -gz1], [gx1, -gz0]].map(q => new THREE.Vector2(...q))); for (const b of W.bowls) sh.holes.push(new THREE.Path(b.hole.map(q => new THREE.Vector2(q[0], -q[1])))); { const g = new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, q.getX(i) / 7, q.getZ(i) / 7); paintTex(g, TX.smooth, 0, 0, 0, 1); }
-  // spine, quarter pipes round the edge
-  quarterPipe(28.5, -34, -1, 0, 11, 4.5, { deck: 0.3, ...wall }); quarterPipe(29.1, -34, 1, 0, 11, 4.5, { deck: 0.3, ...wall }); quarterPipe(47, -34, -1, 0, 13, 4.5, { deck: 3, ...wall }); quarterPipe(47, 22, -1, 0, 11, 4.5, { deck: 3, ...wall }); quarterPipe(-28, 37, 0, -1, 11, 4.5, { deck: 3, ...wall }); quarterPipe(14, 37, 0, -1, 15, 4.5, { deck: 3, ...wall }); quarterPipe(32, -57, 0, 1, 12, 4, { deck: 3, ...wall });
+  const gx0 = -120, gx1 = 64, gz0 = -74, gz1 = 56, sh = new THREE.Shape([[gx0, -gz0], [gx0, -gz1], [gx1, -gz1], [gx1, -gz0]].map(q => new THREE.Vector2(...q))); for (const b of W.bowls) sh.holes.push(new THREE.Path(b.hole.map(q => new THREE.Vector2(q[0], -q[1])))); { const g = new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, q.getX(i) / 7, q.getZ(i) / 7); paintTex(g, TX.smooth, 0, 0, 0, 1); }
+  // spine facing the back of the halfpipe, and quarter pipes round the edge. Two of them side by side with a gap to clear
+  qp(39.7, -30, -1, 0, 12, 4.5, 0.3); qp(40.3, -30, 1, 0, 12, 4.5, 0.3); qp(61, -30, -1, 0, 15, 4.5); qp(61, 25, -1, 0, 12, 4.5); qp(-44, 52, 0, -1, 11, 4.5); qp(-13, 52, 0, -1, 11, 4.5); qp(24, 52, 0, -1, 13, 4.5); qp(24, -71, 0, 1, 10, 4.5);
+  for (const [x, a, b] of [[63, -43, -17], [63, 15, 35]]) skateRail(x, a, x, b, 5.4); for (const [a, b] of [[-53, -35], [-22, -4], [13, 35]]) skateRail(a, 54.2, b, 54.2, 5.4); skateRail(le + p.deck / 2, p.z - 17, le + p.deck / 2, p.z - 3, p.R + 0.9); skateRail(le + p.deck / 2, p.z + 3, le + p.deck / 2, p.z + 17, p.R + 0.9); skateRail(lw - p.deck + 1, p.z + 6, lw - p.deck + 1, p.z + 18, p.R + 0.9);
   // funbox, kickers, ledges, flat rails
-  kicker(-4, 13, 10, 2, 6.5, '+x'); box(-0.75, 13.25, 8, 18, 0, 2, TX.smooth); kicker(16.5, 13, 10, 2, 6.5, '-x'); skateRail(0.5, 13, 12, 13, 2.9); kicker(30, 6, 6, 1.9, 5, '+x'); kicker(40.5, 6, 6, 1.9, 5, '-x');
-  box(-42, -20, 7, 8.8, 0, 0.95, TX.smooth); skateRail(-44, 14, -18, 14, 0.9); box(-42, -24, 20, 21.6, 0, 0.7, TX.smooth); box(-24, -16, 20, 21.6, 0, 1.3, TX.smooth);
+  kicker(-18, 16, 10, 2, 6.5, '+x'); box(-14.75, -0.75, 11, 21, 0, 2, TX.smooth); kicker(2.5, 16, 10, 2, 6.5, '-x'); skateRail(-13.5, 16, -2, 16, 2.9); kicker(24, 22, 7, 1.9, 5, '+x'); kicker(37, 22, 7, 1.9, 5, '-x');
+  box(-74, -48, 15, 16.8, 0, 0.95, TX.smooth); skateRail(-76, 22, -48, 22, 0.9); box(-82, -66, 28, 29.6, 0, 0.7, TX.smooth); box(-66, -58, 28, 29.6, 0, 1.3, TX.smooth); skateRail(-56, -62, -32, -62, 0.9);
   // the big stairs: a raised square in the corner with seven steps down to the east
-  { const H = 2.94; box(-87, -60, 20, 37, 0, H, TX.smooth, { grind: true }); for (let i = 1; i < 7; i++) box(-60 + (i - 1) * 1.3, -60 + i * 1.3, 20, 37, 0, H - i * 0.42, TX.smooth, { grind: false }); slopeRail(-60.8, 24.5, H, -51, 24.5, 0); slopeRail(-60.8, 32.5, H, -51, 32.5, 0); ramp(-84, 0, 16.5, 6, H, 7, '+z', TX.smooth); box(-84, -66, 28, 29.4, H, H + 0.8, TX.smooth); tagWall(4, -73.5, 0.3, 20, 9, [0, -1]); }
-  for (const [i, x, z, w] of [[1, -32, -52, 16], [3, 10, 27, 15], [0, 40, -8, 13], [7, -40, 31, 12], [6, -6, 30, 12]]) tagWall(i, x, 0.09, z, w, 'up'); tagWall(0, -27, 3.4, p.z, 9, [-1, 0]); tagWall(5, 19, 1.8, p.z - 8, 15, [1, 0]); tagWall(2, 19, 1.8, p.z + 10, 13, [1, 0]); tagWall(6, 6.25, 0.2, 18, 3.4, [0, 1]); tagWall(2, 6.25, 0.2, 8, 3.4, [0, -1]); tagWall(4, -19, 1.6, p.z + 12, 11, [-1, 0]);
+  { const H = 2.94; box(-117, -90, 33, 53, 0, H, TX.smooth, { grind: true }); for (let i = 1; i < 7; i++) box(-90 + (i - 1) * 1.3, -90 + i * 1.3, 33, 53, 0, H - i * 0.42, TX.smooth, { grind: false }); slopeRail(-90.8, 38, H, -81, 38, 0); slopeRail(-90.8, 48, H, -81, 48, 0); ramp(-113, 0, 28.5, 7, H, 9, '+z', TX.smooth); box(-113, -96, 43, 44.4, H, H + 0.8, TX.smooth); tagWall(4, -101, 0.3, 33, 9, [0, -1]); }
+  for (const [i, x, z, w] of [[1, -50, -66, 15], [3, 8, 36, 17], [0, 50, -2, 14], [7, -62, 42, 13], [6, -24, 36, 13], [5, -60, -8, 17], [2, -30, 2, 14]]) tagWall(i, x, 0.09, z, w, 'up'); tagWall(0, B, 3.4, p.z, 9, [-1, 0]); tagWall(6, -7.75, 0.2, 21, 3.4, [0, 1]); tagWall(2, -7.75, 0.2, 11, 3.4, [0, -1]); tagWall(4, lw - p.deck, 1.6, p.z + 12, 12, [-1, 0]);
   // fence on two sides, with holes in it
-  for (const [a, b] of [[-90, -46], [-36, -4], [6, 20], [44, 50]]) chainFence(a, -60, b, -60); for (const [a, b] of [[-60, -18], [-8, 14], [24, 40]]) chainFence(-90, a, -90, b);
+  for (const [a, b] of [[-120, -74], [-62, -18], [-6, 11], [37, 48], [57, 64]]) chainFence(a, -74, b, -74); for (const [a, b] of [[-74, -24], [-12, 16], [26, 56]]) chainFence(-120, a, -120, b);
 
-  /* ---- roads ---- */
-  for (const r of [[-150, -89.5, -112, 112], [49.5, 150, -112, 112], [-90, 50, -112, -59.5], [-90, 50, 39.5, 112]]) slab(...r, TX.asphalt, -0.03, 9);
-  slab(-150, 54, 44, 62, TX.asphalt, 0.03, 8); slab(54, 72, -112, 112, TX.asphalt, 0.03, 8); slab(-150, 54, 40, 44, TX.pave, 0.05, 5); slab(-150, 54, 62, 66, TX.pave, 0.05, 5); slab(50, 54, -112, 40, TX.pave, 0.05, 5); slab(50, 54, 66, 112, TX.pave, 0.05, 5); slab(72, 104, -112, 112, TX.pave, 0.05, 5);
-  for (let x = -146; x < 48; x += 9) paint(boxGeo(4.5, 0.04, 0.4, 0), 0xe8c33a, x, 0.06, 53); for (let z = -108; z < 110; z += 9) if (Math.abs(z - 53) > 10) paint(boxGeo(0.4, 0.04, 4.5, 0), 0xe8c33a, 63, 0.06, z); for (let i = 0; i < 7; i++) { paint(boxGeo(1.2, 0.04, 6, 0), 0xf0f0f4, 30 + i * 2.2 - 6.6, 0.06, 53); paint(boxGeo(6, 0.04, 1.2, 0), 0xf0f0f4, 63, 0.06, 30 + i * 2.2); }
-  for (const [x, z] of [[-148, 53], [63, -110], [63, 110]]) { const a = x === 63; block(x, 0, z, a ? 17 : 0.8, 2.6, a ? 0.8 : 17, TX.hazard, { tile: 3 }); }
-  bigCar(-112, 47.5, true, TX.car[1]); bigCar(-6, 58.6, true, TX.car[2]); bigCar(68.4, -38, false, TX.car[0]); bigCar(57.6, 88, false, TX.car[3]); kicker(-96, 47.5, 7, 2.2, 6.5, '-x');
+  /* ---- roads, which carry on out of the level ---- */
+  for (const r of [[-340, -119.5, -340, 340], [63.5, 340, -340, 340], [-120, 64, -340, -73.5], [-120, 64, 55.5, 340]]) slab(...r, TX.asphalt, -0.03, 9);
+  slab(-330, 68, 60, 78, TX.asphalt, 0.03, 8); slab(68, 86, -330, 330, TX.asphalt, 0.03, 8); slab(-190, 68, 56, 60, TX.pave, 0.05, 5); slab(-190, 68, 78, 82, TX.pave, 0.05, 5); slab(64, 68, -150, 56, TX.pave, 0.05, 5); slab(64, 68, 82, 150, TX.pave, 0.05, 5); slab(86, 124, -150, 150, TX.pave, 0.05, 5);
+  for (let x = -326; x < 62; x += 9) paint(boxGeo(4.5, 0.04, 0.4, 0), 0xe8c33a, x, 0.06, 69); for (let z = -326; z < 330; z += 9) if (Math.abs(z - 69) > 10) paint(boxGeo(0.4, 0.04, 4.5, 0), 0xe8c33a, 77, 0.06, z); for (let i = 0; i < 7; i++) { paint(boxGeo(1.2, 0.04, 6, 0), 0xf0f0f4, 37 + i * 2.2, 0.06, 69); paint(boxGeo(6, 0.04, 1.2, 0), 0xf0f0f4, 77, 0.06, 39 + i * 2.2); }
+  for (const [x, z] of [[-188, 69], [77, -148], [77, 148]]) { const a = x === 77; for (const k of [-6, 0, 6]) { block(x + (a ? k : 0), 0, z + (a ? 0 : k), a ? 5 : 0.8, 2.6, a ? 0.8 : 5, TX.hazard, { tile: 3 }); paint(new THREE.SphereGeometry(0.3, 6, 5), 0xffa030, x + (a ? k : 0), 2.85, z + (a ? 0 : k)); L.push([x + (a ? k : 0), z + (a ? 0 : k), 2.9, 2]); } }
+  bigCar(-140, 62.4, true, TX.car[1], 0.5); bigCar(-64, 75.6, true, TX.car[3], 0.5); bigCar(-6, 75.6, true, TX.car[2], 0.5); bigCar(83.8, -52, false, TX.car[0], 0.5); bigCar(70.2, 108, false, TX.car[3], 0.5); kicker(-129, 62.4, 4, 1.5, 5, '-x');
 
   /* ---- the rough side of town ---- */
-  slab(-150, 50, -112, -60, TX.asphalt, 0.02, 9); slab(-150, -90, -60, 40, TX.asphalt, 0.02, 9);
-  tower(-150, -124, -112, -66, 34, 'brick'); tower(-122, -92, -112, -84, 27, 'dark'); tower(-90, -56, -112, -78, 24, 'brick'); tower(-52, -14, -112, -86, 15, 'dark'); tower(-8, 24, -112, -82, 7, 'brick'); tower(28, 50, -112, -92, 30, 'dark');
+  slab(-190, 64, -150, -74, TX.asphalt, 0.02, 9); slab(-190, -120, -74, 56, TX.asphalt, 0.02, 9);
+  tower(-190, -160, -150, -92, 34, 'brick'); tower(-158, -124, -150, -114, 27, 'dark'); tower(-122, -84, -150, -112, 24, 'brick'); tower(-80, -40, -150, -116, 15, 'dark'); tower(-34, 0, -150, -116, 7, 'brick'); tower(28, 62, -150, -126, 30, 'dark');
   // loading docks: a long low stage with roll doors
-  box(-52, -14, -86, -77, 0, 1.35, TX.concrete); for (const x of [-46, -33, -20]) { deco(boxGeo(8, 7, 0.3, 4), TX.tin, x, 4.9, -85.9); paint(boxGeo(8.8, 0.5, 0.6, 0), 0xe8b818, x, 8.6, -85.8); } ramp(-54.5, 0, -81.5, 5, 1.35, 9, '+x', TX.concrete); ramp(-11.5, 0, -81.5, 5, 1.35, 9, '-x', TX.concrete); for (const x of [-52, -39.5, -26.5, -14]) paint(boxGeo(0.5, 1.2, 0.3, 0), 0x22222a, x, 0.7, -76.9);
-  quarterPipe(-73, -78, 0, 1, 11, 4, { deck: 1.6 }); skateRail(-46, -70, -18, -70, 1); for (const y of [1.5, 3.2]) skateRail(-7, -80.6 + (y > 3 ? -0.6 : 0), 23, -80.6 + (y > 3 ? -0.6 : 0), y);
+  box(-80, -40, -116, -106, 0, 1.35, TX.concrete); for (const x of [-74, -60, -46]) { deco(boxGeo(8, 7, 0.3, 4), TX.tin, x, 4.9, -115.9); paint(boxGeo(8.8, 0.5, 0.6, 0), 0xe8b818, x, 8.6, -115.8); } ramp(-82.5, 0, -111, 5, 1.35, 10, '+x', TX.concrete); ramp(-37.5, 0, -111, 5, 1.35, 10, '-x', TX.concrete); for (const x of [-80, -67, -53, -40]) paint(boxGeo(0.5, 1.2, 0.3, 0), 0x22222a, x, 0.7, -105.9);
+  qp(-103, -111, 0, 1, 12, 4.5, 1); skateRail(-74, -96, -44, -96, 1); skateRail(-32, -114.6, 0, -114.6, 1.5);
   // the low factory roof, and the long ramp up to it
-  ramp(36, 0, -87, 24, 7, 7, '-x', TX.concrete); kicker(4, -66, 7, 1.8, 5, '-x'); box(-2, 18, -100, -98.4, 7, 7.9, TX.concrete); skateRail(-4, -90, 20, -90, 7.9 - 0); for (const x of [0, 12]) { block(x, 7, -106, 5, 2.2, 4, TX.tin, { tile: 2 }); } 
-  W.wires[W.wires.length - 1].y = 7.9;
+  ramp(14, 0, -122, 28, 7, 9, '-x', TX.concrete); kicker(-16, -98, 7, 1.8, 5, '-x'); box(-28, -6, -136, -134.4, 7, 7.9, TX.concrete); skateRail(-30, -124, -4, -124, 7.9); for (const x of [-26, -10]) block(x, 7, -144, 5, 2.2, 4, TX.tin, { tile: 2 });
   // rooftops to the west: three in a row with gaps between
-  tower(-150, -128, -60, 40, 29, 'brick'); tower(-126, -108, -54, -28, 5, 'dark'); tower(-126, -108, -21, 4, 6, 'brick'); tower(-126, -108, 11, 34, 5, 'dark'); ramp(-117, 0, -64, 8, 5, 20, '+z', TX.concrete); ramp(-117, 5, -30.5, 7, 1.3, 5, '+z', TX.wood); ramp(-117, 0, 39, 8, 5, 10, '-z', TX.concrete); skateRail(-122, -16, -122, 0, 6.9); W.wires[W.wires.length - 1].y = 6.9; box(-113, -111.4, -50, -36, 5, 5.8, TX.concrete); box(-113, -111.4, 14, 30, 5, 5.8, TX.concrete);
-  for (const [x, z] of [[-60, -66], [26, -74], [-103, -30], [-103, 26]]) dumpster(x, z); for (const [x, z] of [[-98, -66], [-96.6, -67.4], [22, -70], [-95, 8]]) barrel(x, z); for (const [x, z] of [[-57, -68.5], [29, -75], [-100.5, -28], [-106, 6]]) trashBag(x, 0, z, 1); tireStack(-94, -50, 4); tireStack(-99, 34, 3);
-  for (const [i, x, y, z, w, n] of [[2, -73, 6, -78, 22, [0, 1]], [1, -107, 2, -84, 20, [0, 1]], [3, -33, 9.2, -86, 11, [0, 1]], [4, 8, 1, -82, 11, [0, 1]], [0, -128, 8, -41, 24, [1, 0]], [6, -128, 9, 22, 22, [1, 0]], [5, -108, 0.8, -41, 8, [1, 0]], [7, -108, 0.8, -8, 10, [1, 0]], [2, -108, 0.8, 22, 8, [1, 0]], [1, 39, 4, -92, 16, [0, 1]], [6, -124, 4, -88, 16, [1, 0]]]) tagWall(i, x, y, z, w, n);
-  { const x = 39, z = -101, y = 30; for (const [a, b] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) paint(boxGeo(0.5, 9, 0.5, 0), 0x3a3440, x + a, y + 4.5, z + b); paint(new THREE.CylinderGeometry(6, 6, 9, 16), 0x6a4a3c, x, y + 13, z); paint(new THREE.ConeGeometry(6.6, 4, 16), 0x3c3040, x, y + 19.4, z); }      // water tower
+  tower(-190, -166, -88, -14, 29, 'brick'); tower(-190, -166, -12, 54, 36, 'dark'); tower(-164, -144, -56, -28, 5, 'dark'); tower(-164, -144, -21, 4, 6, 'brick'); tower(-164, -144, 11, 36, 5, 'dark'); ramp(-154, 0, -66, 9, 5, 20, '+z', TX.concrete); ramp(-154, 5, -30.5, 8, 1.3, 5, '+z', TX.wood); ramp(-154, 0, 43, 9, 5, 14, '-z', TX.concrete); skateRail(-160, -16, -160, 0, 6.9); box(-149.6, -148, -50, -36, 5, 5.8, TX.concrete); box(-149.6, -148, 14, 31, 5, 5.8, TX.concrete);
+  for (const [x, z] of [[-20, -112], [40, -120], [-139, -34], [-139, 30]]) dumpster(x, z); for (const [x, z] of [[-122, -96], [-120.6, -97.4], [44, -117], [-132, 8]]) barrel(x, z); for (const [x, z] of [[-17, -113], [43.5, -122], [-136.5, -33], [-142, 7]]) trashBag(x, 0, z, 1); tireStack(-126, -60, 4); tireStack(-130, 44, 3);
+  for (const [i, x, y, z, w, n] of [[2, -103, 8, -112, 24, [0, 1]], [1, -141, 2, -114, 22, [0, 1]], [3, -60, 9.2, -116, 12, [0, 1]], [4, -18, 1, -116, 11, [0, 1]], [0, -166, 9, -45, 26, [1, 0]], [6, -166, 10, 20, 24, [1, 0]], [5, -144, 0.8, -42, 8, [1, 0]], [7, -144, 0.8, -8, 10, [1, 0]], [2, -144, 0.8, 24, 8, [1, 0]], [1, 45, 4, -126, 18, [0, 1]], [6, -160, 4, -108, 18, [1, 0]]]) tagWall(i, x, y, z, w, n);
+  { const x = 46, z = -138, y = 30; for (const [a, b] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) paint(boxGeo(0.5, 9, 0.5, 0), 0x3a3440, x + a, y + 4.5, z + b); paint(new THREE.CylinderGeometry(6, 6, 9, 16), 0x6a4a3c, x, y + 13, z); paint(new THREE.ConeGeometry(6.6, 4, 16), 0x3c3040, x, y + 19.4, z); }      // water tower
 
   /* ---- the flower park ---- */
-  slab(-150, 50, 66, 112, TX.lawn, 0.02, 8); slab(-150, 50, 84.5, 90.5, TX.pave, 0.06, 5); slab(-53, -47, 66, 112, TX.pave, 0.055, 5); for (const x of [-122, -88, -14, 22]) { for (const z of [76, 99]) { slab(x - 12, x + 12, z - 4, z + 4, TX.pave, 0.05, 5); flowerBox(x, z, 19, 3); } slab(x - 2, x + 2, 66, 84.5, TX.pave, 0.045, 5); slab(x - 2, x + 2, 90.5, 103, TX.pave, 0.045, 5); }
-  { const x = -50, z = 87.5, a = 8; for (const [X, Z, w, d] of [[x, z - a, a * 2 + 1.4, 1.4], [x, z + a, a * 2 + 1.4, 1.4], [x - a, z, 1.4, a * 2 - 1.4], [x + a, z, 1.4, a * 2 - 1.4]]) block(X, 0, Z, w, 1.1, d, TX.stone, { tile: 4 }); waterSheet(new THREE.PlaneGeometry(a * 2 - 1.2, a * 2 - 1.2), x, 0.75, z, 6, 0x8ae8ff, 0.8); W.solids.push({ x0: x - a, x1: x + a, z0: z - a, z1: z + a, y0: 0, y1: 0.7, noCam: true }); slab(x - 13, x + 13, z - 13, z + 13, TX.pave, 0.065, 5);
+  slab(-190, 64, 82, 150, TX.lawn, 0.02, 8); slab(-190, 64, 113, 119, TX.pave, 0.06, 5); slab(-63, -57, 82, 150, TX.pave, 0.055, 5); for (const x of [-150, -106, -18, 26]) { for (const z of [97, 134]) { slab(x - 14, x + 14, z - 5, z + 5, TX.pave, 0.05, 5); flowerBox(x, z, 21, 3); } slab(x - 2, x + 2, 82, 113, TX.pave, 0.045, 5); slab(x - 2, x + 2, 119, 139, TX.pave, 0.045, 5); }
+  { const x = -60, z = 116, a = 8; for (const [X, Z, w, d] of [[x, z - a, a * 2 + 1.4, 1.4], [x, z + a, a * 2 + 1.4, 1.4], [x - a, z, 1.4, a * 2 - 1.4], [x + a, z, 1.4, a * 2 - 1.4]]) block(X, 0, Z, w, 1.1, d, TX.stone, { tile: 4 }); waterSheet(new THREE.PlaneGeometry(a * 2 - 1.2, a * 2 - 1.2), x, 0.75, z, 6, 0x8ae8ff, 0.8); W.solids.push({ x0: x - a, x1: x + a, z0: z - a, z1: z + a, y0: 0, y1: 0.7, noCam: true }); slab(x - 14, x + 14, z - 14, z + 14, TX.pave, 0.065, 5);
     block(x, 0.6, z, 3, 2.6, 3, TX.stone, { tile: 3 }); const m = starMesh(false); { const st = new THREE.MeshLambertMaterial({ color: 0xb4aea4 }); m.traverse(o => { if (o.isSprite || o.name === 'beam' || (o.isMesh && [].concat(o.material)[0].transparent)) o.visible = false; else if (o.isMesh) o.material = st; }); } m.scale.setScalar(1.9); m.position.set(x, 5.4, z);      // carved stone, so nobody takes it for a real one
     W.group.add(m); W.movers.push({ update: t => { m.rotation.y = t * 0.6; } }); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const jet = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3.4, 7, 1, true), new THREE.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.5, depthWrite: false })); jet.position.set(x + i * 4, 2.3, z + j * 4); W.group.add(jet); W.movers.push({ update: t => { jet.scale.y = 0.9 + Math.sin(t * 7 + i + j * 2) * 0.15; } }); } glowPool(x, 0.95, z, 18, 18, 0x40d0ff, 0.5); }
-  for (const x of [-136, -105, -72, -30, 4, 38]) { townTree(x, 69.5, 11 + srand() * 3); townTree(x, 106, 11 + srand() * 3); } for (const x of [-105, -72, -31, 4, 38]) { bench(x, 82.6); bench(x, 92.4); } box(-146, 48, 108.6, 110, 0, 1.3, TX.stone); quarterPipe(-145, 87.5, 1, 0, 9, 4, { deck: 2.5, ...wall });
+  for (const x of [-174, -128, -84, -36, 4, 48]) { townTree(x, 86.5, 11 + srand() * 3); townTree(x, 144.5, 12 + srand() * 3); } for (const x of [-128, -84, -36, 4]) { bench(x, 110.8); bench(x, 121.2); } box(-188, 62, 146.8, 148, 0, 1.3, TX.stone); qp(-186, 116, 1, 0, 10, 4.5, 2.5); qp(62, 116, -1, 0, 10, 4.5, 1.6);
+  for (let x = -188; x < 62; x += 25) { hedge(x + 12.5, 149.2, 25, 1.6, 4.4); }
 
   /* ---- downtown ---- */
-  const fronts = [[-108, -74, 44, 'lime', 'BANK', 'crumbs only'], [-60, -22, 33, 'pink', 'MUSEUM', 'of fine garbage'], [-8, 26, 58, 'glass', 'HOTEL', 'no raccoons'], [44, 82, 38, 'lime', 'CITY HALL', 'closed forever']];
-  for (const [z0, z1, h, f, name, sub] of fronts) { const z = (z0 + z1) / 2, big = f === 'lime'; tower(104, 150, z0, z1, h, f, { trim: 0xd8ccb4 }); const H = frontSteps(z, big ? 18 : 13, big ? 7 : 5); paint(boxGeo(0.5, 7, 5.4, 0), 0xd8ccb4, 103.9, H + 3.5, z); paint(boxGeo(0.5, 6.2, 4.4, 0), 0x5a3420, 103.75, H + 3.1, z); paint(boxGeo(0.3, 5.6, 0.16, 0), 0xffd880, 103.55, H + 3, z); sign(103.3, H + 9.2, z, [name, sub], 9, -Math.PI / 2);
-    for (const s of [-1, 1]) { const q = z + s * (big ? 7 : 5); if (big) { paint(new THREE.CylinderGeometry(0.8, 0.9, 11, 12), 0xe8dec8, 100.4, H + 5.5, q); W.solids.push({ x0: 99.7, x1: 101.1, z0: q - 0.7, z1: q + 0.7, y0: H, y1: H + 11, noCam: true }); } } if (big) { paint(boxGeo(6, 1.4, 17, 0), 0xe0d6c0, 101.2, H + 11.6, z); W.solids.push({ x0: 98.2, x1: 104, z0: z - 8.5, z1: z + 8.5, y0: H + 11, y1: H + 12.3, noCam: true }); } }
-  for (const [z, hw] of [[-67, 6], [-15, 6], [35, 8]]) { tower(106, 150, z - hw - 1, z + hw + 1, 20, 'dark'); quarterPipe(103, z, -1, 0, hw, 4.5, { deck: 3, ...wall }); } tower(104, 150, 82, 112, 26, 'pink'); tower(104, 150, -112, -108, 30, 'dark'); quarterPipe(103, 97, -1, 0, 10, 4.5, { deck: 2, ...wall });
-  for (const [z, l] of [[-96, 14], [-50, 12], [-28, 12], [4, 14], [26, 10], [58, 14], [80, 12]]) block(79, 0, z, 2.2, 0.95, l, TX.stone, { tile: 4 }); for (const z of [-78, -40, 14, 68]) skateRail(86, z - 7, 86, z + 7, 0.9); for (const z of [-62, -8, 40, 92]) { bench(77, z, false); townTree(75, z + 6, 9); } kicker(82, -66, 7, 1.8, 5, '+x'); flowerBox(91, 46, 3, 7); flowerBox(91, 80, 3, 7);
+  const fronts = [[-146, -108, 44, 'lime', 'BANK', 'crumbs only'], [-88, -48, 33, 'pink', 'MUSEUM', 'of fine garbage'], [-28, 10, 58, 'glass', 'HOTEL', 'no raccoons'], [30, 72, 38, 'lime', 'CITY HALL', 'closed forever'], [104, 146, 30, 'pink', 'THE GRAND', 'live rats tonight']];
+  for (const [z0, z1, h, f, name, sub] of fronts) { const z = (z0 + z1) / 2, big = f === 'lime'; tower(124, 190, z0, z1, h, f, { trim: 0xd8ccb4 }); const H = frontSteps(z, big ? 18 : 13, big ? 7 : 5); paint(boxGeo(0.5, 7, 5.4, 0), 0xd8ccb4, 123.9, H + 3.5, z); paint(boxGeo(0.5, 6.2, 4.4, 0), 0x5a3420, 123.75, H + 3.1, z); paint(boxGeo(0.3, 5.6, 0.16, 0), 0xffd880, 123.55, H + 3, z); sign(123.3, H + 9.2, z, [name, sub], 9, -Math.PI / 2);
+    for (const s of [-1, 1]) { const q = z + s * 7; if (big) { paint(new THREE.CylinderGeometry(0.8, 0.9, 11, 12), 0xe8dec8, 120.4, H + 5.5, q); W.solids.push({ x0: 119.7, x1: 121.1, z0: q - 0.7, z1: q + 0.7, y0: H, y1: H + 11, noCam: true }); } } if (big) { paint(boxGeo(6, 1.4, 17, 0), 0xe0d6c0, 121.2, H + 11.6, z); W.solids.push({ x0: 118.2, x1: 124, z0: z - 8.5, z1: z + 8.5, y0: H + 11, y1: H + 12.3, noCam: true }); } }
+  for (const [z, hw, f] of [[-98, 9, 'dark'], [-38, 9, 'brick'], [20, 9, 'dark'], [88, 15, 'brick']]) { tower(126, 190, z - hw - 1, z + hw + 1, 20, f); qp(123, z, -1, 0, hw, 4.5); }
+  for (const [z, l] of [[-127, 16], [-68, 18], [-9, 16], [51, 16], [125, 16]]) block(96, 0, z, 2.2, 0.95, l, TX.stone, { tile: 4 }); for (const z of [-112, -54, 4, 36, 110]) skateRail(91, z - 7, 91, z + 7, 0.9); for (const z of [-140, -76, -18, 42, 134]) { bench(90, z, false); townTree(89, z + 7, 9); } kicker(98, -82, 7, 1.8, 5, '+x'); flowerBox(104, 66, 3, 7); flowerBox(104, 110, 3, 7);
+
+  /* ---- the rest of the city, out of reach. Streets and blocks on every side, so there is never an edge to see ---- */
+  { const faces = ['brick', 'dark', 'lime', 'glass', 'pink'], mass = (x0, x1, z0, z1, h) => { const g = boxGeo(x1 - x0, h, z1 - z0, 24, 0.75); g.translate((x0 + x1) / 2, h / 2, (z0 + z1) / 2); addStatic(g, FACE[faces[srand() * 5 | 0]]); paint(boxGeo(x1 - x0 + 0.6, 0.6, z1 - z0 + 0.6, 0), 0x2c2834, (x0 + x1) / 2, h, (z0 + z1) / 2); if (srand() < 0.5) paint(boxGeo(5, 4, 5, 0), 0x3a3644, (x0 + x1) / 2 + srand() * 6 - 3, h + 2, (z0 + z1) / 2); };
+    const row = (a0, a1, skip, put) => { for (let a = a0; a < a1;) { let w = 22 + srand() * 20; const b = Math.min(a1, a + w); if (b - a > 8 && !skip.some(([s, t]) => b > s && a < t)) put(a, b); else if (skip.some(([s, t]) => b > s && a < t)) { const k = skip.find(([s, t]) => b > s && a < t); if (k[0] - a > 8) put(a, k[0]); a = k[1]; continue; } a = b + (srand() < 0.25 ? 3 : 0); } }, NS = [[66, 88]], EW = [[58, 80]];
+    row(-250, 270, NS, (a, b) => mass(a, b, 172, 198, 26 + srand() * 34)); row(-250, 270, NS, (a, b) => mass(a, b, 204, 232, 46 + srand() * 46)); row(-260, 270, NS, (a, b) => mass(a, b, -178, -153, 30 + srand() * 30)); row(-260, 270, NS, (a, b) => mass(a, b, -216, -186, 50 + srand() * 46));
+    row(-150, 172, EW, (a, b) => mass(-220, -193, a, b, 30 + srand() * 34)); row(-190, 200, EW, (a, b) => mass(-262, -230, a, b, 50 + srand() * 40)); row(-150, 172, [], (a, b) => mass(193, 222, a, b, 36 + srand() * 40)); mass(64, 92, -290, -262, 54); mass(62, 92, 262, 290, 60); mass(-330, -300, 54, 84, 52);
+    slab(-230, 250, 150, 168, TX.asphalt, 0.025, 8); slab(-230, 250, 168, 172, TX.pave, 0.05, 5); for (const [x, c] of [[-150, 0], [-96, 2], [-20, 1], [36, 3]]) bigCar(x, 163, true, TX.car[c], 0.5); for (const x of [-170, -120, -70, -20, 30]) { townTree(x, 170, 11); streetLamp(x + 24, 169, 0, -1, L); } bigCar(72, -176, false, TX.car[2], 0.5); bigCar(82, 184, false, TX.car[1], 0.5); bigCar(-214, 64, true, TX.car[0], 0.5); for (const z of [-172, -200, 176, 204]) streetLamp(66.5, z, 1, 0, L); for (const x of [-206, -236]) streetLamp(x, 58.5, 0, 1, L); }
 
   /* ---- light ---- */
-  for (const x of [-140, -84, -44, 0, 40]) { streetLamp(x, 42, 0, 1, L); streetLamp(x + 14, 64, 0, -1, L); } for (const z of [-98, -58, -18, 20, 76]) { streetLamp(74, z, -1, 0, L); streetLamp(52, z + 12, 1, 0, L); } for (const [x, z] of [[-94, -72], [-20, -62], [-94, 0], [-94, 36], [44, -66]]) streetLamp(x, z, 0, -1, L); for (const z of [-91, -41, 9, 63]) L.push([95, z, 9.5, 9]);
-  for (const [x, z] of [[-88, -58], [48, -58], [-88, 38], [-44, -56]]) { addPole(x, z, 0, 19, TX.tin, 0.3); paint(boxGeo(5, 1.6, 0.8, 0), 0x3a3e48, x, 19, z); for (const k of [-1.6, 0, 1.6]) { paint(new THREE.SphereGeometry(0.62, 8, 6), 0xffffff, x + k, 19, z + (z < 0 ? 0.5 : -0.5)); } L.push([x + (x < 0 ? 10 : -10), z + (z < 0 ? 10 : -10), 0.1, 20], [x, z, 19, 1]); } nightLights(L);
+  for (const x of [-176, -120, -72, -24, 24]) { streetLamp(x, 58, 0, 1, L); streetLamp(x + 20, 80, 0, -1, L); } for (const z of [-130, -84, -36, 8, 98]) { streetLamp(88, z, -1, 0, L); streetLamp(66, z + 16, 1, 0, L); } for (const [x, z] of [[-122, -88], [-40, -78], [-126, -10], [-126, 36], [56, -84], [6, -80]]) streetLamp(x, z, 0, -1, L); for (const z of [-127, -68, -9, 51, 125]) L.push([114, z, 9.5, 9]);
+  for (const [x, z] of [[-118, -72], [62, -72], [-118, 54], [-58, -70], [62, 54]]) { addPole(x, z, 0, 19, TX.tin, 0.3); paint(boxGeo(5, 1.6, 0.8, 0), 0x3a3e48, x, 19, z); for (const k of [-1.6, 0, 1.6]) { paint(new THREE.SphereGeometry(0.62, 8, 6), 0xffffff, x + k, 19, z + (z < 0 ? 0.5 : -0.5)); } L.push([x + (x < 0 ? 10 : -10), z + (z < 0 ? 10 : -10), 0.1, 20], [x, z, 19, 1]); } nightLights(L);
 
   /* ---- sky and skyline ---- */
   { const S = new THREE.Group(), pts = (n, size, op, col) => { const a = []; for (let i = 0; i < n; i++) { const t = srand() * 6.283, e = 0.2 + srand() * srand() * 1.3; a.push(Math.cos(t) * Math.cos(e) * 380, Math.sin(e) * 380, Math.sin(t) * Math.cos(e) * 380); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); const q = new THREE.Points(g, new THREE.PointsMaterial({ color: col, size, sizeAttenuation: false, transparent: true, opacity: op, depthWrite: false, fog: false })); S.add(q); return q; }, A = pts(420, 1.6, 0.9, 0xffffff), B = pts(170, 2.4, 0.9, 0xcfe0ff), C = pts(34, 3.2, 1, 0xfff0d0);
@@ -12298,19 +12354,19 @@ function buildPark() {
     W.group.add(S); W.movers.push({ update: t => { S.position.set(camera.position.x * 0.8, 0, camera.position.z * 0.8); A.material.opacity = 0.7 + Math.sin(t * 1.3) * 0.2; B.material.opacity = 0.65 + Math.sin(t * 2.1 + 1) * 0.3; C.material.opacity = 0.7 + Math.sin(t * 3.1 + 2) * 0.3; const k = t % 11, n = Math.floor(t / 11), a = n * 2.4, s = k / 0.9; shot.visible = s < 1; if (shot.visible) { shot.position.set(Math.sin(a) * 300 + s * 90, 210 - s * 60, Math.cos(a) * 300); shot.lookAt(0, 60, 0); shot.rotateZ(-0.55); shot.material.opacity = Math.sin(s * 3.14) * 0.9; } } }); }
 
   /* ---- things to find ---- */
-  addStar(K.lid, p.x + p.flat + p.R - 0.5, p.R + K.high, p.z - 11); for (const [x, z, y] of [[-15, -54], [-34, -12], [38, 32], [-34, -66], [-97, 12], [-50, 70], [82, -24], [84, 52], [-117, -45, 5]]) itemCan(x, z, y).refill = true;
-  capLine(0, 13, 12, 13, 5, 3.8); capLine(-42, 14, -20, 14, 8, 1.7); capLine(-42, 7.9, -22, 7.9, 6, 1.8); capRing(-61, -34, 4.5, 8, -4.7); capRing(-70, 2, 3.5, 6, -3.6); capLine(-58, 24.5, -52, 24.5, 4, 3.6, 1.7); capLine(28.8, -42, 28.8, -26, 6, 6.6); capLine(-44, -70, -20, -70, 7, 1.9); capLine(-50, -77.3, -16, -77.3, 7, 2.2); capLine(-2, -90, 18, -90, 6, 8.8); capLine(-117, -26.5, -117, -23, 3, 8); capLine(-117, 5, -117, 10, 3, 8); for (const x of [-122, -88, -14, 22]) for (const z of [74.5, 97.5]) capLine(x - 7, z, x + 7, z, 4, 2); for (const z of [-91, -41, 9, 63]) capLine(97, z, 92, z, 3, 3.4, 2); capLine(86, -45, 86, -35, 4, 1.7); capLine(86, 9, 86, 19, 4, 1.7); for (const s of [-1, 1]) capLine(s * 13 * 0.99, p.z - 14, s * 13 * 0.99, p.z - 8, 3, 10.5); flushStatics();
+  addStar(K.lid, le - 0.5, p.R + K.high, p.z - 11); for (const [x, z, y] of [[-30, -6], [-52, -56], [50, 42], [-60, -84], [-132, 20], [-60, 92], [100, -22], [100, 58], [-154, -45, 5], [-30, 128]]) itemCan(x, z, y).refill = true;
+  capLine(-13, 16, -2, 16, 5, 3.8); capLine(-74, 22, -50, 22, 8, 1.7); capLine(-72, 15.9, -52, 15.9, 6, 1.8); capRing(-90, -42, 4.5, 8, -4.7); capRing(-96, 4, 3.5, 6, -3.6); capLine(-88, 38, -82, 38, 4, 3.6, 1.7); capLine(40, -40, 40, -20, 6, 6.6); capLine(-72, -96, -46, -96, 7, 1.9); capLine(-78, -106.4, -42, -106.4, 7, 2.2); capLine(-28, -124, -6, -124, 6, 8.8); capLine(-154, -26.5, -154, -23, 3, 8); capLine(-154, 5, -154, 10, 3, 8); for (const x of [-150, -106, -18, 26]) for (const z of [95.5, 132.5]) capLine(x - 7, z, x + 7, z, 4, 2); for (const z of [-127, -68, -9, 51, 125]) capLine(117, z, 112, z, 3, 3.4, 2); capLine(91, -59, 91, -49, 4, 1.7); capLine(91, -1, 91, 9, 4, 1.7); capLine(lw + 0.3, p.z - 3, lw + 0.3, p.z + 3, 3, 10.4); capLine(le + 3, p.z + 5, le + 3, p.z + 14, 4, p.R + 1.9); capLine(-32, 51.6, -25, 51.6, 3, 6.6); flushStatics();
   W.arrive = () => tripIn();
 }
 
 /* ---------- the way he arrives: out of the pipe, over a lid, and down the channel before he knows it ---------- */
-function tripIn() { const W = World, P = Player, y = PK.top + PK.lip, m = lidModel(), it = W.trip = { can: { live: false, x: -25, y: PK.top, z: PK.pipe.z }, used: true, kind: 'lid', drop: null, refill: false, refills: 1, m, t: 0, slip: 0 }; (W.items = W.items || []).push(it); m.position.set(-27.9, y + 0.16, PK.pipe.z); W.group.add(m); P.reset(new V3(-29.6, y, PK.pipe.z), Math.PI / 2); Cam.yaw = Math.PI / 2 + 2.5; Cam.pitch = 0.12; Cam.idle = 9; Game.state = 'trip'; updateCamera(0.016, true); }
+function tripIn() { const W = World, P = Player, y = PK.top + PK.lip, m = lidModel(), it = W.trip = { can: { live: false, x: PK.back + 2, y: PK.top, z: PK.pipe.z }, used: true, kind: 'lid', drop: null, refill: false, refills: 1, m, t: 0, slip: 0 }; (W.items = W.items || []).push(it); m.position.set(PK.back - 0.9, y + 0.16, PK.pipe.z); W.group.add(m); P.reset(new V3(PK.back - 2.6, y, PK.pipe.z), Math.PI / 2); Cam.yaw = Math.PI / 2 + 2.5; Cam.pitch = 0.12; Cam.idle = 9; Game.state = 'trip'; updateCamera(0.016, true); }
 function stepTrip(dt) {
   const T = World.trip, P = Player, y = PK.top + PK.lip; T.t += dt; P.stateT += dt; P.yaw = Math.PI / 2; { const k = smooth((T.t - 0.3) / 1.5); Cam.yaw = Math.PI / 2 + 2.5 * (1 - k); Cam.pitch = 0.12 + 0.22 * k; }      // the lens swings from in front of him to behind him
   if (T.t < 0.5) { P.vel.set(0, 0, 0); return; }
-  if (!T.slip && P.pos.x < -28.1) { P.set('ground'); P.vel.x = Math.min(7, P.vel.x + 26 * dt); P.pos.x += P.vel.x * dt; return; }
+  if (!T.slip && P.pos.x < PK.back - 1.1) { P.set('ground'); P.vel.x = Math.min(7, P.vel.x + 26 * dt); P.pos.x += P.vel.x * dt; return; }
   if (!T.slip) { T.slip = T.t; T.x = P.pos.x; P.set('air'); P.jumpType = 'fall'; Sound.crash(); Sound.hurt(); Cam.shake = 0.25; puff(P.pos.x, y + 0.3, P.pos.z, 0xffd040, 14, 6); HUD.toast('WHOA!', 1.2); }
-  const k = Math.min(1, (T.t - T.slip) / 0.85); P.pos.x = lerp(T.x, -18.6, k); P.pos.y = lerp(y, PK.top, k * k) + Math.sin(k * Math.PI) * 1.5; P.vel.set(10, 0, 0); T.m.position.set(P.pos.x + 0.1, P.pos.y - 0.12, P.pos.z); T.m.rotation.y += dt * 14; if (k < 1) return;
+  const k = Math.min(1, (T.t - T.slip) / 0.85); P.pos.x = lerp(T.x, CH.x0 - 0.8, k); P.pos.y = lerp(y, PK.top, k * k) + Math.sin(k * Math.PI) * 1.5; P.vel.set(10, 0, 0); T.m.position.set(P.pos.x + 0.1, P.pos.y - 0.12, P.pos.z); T.m.rotation.y += dt * 14; if (k < 1) return;
   World.group.remove(T.m); World.board = T; mount(); P.sk.mode = 'ground'; P.sk.v = 10; P.vel.set(10, 0, 0); P.sk.stance = Math.PI * 2; Sound.land(); Cam.idle = 9; Game.state = 'play';
 }
 

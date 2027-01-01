@@ -328,14 +328,16 @@ function postbox(x, z, hex) {
   paint(boxGeo(1.4, 1.2, 2.2, 0, 0.8), hex, x, 3.2, z); paint(new THREE.CylinderGeometry(0.7, 0.7, 2.2, 8, 1).rotateX(Math.PI / 2), hex, x, 3.7, z); paint(boxGeo(0.12, 0.9, 0.5, 0), 0xe03a2a, x + 0.8, 4, z + 0.4);
 }
 // a full size car: hood, then roof, are both grab-and-climb height
-function bigCar(x, z, alongX, tex) {
-  const s = (a, y, b, la, h, lb, t, ghost) => block(alongX ? x + a : x + b, y, alongX ? z + b : z + a, alongX ? la : lb, h, alongX ? lb : la, t, { tile: 5, ghost });
-  groundShade(x, z, alongX ? 20 : 9.5, alongX ? 9.5 : 20);
-  s(0, 1.1, 0, 18, 2.4, 7.4, tex, true); World.solids.push({ x0: x - (alongX ? 9 : 3.7), x1: x + (alongX ? 9 : 3.7), z0: z - (alongX ? 3.7 : 9), z1: z + (alongX ? 3.7 : 9), y0: 0, y1: 3.5 });
+function bigCar(x, z, alongX, tex, k = 1) {      // k: size, 1 is the giant one in the street at home
+  const s = (a, y, b, la, h, lb, t, ghost) => block(x + (alongX ? a : b) * k, y * k, z + (alongX ? b : a) * k, (alongX ? la : lb) * k, h * k, (alongX ? lb : la) * k, t, { tile: 5 * k, ghost });
+  const solid = (a, b, y) => World.solids.push({ x0: x - (alongX ? a : b) * k, x1: x + (alongX ? a : b) * k, z0: z - (alongX ? b : a) * k, z1: z + (alongX ? b : a) * k, y0: 0, y1: y * k });
+  groundShade(x, z, (alongX ? 20 : 9.5) * k, (alongX ? 9.5 : 20) * k);
+  s(0, 1.1, 0, 18, 2.4, 7.4, tex, true); solid(9, 3.7, 3.5);
   s(1.2, 3.5, 0, 8.6, 1.9, 6.6, TX.glass, true); s(1.2, 5.4, 0, 9, 0.35, 6.9, tex, true);
   s(1.2, 3.5, 0, 9, 2.25, 6.9, null).grind = true;
-  for (const e of [-1, 1]) { s(e * 9.1, 1.1, 0, 0.5, 0.8, 7.6, TX.tin, true); for (const b of [-2.6, 2.6]) { const [px, pz] = alongX ? [x + e * 9.05, z + b] : [x + b, z + e * 9.05]; paint(boxGeo(alongX ? 0.2 : 1.3, 0.8, alongX ? 1.3 : 0.2, 0), e < 0 ? 0xfff6c8 : 0xd02a20, px, 2.7, pz); } }
-  for (const a of [-5.6, 5.6]) for (const b of [-3.4, 3.4]) { const [px, pz] = alongX ? [x + a, z + b] : [x + b, z + a]; for (const [r, w, hex] of [[1.45, 1.1, 0x26242a], [0.75, 1.2, 0xc8ccd0]]) { const g = new THREE.CylinderGeometry(r, r, w, 12); g.rotateX(Math.PI / 2); paint(g, hex, px, 1.45, pz, alongX ? 0 : Math.PI / 2); } }
+  const at = (a, b) => alongX ? [x + a * k, z + b * k] : [x + b * k, z + a * k];
+  for (const e of [-1, 1]) { s(e * 9.1, 1.1, 0, 0.5, 0.8, 7.6, TX.tin, true); for (const b of [-2.6, 2.6]) { const [px, pz] = at(e * 9.05, b); paint(boxGeo((alongX ? 0.2 : 1.3) * k, 0.8 * k, (alongX ? 1.3 : 0.2) * k, 0), e < 0 ? 0xfff6c8 : 0xd02a20, px, 2.7 * k, pz); } }
+  for (const a of [-5.6, 5.6]) for (const b of [-3.4, 3.4]) { const [px, pz] = at(a, b); for (const [r, w, hex] of [[1.45, 1.1, 0x26242a], [0.75, 1.2, 0xc8ccd0]]) { const g = new THREE.CylinderGeometry(r * k, r * k, w * k, 12); g.rotateX(Math.PI / 2); paint(g, hex, px, 1.45 * k, pz, alongX ? 0 : Math.PI / 2); } }
 }
 function utilityPole(x, z, h, nx = 1, nz = 0) {
   const y = Math.max(0, terrainAt(x, z));

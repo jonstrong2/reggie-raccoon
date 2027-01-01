@@ -137,7 +137,7 @@ function pollInput() {
   let x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
   let y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
   let camX = (k.KeyR ? 1 : 0) - (k.KeyQ ? 1 : 0), camY = 0;
-  let spin = camX, grab = !!k.KeyK, rail = !!k.KeyL, camR = 0;
+  let left = !!k.KeyQ, right = !!k.KeyR, slide = !!(k.ShiftLeft || k.ShiftRight), grab = !!k.KeyK, rail = !!k.KeyL, camR = 0;
   let jump = !!k.Space, crouch = !!(k.ShiftLeft || k.ShiftRight || k.KeyC);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = [...pads].find(p => p && p.connected);
@@ -150,7 +150,7 @@ function pollInput() {
     x += lx + (b[15] ? 1 : 0) - (b[14] ? 1 : 0);
     y += -ly + (b[12] ? 1 : 0) - (b[13] ? 1 : 0);
     if (Opt.easy) rx = ry = 0;                       // easy camera: the right stick is only for mashing
-    camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; spin += (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camR = rx; grab = grab || b[1]; rail = rail || b[3];
+    camX += rx + (b[5] ? 1 : 0) - (b[4] ? 1 : 0); camY += ry; left = left || b[4]; right = right || b[5]; slide = slide || b[6] || b[7]; camR = rx; grab = grab || b[1]; rail = rail || b[3];
     if (edge(1)) Input.pressed.grab = true; if (edge(3)) Input.pressed.grind = true; if (edge(6) || edge(7)) Input.pressed.slide = true;
     jump = jump || b[0]; crouch = crouch || b[1] || b[6] || b[7];
     if (edge(0)) Input.pressed.jump = true;
@@ -162,7 +162,8 @@ function pollInput() {
     Cheat.pad(b, edge, lx, ly); Input.prevPad = b;
   }
   const len = Math.hypot(x, y); if (len > 1) { x /= len; y /= len; }
-  Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab; Input.grindHeld = rail;
+  const spin = left && right ? Input.spin || 1 : right ? 1 : left ? -1 : 0;      // both held: he keeps going the way he was going
+  Input.slideHeld = slide; Input.moveX = x; Input.moveY = y; Input.camX = Player.sk ? camR : camX; Input.camY = camY; Input.spin = spin; Input.grabHeld = grab; Input.grindHeld = rail;
   Input.jumpHeld = jump; Input.crouchHeld = crouch;
 }
 
