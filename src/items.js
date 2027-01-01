@@ -1,6 +1,6 @@
 /* ================== THE JETPACK AND THE WAND ========================= */
 // itemCan(x, z, y, kind): 'lid', 'jet' or 'wand'. One at a time: a new one takes the old one's place, and a hit from an enemy costs it.
-const JET = { tank: 50, climb: 6.5, run: 13, roof: { hub: 62, level: 42, sewer: 60, snow: 126, dump: 82, diner: 48, bay: 96, cave: 46, cellar: 11, factory: 30 } }, WAND = { range: 20, speed: 27, wait: 0.36 };
+const JET = { tank: 50, climb: 6.5, run: 13, roof: { hub: 62, level: 42, sewer: 60, snow: 126, dump: 82, diner: 48, bay: 96, cave: 46, cellar: 11, factory: 30, skate: 40 } }, WAND = { range: 20, speed: 27, wait: 0.36 };
 const itemKind = () => Player.item ? Player.item.kind : '';
 function jetModel() { // two shaken-up soda cans and a lot of tape
   const g = new THREE.Group(), put = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, flat(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };

@@ -38,6 +38,7 @@ Six golden trash can lids each: five goals, plus a bonus one for 100 bottlecaps 
 - **Sewer** (the manhole): needs 11 lids
 - **Mama's Basement** (a broken window round the back of the run-down rental): a small level with one lid, all about the magic wand. Open from the start
 - **The Pop Factory** (the tipped-over pop machine down the road, by the barrier): a small level with one lid, all about RABID POP!. Opens once Mama's Basement is beaten
+- **Night Grind** (the glowing storm drain down the road): a skatepark and the town around it, all made for the lid board. One lid so far, high above the giant halfpipe
 
 The back door by the pool (25 lids) is for the next set of levels and does not open yet.
 All these numbers sit in one line, `GATES`, at the top of `src/gates.js`.

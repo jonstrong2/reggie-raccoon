@@ -27,7 +27,7 @@ const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOW
   'HELL PEPPERS', 'LONG HAUL', 'SIGN OF THE BEAST', 'KITCHEN NIGHTMARE', 'HIGHWAY TO HELL',
   'LIGHT THE LAMP', "DEAD MAN'S CARGO", 'HOLD ON TIGHT', 'TAKE OUT THE TRASH', '8 BLACK PEARLS',
   'REPO MAN', 'RAT RACE', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS',
-  'MIND THE GAP', 'OFF THE DEEP END', 'WATCH YOUR STEP', 'BUCKET LIST', 'CLUB GRUNK', '100 BOTTLECAPS', 'EVICTION NOTICE', 'PRODUCT RECALL'];
+  'MIND THE GAP', 'OFF THE DEEP END', 'WATCH YOUR STEP', 'BUCKET LIST', 'CLUB GRUNK', '100 BOTTLECAPS', 'EVICTION NOTICE', 'PRODUCT RECALL', 'HIGH ROLLER', 'STREET SWEEPER'];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
   'Bonus! Grab 100 bottlecaps in one visit.',
@@ -69,15 +69,17 @@ const STAR_HINTS = [
   'Stomp your way down to the cave beast. Get his club stuck in a pillar.',
   'Bonus! Grab 100 bottlecaps in one visit.',
   'The run-down rental has a broken window round the back. Something in there keeps having babies.',
-  'The big pop machine down the road is chained up. Free it, hit it, and shut the factory down.'
+  'The big pop machine down the road is chained up. Free it, hit it, and shut the factory down.',
+  'It hangs over the giant halfpipe. Crouch into the ramp for the biggest jump you have got.',
+  'A hundred bottlecaps in one visit to your own street.'
 ];
 // Each level's five goals and its bonus lid, by their place in the save. New ones go on the end of the lists above, so old saves still line up.
-const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43] };
-const BONUS_LID = { 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35, 7: 41 };   // a hundred caps in one visit
-const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY' };
+const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43], 10: [44] };
+const BONUS_LID = { 0: 45, 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35, 7: 41 };   // a hundred caps in one visit
+const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY', 10: 'NIGHT GRIND' };
 // Hidden lids: put the name on the end of STAR_NAMES (and an empty hint) and its number here. The pause menu only ever shows how many there are.
-const SECRET_LIDS = [], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
-const LEVEL_ORDER = [1, 3, 4, 2, 7, 5, 6, 8, 9];
+const SECRET_LIDS = [45], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
+const LEVEL_ORDER = [1, 3, 4, 2, 7, 5, 6, 8, 9, 10];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -235,7 +237,7 @@ const Sound = {
   /* Three songs, packed in as mp3: "hub" for the cul-de-sac, "level" for the trailer park, "sewer" below.
      Each ends on a ringing chord, so the next lap starts on its last beat while the old one fades: beats * 60 / bpm. */
   songs: {}, packed: {}, opening: '', heard: [], song: '', songGain: null, nextLap: 0, LAP: { hub: 176 * 60 / 145, level: 176 * 60 / 145, sewer: 128 * 60 / 105, snow: 176 * 60 / 135, dump: 160 * 0.4795, diner: 144 * 60 / 115, bay: 192 * 60 / 150 },
-  LOOP: { boss: [33.9336, 78.505] },   // the end of the boss song leads straight back into its middle
+  LOOP: { boss: [33.9336, 78.505], skate: [6.9, 75.0294] },   // the end of the boss song leads straight back into its middle
   loadSongs() {
     this.bus = this.ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 20000; this.bus.connect(this.tunes);
     for (const k in MUSIC) {
@@ -262,7 +264,7 @@ const Sound = {
   },
   music(state) {
     if (!this.ctx || !this.bus) return;
-    const now = this.ctx.currentTime, want = World.fight > 0 ? 'boss' : World.day ? 'hub' : World.mood === 'cave' || World.mood === 'cellar' ? 'sewer' : World.mood === 'factory' ? 'dump' : ['sewer', 'snow', 'dump', 'diner', 'bay'].includes(World.mood) ? World.mood : 'level';
+    const now = this.ctx.currentTime, want = World.fight > 0 ? 'boss' : World.day ? 'hub' : World.mood === 'cave' || World.mood === 'cellar' ? 'sewer' : World.mood === 'factory' ? 'dump' : ['sewer', 'snow', 'dump', 'diner', 'bay', 'skate'].includes(World.mood) ? World.mood : 'level';
     // unpacked, a song is 30 MB: only the one that is playing stays open
     if (!this.songs[want] && !this.opening && this.packed[want]) { this.opening = want; const done = b => { this.opening = ''; if (b) this.songs = { [want]: b }; else delete this.packed[want]; }; this.ctx.decodeAudioData(this.packed[want].slice(0), done, () => done(null)); }
     if (want !== this.song && this.songs[want]) {
@@ -474,6 +476,7 @@ function setMood(day) {
   if (World.mood === 'dump') { sky.material.map = nightSky; hemi.color.set(0xd2d2ee); hemi.groundColor.set(0x6a5a48); hemi.intensity = 1.55; sun.color.set(0xffeccc); sun.intensity = 1.35; Mood.fog.set(0x3c4066); Mood.near = 90; Mood.far = 430; }
   if (World.mood === 'diner') { sky.material.map = hellSky; hemi.color.set(0xffc8a8); hemi.groundColor.set(0xe0501c); hemi.intensity = 1.7; sun.color.set(0xffc890); sun.intensity = 1.35; Mood.fog.set(0x8a2414); Mood.near = 110; Mood.far = 460; }
   if (World.mood === 'bay') { sky.material.map = baySky; hemi.color.set(0xd8b4d8); hemi.groundColor.set(0x6a4a6a); hemi.intensity = 1.6; sun.color.set(0xffb48c); sun.intensity = 1.1; Mood.fog.set(0xc85a58); Mood.near = 130; Mood.far = 430; }
+  if (World.mood === 'skate') { sky.material.map = citySky; hemi.color.set(0xb8c2f4); hemi.groundColor.set(0x6c5474); hemi.intensity = 1.75; sun.color.set(0xd8deff); sun.intensity = 1.15; Mood.fog.set(0x3c2a5c); Mood.near = 120; Mood.far = 480; }
   if (World.mood === 'snow') { sky.material.map = snowSky; hemi.color.set(0xeceaff); hemi.groundColor.set(0xb8a0d0); hemi.intensity = 1.65; sun.color.set(0xffe0c0); sun.intensity = 1.35; Mood.fog.set(0xcdb4e6); Mood.near = 90; Mood.far = 430; }
 }
 // thick blue-green haze while the lens is below the surface

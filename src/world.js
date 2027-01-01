@@ -518,7 +518,7 @@ function buildHub() {
   road([[0, 44], [0, 189]], 30, TX.road);
   const gap = 0.32; ringSlab(47.4, 48.4, 0.2, TX.plain, gap); ringSlab(48.4, 56, 0.16, TX.walk, gap - 0.04, 5);
   for (const s of [-1, 1]) { slab(s < 0 ? -21 : 15.9, s < 0 ? -15.9 : 21, 49, 150, TX.walk, 0.13, 5); paint(boxGeo(1, 0.3, 102, 0, 1), 0xe4e1d6, s * 15.4, 0.08, 99); ledgeLine(s * 15.4, 48.5, s * 15.4, 149.5, 0.23); }
-  for (const [x, z] of [[-15.2, 70], [15.2, 118]]) { paint(boxGeo(0.7, 0.32, 4.4, 0), 0x1c1c20, x, 0.1, z); }
+  for (const [x, z] of [[15.2, 118]]) { paint(boxGeo(0.7, 0.32, 4.4, 0), 0x1c1c20, x, 0.1, z); }
   for (const [x, z, a] of [[-18, 12, 0.6], [20, -22, 1.9], [6, 74, 0.1]]) paint(new THREE.PlaneGeometry(9, 3).rotateX(-Math.PI / 2), 0x57575e, x, 0.075, z, a);
   // road closed at the top of the rise
   for (const x of [-7.5, 7.5]) { const y = terrainAt(x, 158); block(x, y + 2.2, 158, 12, 1.4, 0.5, TX.hazard, { tile: 3 }); for (const s of [-5, 5]) paint(boxGeo(0.5, 4, 0.5, 0), 0xf0f0f0, x + s, y + 2, 158.4); }
@@ -657,7 +657,9 @@ function buildHub() {
     const b = new THREE.Group(), wings = [-1, 1].map(s => { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.5).rotateX(-Math.PI / 2).translate(s * 0.2, 0, 0), new THREE.MeshBasicMaterial({ color: hex, side: THREE.DoubleSide })); b.add(w); return w; }); World.group.add(b);
     World.movers.push({ update: t => { b.position.set(x + Math.sin(t * 0.7 + z) * 4, 3.4 + Math.sin(t * 2.3 + x) * 0.8, z + Math.cos(t * 0.9 + x) * 2); b.rotation.y = t; wings.forEach((w, k) => { w.rotation.z = (k ? 1 : -1) * Math.sin(t * 16) * 0.9; }); } });
   }
-  manhole(); truckGate(26, -22); caveMouth();
+  /* caps for whoever turns the whole street over */
+  capLine(34, -144, 15, -160.5, 6); capLine(-120, 49.6, -104, 49.6, 5); capLine(63, 40, 70, 40, 3); capLine(-60, 90, -60, 110, 4); capLine(54, 92, 74, 92, 4); capLine(90, -24, 90, -16, 2); capLine(90, 10, 90, 18, 2); capLine(-40, -104, -40, -64, 6, 4.2); capLine(-89, 0, -89, 18, 4); capLine(90, -5, 90, 3, 3); capLine(lerp(POOL[0], POOL[1], 0.15), (POOL[2] + POOL[3]) / 2, lerp(POOL[0], POOL[1], 0.85), (POOL[2] + POOL[3]) / 2, 7, -3);
+  manhole(); truckGate(26, -22); caveMouth(); drainGate();
   flushStatics();
 }
 

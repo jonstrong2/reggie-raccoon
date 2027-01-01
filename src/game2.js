@@ -1140,7 +1140,7 @@ const HUD = {
     const two = n => String(n).padStart(2, '0');
     $('caps').textContent = 'x ' + two(World.capCount);
     $('pie').textContent = snow ? World.gemCount + '/5' : sewer ? World.valves.filter(v => v.on).length + '/3' : World.sliceCount + '/8'; $('pie').previousElementSibling.textContent = snow ? '◆' : sewer ? '⊕' : World.level === 6 ? '●' : '▼'; $('pie').previousElementSibling.style.color = snow ? '#ff7ad0' : World.level === 5 ? '#ff5a18' : World.level === 6 ? '#b48cff' : '';
-    $('pierow').style.display = inLevel && World.level < 7 ? '' : 'none'; $('caprow').style.display = inLevel || riding ? '' : 'none';
+    $('pierow').style.display = inLevel && World.level < 7 ? '' : 'none'; $('caprow').style.display = inLevel || riding || World.capCount >= 50 ? '' : 'none';      // on the street he has to get halfway before he learns that somebody is counting
     $('starcount').textContent = 'x ' + two(stars.filter(Boolean).length);
   }
 };
@@ -1157,7 +1157,7 @@ const Game = {
         for (const m of o.material ? [].concat(o.material) : []) if (m.map && !keep.has(m.map)) m.map.dispose();      // signs and other one-off pictures
       });
     }
-    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : where === 'factory' ? buildFactory() : buildLevel();
+    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : where === 'factory' ? buildFactory() : where === 'skate' ? buildPark() : buildLevel();
     RABID.time = where === 'factory' ? PF.buzz : BAR * 11; wandCans(where); if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     $('boss').style.display = 'none'; Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
@@ -1189,6 +1189,7 @@ const Game = {
     s.live = false; const P = Player;
     this.state = 'star'; this.t = 0; const before = starCount(); stars[s.i] = true; this.fresh = newlyOpen(s.i, before); this.freshT = 0; saveStars(); Sound.fanfare(); HUD.last = '';
     P.vel.set(0, 0, 0); P.set('star'); P.whipT = 0; P.jumpType = ''; P.invuln = 0;
+    if (s.i === PK.lid) P.pos.set(PK.pipe.x + PK.pipe.flat + PK.pipe.R + 3, PK.pipe.R, P.pos.z);      // up on the deck, where there is room to dance
     const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity && !World.frozen && !(World.level === 6 && P.pos.y < -1.2)) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
     P.yaw = Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z);
     this.pendingStar = s; { const b = s.m.getObjectByName('beam'); if (b) b.visible = false; }
@@ -1201,6 +1202,7 @@ const Game = {
     const P = Player;
     if (this.state === 'finale') { stepFinale(dt); return this.effects(dt); }
     if (!World.frozen) for (const m of World.movers) m.update(this.time);
+    if (this.state === 'trip') { stepTrip(dt); return this.effects(dt); }
     if (this.state === 'unlock') { stepUnlock(dt); return this.effects(dt); }
     if (this.state === 'play') {
       const old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
@@ -1230,6 +1232,8 @@ const Game = {
           const [a, b] = caveLocal(P.pos.x, P.pos.z); if (Math.abs(a) < 9 && b < -16 && b > -24 && P.pos.y < d.y + 8) { Sound.appear(); this.load('cave'); HUD.toast('The Undercroft. Light grey breaks. Pause to see the six golden lids.', 4); break; }
         } else if (d.enter === 'window') {                     // through the broken glass
           if (Math.abs(P.pos.z - d.z) < 2.4 && Math.abs(P.pos.x - CE.win.x) < 1.35 && P.pos.y < 2.2 && P.vel.x > 0.5 && ['ground', 'air', 'dive', 'slide', 'rollout'].includes(P.state)) { Sound.appear(); Sound.plink(); this.load('cellar'); HUD.toast('Something is squeaking down here. Smash the blue can!', 4); break; }
+        } else if (d.enter === 'drain') {                      // ducks into the gutter
+          if (P.pos.x < d.x - 0.5 && P.pos.x > d.x - 3.5 && Math.abs(P.pos.z - d.z) < 2.6 && P.pos.y < 1.5) { Sound.appear(); this.load('skate'); break; }
         } else if (d.enter === 'vend') {                       // a good whack and in through the slot
           if (slotFlip(d)) { Sound.appear(); this.load('factory'); HUD.toast('The Pop Factory! Mind the presses.', 4); break; }
         } else if (d.enter === 'drop') {                       // down the manhole
@@ -1254,7 +1258,8 @@ const Game = {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
-      if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
+      if (this.t > 3.6 && !World.level) { this.endBanner(); this.state = 'play'; World.group.remove(s.m); P.set(waterAt(P.pos.x, P.pos.z) ? 'swim' : 'air'); P.jumpType = 'fall'; HUD.toast('That one was not on any list.', 4); }      // won on the street: he is home already
+      else if (this.t > 3.6) { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); }
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');
@@ -1324,7 +1329,7 @@ const Game = {
     const P = Player, near = (p, r) => Math.abs(p.x - P.pos.x) < r && Math.abs(p.z - P.pos.z) < r && p.y - P.pos.y > -0.6 && p.y - P.pos.y < 2.1;
     for (const c of World.caps) if (c.live && !(c.wait > 0) && near(c.m.position, 0.9)) {
       c.live = false; c.m.visible = false; Sound.cap(); if (!c.free) World.capCount++; P.health = Math.min(CFG.maxHealth, P.health + 1);
-      if (c.free || !World.level) continue;                 // the hundred only counts inside a level, and not for endless tricks
+      if (c.free) continue;                                 // endless tricks do not count toward the hundred
       if (World.capCount === 100) hundredCaps();
     }
     for (const c of World.slices) if (c.live && near(c.m.position, World.level === 6 ? 1.6 : 1.1)) {

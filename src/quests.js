@@ -11,6 +11,7 @@ function bossFight(dt, playing) {
 // a hundred caps in one visit: the bonus lid, or an extra life once that lid is his
 function hundredCaps() {
   const P = Player, i = BONUS_LID[World.level]; if (i === undefined || stars[i]) { Game.lives++; Sound.appear(); HUD.toast('100 caps! Extra life!', 3); return; }
+  if (!World.level) { World.enemyStar(i, P.pos.x, P.pos.y + 3.2, P.pos.z, 'You cleaned up the whole street! A SECRET lid!'); return; }
   World.level === 5 ? starAtHand(i, '100 caps!') : World.enemyStar(i, P.pos.x, P.pos.y + 3.2, P.pos.z, '100 caps!');
 }
 
