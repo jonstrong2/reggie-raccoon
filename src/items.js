@@ -1,6 +1,6 @@
 /* ================== THE JETPACK AND THE WAND ========================= */
 // itemCan(x, z, y, kind): 'lid', 'jet' or 'wand'. One at a time: a new one takes the old one's place, and a hit from an enemy costs it.
-const JET = { tank: 50, climb: 6.5, run: 13, roof: 62 }, WAND = { range: 20, speed: 27, wait: 0.36 };
+const JET = { tank: 50, climb: 6.5, run: 13, roof: { hub: 62, level: 42, sewer: 60, snow: 126, dump: 82, diner: 48, bay: 96, cave: 46 } }, WAND = { range: 20, speed: 27, wait: 0.36 };
 const itemKind = () => Player.item ? Player.item.kind : '';
 function jetModel() { // two shaken-up soda cans and a lot of tape
   const g = new THREE.Group(), put = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, flat(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
@@ -26,7 +26,7 @@ function loseItem(why) {
 }
 // thrust: takes over once the jump itself runs out of push
 function jetPush(dt, g) {
-  const P = Player, climb = JET.climb * clamp((JET.roof - P.pos.y) / 12, 0, 1);      // the air gets thin up there
+  const P = Player, climb = JET.climb * clamp((JET.roof[Game.where] - P.pos.y) / 6, 0, 1);      // every level has its own ceiling, a little over its highest spot: the lift fades out in the last six metres
   P.jetT = Math.max(0, (P.jetT || 0) - dt); if (itemKind() !== 'jet' || !Input.jumpHeld || P.airT < 0.1 || P.vel.y > climb + 0.4 || P.jumpType === 'flush' || P.jumpType === 'burn') return;
   P.jumpType = 'jet'; P.vel.y = Math.min(climb, P.vel.y + (g * World.grav + 30) * dt); P.jetT = 0.1; P.fuel -= dt;
   P.jetN = (P.jetN || 0) - dt; if (P.jetN <= 0) { P.jetN = 0.025; const s = Math.sin(P.yaw), c = Math.cos(P.yaw), k = P.jetSide = P.jetSide > 0 ? -0.2 : 0.2, m = new THREE.Mesh(puffGeo, puffMat(Math.random() < 0.6 ? 0xfff6e4 : 0xffb050)); m.position.set(P.pos.x - s * 0.45 + c * k, P.pos.y + 0.75, P.pos.z - c * 0.45 - s * k); World.group.add(m); World.effects.push({ m, v: new V3(rand(-0.8, 0.8), -9, rand(-0.8, 0.8)), life: 0.38, gravity: 0 }); if (k > 0) Sound.noise(0.09, 700 + Math.random() * 300, 0.09); }
@@ -63,11 +63,11 @@ function showItem() { // on his back or in his paw, and the little gauge under t
 // The edge of the neighbourhood. Heading out past the trees he gets walked round in a slow bend until he faces home, camera and all.
 function edgeTurn(dt) {
   const E = World.edge, P = Player; if (!E || !['ground', 'air', 'dive', 'slide', 'rollout', 'skate', 'swim'].includes(P.state) || (P.sk && P.sk.mode !== 'ground' && P.sk.mode !== 'air')) { if (E) World.turnSide = 0; return; }
-  { const [a, b] = caveLocal(P.pos.x, P.pos.z); if (Math.abs(a) < 15 && b > -30 && b < 45) { World.turnSide = 0; return; } }     // the cave lies right on the edge
+  if (Game.where === 'hub') { const [a, b] = caveLocal(P.pos.x, P.pos.z); if (Math.abs(a) < 15 && b > -30 && b < 45) { World.turnSide = 0; return; } }     // the cave lies right on the edge
   const near = d => smooth((E.w - d) / (E.w - 6)), ox = near(E.x1 - P.pos.x) - near(P.pos.x - E.x0), oz = near(E.z1 - P.pos.z) - near(P.pos.z - E.z0), k = Math.min(1, Math.hypot(ox, oz)), v = Math.hypot(P.vel.x, P.vel.z);
   if (k < 0.02 || v < 1) { World.turnSide = 0; return; }
   const out = (P.vel.x * ox + P.vel.z * oz) / (v * Math.hypot(ox, oz)); if (out < -0.25) { World.turnSide = 0; return; }
-  const d = angDiff(Math.atan2(-P.pos.x, -40 - P.pos.z), Math.atan2(P.vel.x, P.vel.z)), side = World.turnSide = World.turnSide || Math.sign(d) || 1, a = side * k * 3 * dt;     // once he starts bending one way he keeps to it
+  const d = angDiff(Math.atan2(-P.pos.x, (E.cz === undefined ? -40 : E.cz) - P.pos.z), Math.atan2(P.vel.x, P.vel.z)), side = World.turnSide = World.turnSide || Math.sign(d) || 1, a = side * k * 3 * dt;     // once he starts bending one way he keeps to it
   swing(P.vel, a); P.yaw += a; P.skidYaw += a; Cam.yaw += a;
 }
 // The ground is solid from above, however he got pushed into it

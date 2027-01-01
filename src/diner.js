@@ -389,7 +389,7 @@ function graveyard(x, z) {
 
 function buildDiner() {
   seed = 4242; World = newWorld(); const W = World; DN.isles.length = 0;
-  Object.assign(W, { level: 5, mood: 'diner', cell: 200, spawnYaw: Math.PI, lava: DN.lava, spins: true, trucks: [], follow: [], jets: [], balls2: [], bars: [], neon: [], signsDown: 0, lap: 0, lapStar: false, hot: 0, flow: { p: 0.35, v: 1, rush: 0, rushT: 34 } });
+  Object.assign(W, { level: 5, mood: 'diner', cell: 200, spawnYaw: Math.PI, lava: DN.lava, edge: { x0: -240, x1: 240, z0: -240, z1: 240, w: 50, cz: 0 }, spins: true, trucks: [], follow: [], jets: [], balls2: [], bars: [], neon: [], signsDown: 0, lap: 0, lapStar: false, hot: 0, flow: { p: 0.35, v: 1, rush: 0, rushT: 34 } });
   W.terrain = dinerGround; W.slope = () => ({ x: 0, z: 0, m: 0 }); W.spawn.set(0, 0, 178);
   { const g = new THREE.PlaneGeometry(900, 900).rotateX(-1.5708), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 34, u.getY(i) * 34); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: TX.lava })); m.position.y = DN.lava; W.group.add(m); }
   isle(0, 0, 62); isle(0, 160, 42); isle(160, 0, 42); isle(0, -162, 44); isle(-162, 0, 44); highway();

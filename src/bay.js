@@ -131,7 +131,7 @@ function bayHeavens() { // everything that hangs in the sky goes where the lens 
   }
 }
 function buildBay() {
-  seed = 7007; World = newWorld(); const W = World; Object.assign(W, { level: 6, mood: 'bay', cell: 200, cliffs: true, spawnYaw: Math.PI, terrain: bayHeight, kill: p => p.y < -110 });
+  seed = 7007; World = newWorld(); const W = World; Object.assign(W, { level: 6, mood: 'bay', cell: 200, cliffs: true, spawnYaw: Math.PI, terrain: bayHeight, kill: p => p.y < -110, edge: { x0: -900, x1: 900, z0: -240, z1: 900, w: 50 } });      // edge: the way out to sea, for anyone flying
   W.spawn.set(0, 92, 20); bayGround(); bayCliffs(); bayHeavens();
   W.sea = waterSheet(new THREE.PlaneGeometry(1100, 1100), 0, BAY.water, 0, 22, 0xb06a92, 0.9); W.sea.position.y = BAY.water;
   { const g = new THREE.RingGeometry(150, 620, 40, 1).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x3c4a72 })); m.position.y = -48; W.group.add(m); }   // the ocean floor goes on
