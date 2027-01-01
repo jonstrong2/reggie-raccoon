@@ -7246,7 +7246,7 @@ function updateCamera(dt, snap) {
   const manual = Math.abs(Input.camX) > 0.01 || Math.abs(Input.camY) > 0.01 || Input.mx || Input.my;
   Cam.idle = manual ? 0 : Cam.idle + dt;
   Cam.yaw -= (Input.camX * 2.6 * dt + Input.mx * 0.0032) * turn;
-  Cam.pitch = clamp(Cam.pitch + (Input.camY * 1.6 * dt + Input.my * 0.0026) * tilt, -0.15, 1.25);
+  Cam.pitch = clamp(Cam.pitch + (Input.camY * 1.6 * dt + Input.my * 0.0026) * tilt, -0.15, Math.max(1.25, Cam.pitch - 2.5 * dt));
   Input.mx = Input.my = 0;
   // drift gently behind Reggie, never while running toward the lens
   const sp = Math.hypot(P.vel.x, P.vel.z);
@@ -7262,7 +7262,8 @@ function updateCamera(dt, snap) {
   if (P.state === 'flush' || (P.jumpType === 'flush' && World.level === 2)) { Cam.yaw += angDiff(Math.atan2(P.vel.x, P.vel.z), Cam.yaw) * Math.min(1, 3.4 * dt); Cam.pitch += (0.36 - Cam.pitch) * Math.min(1, 2 * dt); }
   if (P.sk) skateCamera(dt);
   if (World.boss && World.boss.awake && Cam.idle > 0.8) { const b = World.boss.pos; Cam.yaw += angDiff(Math.atan2(b.x - P.pos.x, b.z - P.pos.z), Cam.yaw) * Math.min(1, 1.8 * dt); }
-  const tgt = new V3(P.pos.x, P.pos.y + 1.4, P.pos.z);
+  if (Cam.lead && !(P.sk && P.sk.over)) { const k = Math.exp(-6 * dt); Cam.lead = Math.hypot(...Cam.lead) < 0.02 || snap ? null : [Cam.lead[0] * k, Cam.lead[1] * k]; }
+  const tgt = new V3(P.pos.x + (Cam.lead ? Cam.lead[0] : 0), P.pos.y + 1.4, P.pos.z + (Cam.lead ? Cam.lead[1] : 0));
   if (snap) Cam.look.copy(tgt);
   else {
     const k = 1 - Math.exp(-14 * dt);
@@ -10227,7 +10228,7 @@ const Mood8 = {
    Items live in cans: itemCan(x, z) puts one anywhere: it looks and pays like any other can, and the lid pops out with the caps.
 // Crash and that lid is gone. Only a can with .refill set gets another (the one in the street, or a mission that needs it). Ramps: quarterPipe(). Anything in World.wires or on a ramp's lip can be ground.
    ===================================================================== */
-const SK = { g: 24, pipeG: 15, cruise: 11, push: 15.5, tuck: 19, max: 21, capLimit: 50 };
+const SK = { g: 24, pipeG: 8, cruise: 12, push: 17, tuck: 21, max: 24, pump: 17.5, launch: 21, capLimit: 50 };
 const MOVES = {   // by stick: none, left, right, up, down. [name, seconds, rolls, turns, tumbles]
   flip: [['LID FLIP', 0.42, 1, 0, 0], ['BIN SPIN', 0.42, 0, 1, 0], ['DUMPSTER FLIP', 0.6, 2, 0, 0], ['TRASH TUMBLE', 0.52, 0, 0, 1], ['RACCOON ROLL', 0.58, 1, 1, 0]],
   grab: ['RIM GRAB', 'STINK GRAB', 'TAIL TUG', 'SUPER LID', 'BELLY SCRATCH'], grind: ['RAIL SCRAPE', 'GARBAGE GRIND', 'LID SLIDE', 'NOSE PICK', 'TAIL DRAG'],
@@ -10342,6 +10343,7 @@ function skateGround(dt, pop) {
     S.v = Math.max(5, S.v - dt); S.grace = 0.45; if (Math.abs(S.bal) > 1) { bail('Tipped over!'); return; } if (S.manT > 6 || S.v <= 5) S.manual = false; }
   else {
     const tuck = S.charge > 0.08, top = tuck ? SK.tuck : I.moveY > 0.2 ? SK.push : SK.cruise; if (I.moveY < -0.3) S.v = Math.max(0, S.v - 24 * dt); else if (S.v < top && (S.v > 1 || tuck || I.moveY > 0.2)) S.v = Math.min(top, S.v + (tuck ? 17 : 13) * dt); else if (S.v > top) S.v -= 2.6 * dt;
+    if (S.v > 4 && S.v < SK.pump && I.moveY > -0.3 && rampAhead()) S.v = Math.min(SK.pump, S.v + 30 * dt);   // he sees it coming and digs in
     if (S.combo.length) { if (S.man < 0.35 || S.keep) { S.keep = false; S.man = 9; S.manual = true; S.manT = 0; S.bal = 0; S.tip = Math.random() < 0.5 ? -0.16 : 0.16; addTrick(S.nose ? 'TIPPY TOES' : 'TIPPY LID'); } else if ((S.grace -= dt) <= 0) payOut(); }
   }
   P.yaw -= I.moveX * (S.manual ? 1.2 : 2.9 - S.v * 0.05) * dt; const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), sl = slopeAt(P.pos.x, P.pos.z), onLand = !P.ground && !S.wet; if (onLand && !S.onPipe) S.v = clamp(S.v - (sl.x * fx + sl.z * fz) * 11 * dt, 0, SK.max);
@@ -10363,6 +10365,7 @@ function skateGround(dt, pop) {
 }
 // a bank too steep to ride up is a wall: back to where he was, and turned along it
 function bankWall(x, z) { const P = Player; if (terrainAt(P.pos.x, P.pos.z) < P.pos.y + CFG.step - 0.02 || pipeAt(P.pos)) return null; const g = slopeAt(P.pos.x, P.pos.z), m = Math.hypot(g.x, g.z) || 1; P.pos.x = x; P.pos.z = z; return { x: -g.x / m, z: -g.z / m }; }
+const rampAhead = () => { const p = Player.pos, a = Player.yaw; return World.pipes && World.pipes.find(q => { const d = q.d(p.x, p.z); return d > 0 && d < q.R + 11 && Math.abs(q.u(p.x, p.z)) < q.hw && Math.abs(p.y - q.y0) < 1.5 && -(Math.sin(a) * q.nx + Math.cos(a) * q.nz) > 0.6; }); };
 const pipeAt = p => World.pipes && World.pipes.find(q => q.has(p.x, p.z));
 function takeOff() { const P = Player, S = P.sk; S.mode = 'air'; S.manual = false; S.wet = false; S.whipped = false; wakeCut(); S.climb = 0; S.spin = 0; S.pipe = null; S.high = P.pos.y; P.ground = null; }
 function hitWall(w) { // head on is a crash; anything else turns him along the wall
@@ -10379,7 +10382,7 @@ function skatePipe(dt, pop) {
   S.a += S.vs / q.R * dt; S.uPos += S.vu * dt; S.grace = S.whipped ? 1.1 : 0.6; if (S.vs < 0 && S.man < 0.35) S.keep = true;   // a combo stays alive on the ramp: flick on the way down and he rolls out balancing
   S.v = Math.hypot(S.vs, S.vu);
   if (S.a <= 0) { S.a = 0; place(); const vx = -q.nx * S.vs + q.rx * S.vu, vz = -q.nz * S.vs + q.rz * S.vu; P.pos.x += q.nx * 0.05; P.pos.z += q.nz * 0.05; P.pos.y = terrainAt(P.pos.x, P.pos.z); P.yaw = Math.atan2(vx, vz); S.mode = 'ground'; S.pipe = null; S.climb = 0; S.v = Math.min(SK.max, Math.hypot(vx, vz)); return; }
-  if (S.a >= Math.PI / 2) { S.a = Math.PI / 2; S.mode = 'vert'; S.whipped = false; S.spin = 0; S.high = 0; S.turned = false; P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, q.y0 + q.R, q.z + q.nz * 0.16 + q.rz * S.uPos); P.vel.set(q.rx * S.vu, S.vs, q.rz * S.vu); S.trick = null; if (S.grind < 0.4 || I.grindHeld) lipOrGrind(); else Sound.whip(); return; }
+  if (S.a >= Math.PI / 2) { S.a = Math.PI / 2; S.mode = 'vert'; S.whipped = false; S.spin = 0; S.high = 0; S.turned = false; P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, q.y0 + q.R, q.z + q.nz * 0.16 + q.rz * S.uPos); S.vs = Math.min(SK.launch, S.vs); P.vel.set(q.rx * S.vu, S.vs, q.rz * S.vu); S.trick = null; if (S.grind < 0.4 || I.grindHeld) lipOrGrind(); else Sound.whip(); return; }
   if (Math.abs(S.uPos) > q.hw) { place(); const c = Math.cos(S.a); P.vel.set(-q.nx * S.vs * c + q.rx * S.vu, S.vs * Math.sin(S.a), -q.nz * S.vs * c + q.rz * S.vu); P.yaw = Math.atan2(P.vel.x, P.vel.z); P.pos.x += q.rx * Math.sign(S.uPos) * 0.5; P.pos.z += q.rz * Math.sign(S.uPos) * 0.5; S.v = Math.hypot(P.vel.x, P.vel.z); takeOff(); return; }
   place();
   function place() { const s = Math.sin(S.a), c = Math.cos(S.a), d2 = q.R * (1 - s); P.pos.set(q.x + q.nx * d2 + q.rx * S.uPos, q.y0 + q.R * (1 - c), q.z + q.nz * d2 + q.rz * S.uPos); P.vel.set(-q.nx * S.vs * c + q.rx * S.vu, S.vs * s, -q.nz * S.vs * c + q.rz * S.vu); S.n.set(q.nx * s, c, q.nz * s); S.phi = turnToward(S.phi, Math.atan2(S.vu, S.vs), 11 * dt); pipeFace(); }
@@ -10399,7 +10402,7 @@ function skateAir(dt) {
   const P = Player, S = P.sk, I = Input, W = World; airTricks(dt); if (S.grind < 0.3 && tryGrind()) return;
   P.vel.y = Math.max(-CFG.maxFall, P.vel.y - (S.mode === 'vert' ? SK.g * 0.8 : SK.g) * W.grav * dt);
   if (S.mode === 'vert') { // straight up over the lip, and back down the same wall
-    const q = S.pipe; S.uPos = clamp(S.uPos + S.vu * dt, -q.hw + 0.4, q.hw - 0.4); P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, P.pos.y + P.vel.y * dt, q.z + q.nz * 0.16 + q.rz * S.uPos); const base = P.vel.y > 0 ? 0 : Math.PI; S.phi = turnToward(S.phi, base, 5.5 * dt); S.n.set(q.nx, 0, q.nz); pipeFace(); P.yaw = q.yaw;
+    const q = S.pipe; S.uPos = clamp(S.uPos + S.vu * dt, -q.hw + 0.4, q.hw - 0.4); P.pos.set(q.x + q.nx * 0.16 + q.rx * S.uPos, P.pos.y + P.vel.y * dt, q.z + q.nz * 0.16 + q.rz * S.uPos); const base = P.vel.y > 4 ? 0 : Math.PI; S.phi = turnToward(S.phi, base, 6.5 * dt); S.n.set(q.nx, 0, q.nz); pipeFace(); P.yaw = q.yaw;
     if (P.vel.y < 0 && P.pos.y <= q.y0 + q.R) { S.mode = 'pipe'; S.a = Math.PI / 2 - 0.001; S.vs = Math.max(-SK.max, P.vel.y); if (!landed()) { if (P.state === 'hurt') P.vel.set(q.nx * 5, 5, q.nz * 5); return; } P.pos.y = q.y0 + q.R - 0.02; } return;
   }
   P.yaw -= I.moveX * 0.9 * dt; S.v = Math.hypot(P.vel.x, P.vel.z); P.vel.x = Math.sin(P.yaw) * S.v; P.vel.z = Math.cos(P.yaw) * S.v; S.n.lerp(new V3(0, 1, 0), Math.min(1, 6 * dt)).normalize(); S.f.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); S.high = Math.max(S.high || -99, P.pos.y);
@@ -10503,13 +10506,19 @@ function drawWake() {
   for (let i = 0; i < n; i++) { const q = wakePts[i], g = wakeAge(q); for (let k = 0; k < 5; k++) { const a = i * 15 + k * 3, b = i * 20 + k * 4, w = q.cut ? 0 : across[k] * g.w; p[a] = q.x + q.fz * w; p[a + 1] = q.y + 0.07 + (q.cut ? 0 : up[k] * g.h); p[a + 2] = q.z - q.fx * w; c[b] = 0.86; c[b + 1] = 0.97; c[b + 2] = 1; c[b + 3] = q.cut ? 0 : pale[k] * g.f * 0.9; } }
   wakeGeo.setDrawRange(0, (n - 1) * 24); wakeGeo.attributes.position.needsUpdate = wakeGeo.attributes.color.needsUpdate = true;
 }
+// Going up a ramp it squares up behind him. Where he stops rising it swings right round and over his head, so the ramp sits at the bottom of the screen,
+// the ground he is about to ride fills the rest, and "up" is already the way he will roll out. Then it sinks in behind him as the curve flattens.
 function skateCamera(dt) {
-  const P = Player, S = P.sk, vert = S.mode === 'vert', lip = S.mode === 'lip', climb = S.mode === 'pipe' && S.vs > 0 && S.a > 0.35, drop = S.mode === 'pipe' && S.vs <= 0 && S.a > 0.7, locked = vert || lip || climb || drop;
-  Cam.back = lerp(Cam.back || 0, vert ? 2.5 + clamp((P.pos.y - S.pipe.y0 - S.pipe.R) * 0.25, 0, 3) : drop ? 2 : 0, 1 - Math.exp(-4 * dt));
-  if (Cam.idle < (locked ? 0.15 : 0.6)) return;
-  // locked to a ramp the camera squares up behind him, then climbs over his shoulder at the top so the landing is in view all the way down
-  const over = vert ? smooth(clamp((7 - P.vel.y) / 12, 0, 1)) : 0, pitch = vert ? lerp(0.25, 0.98, over) : drop ? 0.7 : lip ? 0.35 : 0.27, way = locked ? S.pipe.yaw : P.yaw;
-  Cam.yaw += angDiff(way, Cam.yaw) * Math.min(1, (locked ? 7 : 4.2) * dt); Cam.pitch += (pitch - Cam.pitch) * Math.min(1, (vert ? 5.5 : 3.5) * dt);
+  const P = Player, S = P.sk, C = Cam, vert = S.mode === 'vert', lip = S.mode === 'lip', pipe = S.mode === 'pipe', q = S.pipe, climb = pipe && S.vs > 0 && S.a > 0.2, fall = (vert && P.vel.y < 7) || (pipe && S.vs <= 0), k = clamp(S.over || 0, 0, 1);
+  if (fall) {
+    if (!k) { S.camYaw = C.yaw; S.camPitch = C.pitch; const out = q.yaw + Math.PI; S.camTurn = angDiff(out, C.yaw); if (Math.abs(S.camTurn) > 2.6) S.camTurn = (S.vu < 0 ? -1 : 1) * (S.camTurn * (S.vu < 0 ? -1 : 1) + Math.PI * 2) % (Math.PI * 2); }
+    const g = SK.g * 0.8 * World.grav, up = P.pos.y - q.y0 - q.R, left = vert ? (P.vel.y + Math.sqrt(Math.max(0, P.vel.y ** 2 + 2 * g * up))) / g : 0.45; S.over = Math.min(1, k + dt * Math.max(1.3, (1 - k) / Math.max(0.3, left * 0.8)));      // always there well before the wheels are
+    const e = smooth(S.over), down = pipe ? lerp(0.95, 1.47, Math.sin(S.a)) : 1.47; S.left = q; C.yaw = S.camYaw + S.camTurn * e; C.pitch = lerp(S.camPitch, down, smooth(Math.min(1, S.over * 1.25))); C.idle = 9;
+    const a = pipe ? Math.sin(S.a) : 1; C.back = lerp(C.back || 0, 3.5 * a + (vert ? clamp(up * 0.2, 0, 2) : 0), 1 - Math.exp(-5 * dt)); C.lead = [q.nx * 4.2 * e * a, q.nz * 4.2 * e * a]; return;
+  }
+  const far = S.left ? S.left.d(P.pos.x, P.pos.z) / (S.left.R + 15) : 1, high = S.mode === 'ground' && far > 0 && far < 1 && angDiff(P.yaw, S.left.yaw + Math.PI) ** 2 < 1 ? lerp(0.95, 0.27, far) : 0.27; if (far >= 1 || climb) S.left = null;      // stays up till the ramp behind him is out of the shot
+  S.over = 0; C.back = lerp(C.back || 0, vert ? 2.5 : 0, 1 - Math.exp(-4 * dt)); const locked = vert || lip || climb; if (C.idle < (locked ? 0.15 : 0.6)) return;
+  C.yaw += angDiff(locked ? q.yaw : P.yaw, C.yaw) * Math.min(1, (locked ? 7 : 4.2) * dt); C.pitch += ((lip ? 0.35 : high) - C.pitch) * Math.min(1, (vert ? 5.5 : 3.5) * dt);
 }
 
 /* ---------- something to hit: blow-up dummies that get back up ---------- */

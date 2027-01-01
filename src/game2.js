@@ -1082,7 +1082,7 @@ function updateCamera(dt, snap) {
   const manual = Math.abs(Input.camX) > 0.01 || Math.abs(Input.camY) > 0.01 || Input.mx || Input.my;
   Cam.idle = manual ? 0 : Cam.idle + dt;
   Cam.yaw -= (Input.camX * 2.6 * dt + Input.mx * 0.0032) * turn;
-  Cam.pitch = clamp(Cam.pitch + (Input.camY * 1.6 * dt + Input.my * 0.0026) * tilt, -0.15, 1.25);
+  Cam.pitch = clamp(Cam.pitch + (Input.camY * 1.6 * dt + Input.my * 0.0026) * tilt, -0.15, Math.max(1.25, Cam.pitch - 2.5 * dt));
   Input.mx = Input.my = 0;
   // drift gently behind Reggie, never while running toward the lens
   const sp = Math.hypot(P.vel.x, P.vel.z);
@@ -1098,7 +1098,8 @@ function updateCamera(dt, snap) {
   if (P.state === 'flush' || (P.jumpType === 'flush' && World.level === 2)) { Cam.yaw += angDiff(Math.atan2(P.vel.x, P.vel.z), Cam.yaw) * Math.min(1, 3.4 * dt); Cam.pitch += (0.36 - Cam.pitch) * Math.min(1, 2 * dt); }
   if (P.sk) skateCamera(dt);
   if (World.boss && World.boss.awake && Cam.idle > 0.8) { const b = World.boss.pos; Cam.yaw += angDiff(Math.atan2(b.x - P.pos.x, b.z - P.pos.z), Cam.yaw) * Math.min(1, 1.8 * dt); }
-  const tgt = new V3(P.pos.x, P.pos.y + 1.4, P.pos.z);
+  if (Cam.lead && !(P.sk && P.sk.over)) { const k = Math.exp(-6 * dt); Cam.lead = Math.hypot(...Cam.lead) < 0.02 || snap ? null : [Cam.lead[0] * k, Cam.lead[1] * k]; }
+  const tgt = new V3(P.pos.x + (Cam.lead ? Cam.lead[0] : 0), P.pos.y + 1.4, P.pos.z + (Cam.lead ? Cam.lead[1] : 0));
   if (snap) Cam.look.copy(tgt);
   else {
     const k = 1 - Math.exp(-14 * dt);
