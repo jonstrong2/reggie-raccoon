@@ -1,7 +1,7 @@
 /* =====================================================================
    THE LID: a magic trash can lid he rides like a skateboard.
    Items live in cans: itemCan(x, z) puts one anywhere: it looks and pays like any other can, and the lid pops out with the caps.
-// Crash and that lid is gone. Only a can with .refill set gets another (the one in the street, or a mission that needs it). Ramps: quarterPipe(). Anything in World.wires or on a ramp's lip can be ground.
+// Crash and that lid is gone. Only a can with .refill set gets another (a mission that needs it). Ramps: quarterPipe(). Anything in World.wires or on a ramp's lip can be ground.
    ===================================================================== */
 const SK = { g: 24, pipeG: 8, cruise: 12, push: 17, tuck: 21, max: 24, pump: 17.5, launch: 21, capLimit: 50 };
 const MOVES = {   // by stick: none, left, right, up, down. [name, seconds, rolls, turns, tumbles]
@@ -319,21 +319,7 @@ function skateCamera(dt) {
   C.yaw += angDiff(locked ? q.yaw : P.yaw, C.yaw) * Math.min(1, (locked ? 7 : 4.2) * dt); C.pitch += ((lip ? 0.35 : high) - C.pitch) * Math.min(1, (vert ? 5.5 : 3.5) * dt);
 }
 
-/* ---------- something to hit: blow-up dummies that get back up ---------- */
-class Dummy extends Enemy {
-  constructor(x, z) {
-    super(x, terrainAt(x, z), z); this.r = 0.6; this.h = 2; const g = this.model = new THREE.Group(), b = this.tip = new THREE.Group(), red = flat(0xe0402c), white = flat(0xf6f0e4), dark = flat(0x181420), add = (q, m, X, Y, Z) => { const o = new THREE.Mesh(q, m); o.position.set(X, Y, Z); o.castShadow = true; b.add(o); return o; };
-    add(new THREE.SphereGeometry(0.62, 10, 6), red, 0, 0.5, 0); add(new THREE.CylinderGeometry(0.42, 0.6, 0.8, 10), white, 0, 1.05, 0); add(new THREE.SphereGeometry(0.46, 10, 7), red, 0, 1.65, 0); for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.13, 7, 5), white, s * 0.17, 1.75, 0.38); add(new THREE.SphereGeometry(0.06, 6, 4), dark, s * 0.17, 1.75, 0.5); add(new THREE.ConeGeometry(0.13, 0.3, 5), red, s * 0.3, 2.1, 0); } add(new THREE.BoxGeometry(0.3, 0.06, 0.06), dark, 0, 1.5, 0.45); g.add(b); World.group.add(g);
-  }
-  think(dt) { this.face(Player.pos.x, Player.pos.z, dt, 3); this.tip.rotation.x = Math.sin(this.t * 2.2) * 0.12; this.tip.rotation.z = Math.sin(this.t * 1.7 + this.home.x) * 0.12; }
-  kill() { if (this.dead) return; this.dead = true; this.dieT = 0.35; this.back = Game.time + 9; Sound.stomp(); Sound.tone(900, 120, 0.3, 'sawtooth', 0.15); puff(this.pos.x, this.pos.y + 1, this.pos.z, 0xff6040, 16, 7); }
-  update(dt) { if (this.dead && Game.time > this.back && this.distToPlayer() > 5) { this.dead = false; this.fling = null; this.pos.copy(this.home); this.model.rotation.set(0, 0, 0); this.model.scale.setScalar(1); this.model.visible = true; this.t = 0; if (Player.sk) Player.sk.dead = deadCount(); } super.update(dt); }
-  bump() { const P = Player; if (P.sk) { if (P.whipT <= 0) bail('BOING!'); } else pushAway(P.pos, this.pos, this.r + CFG.radius); }
-}
 function stepSkate(dt, playing) {
   const P = Player; if (P.sk && P.state !== 'skate') { if (P.state === 'air' && P.jumpType === 'bounce') { P.state = 'skate'; P.jumpType = ''; const y = P.vel.y; takeOff(); P.vel.y = Math.min(y, 11); } else { World.board = null; unmount(); } }
   if (playing) { edgeTurn(dt); keepAbove(); } stepItems(dt, playing); stepBolts(dt); stepRabid(dt, playing); showItem(); if (World.items) lureCaps(dt);
-}
-function skateSpot() { // the test spot on the street: two ramps facing each other, a rail, a can and some dummies
-  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).refill = true; itemCan(-9, 70, undefined, 'jet').refill = true; itemCan(9, 82, undefined, 'wand').refill = true; itemCan(-9, 86, undefined, 'rabid').refill = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
 }

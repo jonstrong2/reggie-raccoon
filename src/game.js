@@ -69,7 +69,7 @@ const STAR_HINTS = [
   'Stomp your way down to the cave beast. Get his club stuck in a pillar.',
   'Bonus! Grab 100 bottlecaps in one visit.',
   'The run-down rental has a broken window round the back. Something in there keeps having babies.',
-  'The big pop machine by the sidewalk is chained up. Free it, hit it, and shut the factory down.'
+  'The big pop machine down the road is chained up. Free it, hit it, and shut the factory down.'
 ];
 // Each level's five goals and its bonus lid, by their place in the save. New ones go on the end of the lists above, so old saves still line up.
 const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43] };

@@ -4609,7 +4609,7 @@ const STAR_HINTS = [
   'Stomp your way down to the cave beast. Get his club stuck in a pillar.',
   'Bonus! Grab 100 bottlecaps in one visit.',
   'The run-down rental has a broken window round the back. Something in there keeps having babies.',
-  'The big pop machine by the sidewalk is chained up. Free it, hit it, and shut the factory down.'
+  'The big pop machine down the road is chained up. Free it, hit it, and shut the factory down.'
 ];
 // Each level's five goals and its bonus lid, by their place in the save. New ones go on the end of the lists above, so old saves still line up.
 const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43] };
@@ -5970,7 +5970,7 @@ function buildHub() {
     const b = new THREE.Group(), wings = [-1, 1].map(s => { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.5).rotateX(-Math.PI / 2).translate(s * 0.2, 0, 0), new THREE.MeshBasicMaterial({ color: hex, side: THREE.DoubleSide })); b.add(w); return w; }); World.group.add(b);
     World.movers.push({ update: t => { b.position.set(x + Math.sin(t * 0.7 + z) * 4, 3.4 + Math.sin(t * 2.3 + x) * 0.8, z + Math.cos(t * 0.9 + x) * 2); b.rotation.y = t; wings.forEach((w, k) => { w.rotation.z = (k ? 1 : -1) * Math.sin(t * 16) * 0.9; }); } });
   }
-  manhole(); truckGate(26, -22); skateSpot(); caveMouth();
+  manhole(); truckGate(26, -22); caveMouth();
   flushStatics();
 }
 
@@ -10229,7 +10229,7 @@ const Mood8 = {
 /* =====================================================================
    THE LID: a magic trash can lid he rides like a skateboard.
    Items live in cans: itemCan(x, z) puts one anywhere: it looks and pays like any other can, and the lid pops out with the caps.
-// Crash and that lid is gone. Only a can with .refill set gets another (the one in the street, or a mission that needs it). Ramps: quarterPipe(). Anything in World.wires or on a ramp's lip can be ground.
+// Crash and that lid is gone. Only a can with .refill set gets another (a mission that needs it). Ramps: quarterPipe(). Anything in World.wires or on a ramp's lip can be ground.
    ===================================================================== */
 const SK = { g: 24, pipeG: 8, cruise: 12, push: 17, tuck: 21, max: 24, pump: 17.5, launch: 21, capLimit: 50 };
 const MOVES = {   // by stick: none, left, right, up, down. [name, seconds, rolls, turns, tumbles]
@@ -10547,23 +10547,9 @@ function skateCamera(dt) {
   C.yaw += angDiff(locked ? q.yaw : P.yaw, C.yaw) * Math.min(1, (locked ? 7 : 4.2) * dt); C.pitch += ((lip ? 0.35 : high) - C.pitch) * Math.min(1, (vert ? 5.5 : 3.5) * dt);
 }
 
-/* ---------- something to hit: blow-up dummies that get back up ---------- */
-class Dummy extends Enemy {
-  constructor(x, z) {
-    super(x, terrainAt(x, z), z); this.r = 0.6; this.h = 2; const g = this.model = new THREE.Group(), b = this.tip = new THREE.Group(), red = flat(0xe0402c), white = flat(0xf6f0e4), dark = flat(0x181420), add = (q, m, X, Y, Z) => { const o = new THREE.Mesh(q, m); o.position.set(X, Y, Z); o.castShadow = true; b.add(o); return o; };
-    add(new THREE.SphereGeometry(0.62, 10, 6), red, 0, 0.5, 0); add(new THREE.CylinderGeometry(0.42, 0.6, 0.8, 10), white, 0, 1.05, 0); add(new THREE.SphereGeometry(0.46, 10, 7), red, 0, 1.65, 0); for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.13, 7, 5), white, s * 0.17, 1.75, 0.38); add(new THREE.SphereGeometry(0.06, 6, 4), dark, s * 0.17, 1.75, 0.5); add(new THREE.ConeGeometry(0.13, 0.3, 5), red, s * 0.3, 2.1, 0); } add(new THREE.BoxGeometry(0.3, 0.06, 0.06), dark, 0, 1.5, 0.45); g.add(b); World.group.add(g);
-  }
-  think(dt) { this.face(Player.pos.x, Player.pos.z, dt, 3); this.tip.rotation.x = Math.sin(this.t * 2.2) * 0.12; this.tip.rotation.z = Math.sin(this.t * 1.7 + this.home.x) * 0.12; }
-  kill() { if (this.dead) return; this.dead = true; this.dieT = 0.35; this.back = Game.time + 9; Sound.stomp(); Sound.tone(900, 120, 0.3, 'sawtooth', 0.15); puff(this.pos.x, this.pos.y + 1, this.pos.z, 0xff6040, 16, 7); }
-  update(dt) { if (this.dead && Game.time > this.back && this.distToPlayer() > 5) { this.dead = false; this.fling = null; this.pos.copy(this.home); this.model.rotation.set(0, 0, 0); this.model.scale.setScalar(1); this.model.visible = true; this.t = 0; if (Player.sk) Player.sk.dead = deadCount(); } super.update(dt); }
-  bump() { const P = Player; if (P.sk) { if (P.whipT <= 0) bail('BOING!'); } else pushAway(P.pos, this.pos, this.r + CFG.radius); }
-}
 function stepSkate(dt, playing) {
   const P = Player; if (P.sk && P.state !== 'skate') { if (P.state === 'air' && P.jumpType === 'bounce') { P.state = 'skate'; P.jumpType = ''; const y = P.vel.y; takeOff(); P.vel.y = Math.min(y, 11); } else { World.board = null; unmount(); } }
   if (playing) { edgeTurn(dt); keepAbove(); } stepItems(dt, playing); stepBolts(dt); stepRabid(dt, playing); showItem(); if (World.items) lureCaps(dt);
-}
-function skateSpot() { // the test spot on the street: two ramps facing each other, a rail, a can and some dummies
-  quarterPipe(-30, 24, 1, 0, 8, 4.4); quarterPipe(30, 24, -1, 0, 8, 4.4); skateRail(-13, 11, 13, 11, 0.95); itemCan(8, 66).refill = true; itemCan(-9, 70, undefined, 'jet').refill = true; itemCan(9, 82, undefined, 'wand').refill = true; itemCan(-9, 86, undefined, 'rabid').refill = true; for (const [x, z] of [[0, 25], [-19, 9], [19, 4], [-7, 52], [-22, 34]]) World.enemies.push(new Dummy(x, z));
 }
 /* ================== BOSS MUSIC, REPO MAN, RAT RACE =================== */
 // Is he in the middle of a big fight right now? The boss song fades in for it, and out again when it ends or he runs off.
@@ -11972,9 +11958,9 @@ function shifts(dt) {
 }
 
 /* ---------- the way in: a pop machine on its side by the kerb. Chained and dead until Mama is beaten ---------- */
-const VEND = { x: -37, z: -37, slot: 3.8 };
+const VEND = { x: 27.5, z: 133, slot: 3.8 };       // tipped over on the grass, down the road by the barrier
 function popMachine() {
-  const W = World, open = !!stars[PF.key], { x, z } = VEND, yaw = Math.atan2(-x, -z), G = nest(x, 0.16, z, yaw), m = new THREE.Group(), LT = (hex, w, h, d, a, b, c) => bit(BOX(w, h, d), hex, a, b, c, m), paints = (w, h, draw) => canvasTex(w, h, draw, false), face = (tex, w, h, lamb, p, a, b, c) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new (lamb ? THREE.MeshLambertMaterial : THREE.MeshBasicMaterial)({ map: tex })); q.position.set(a, b, c); q.userData.live = true; p.add(q); return q; };
+  const W = World, open = !!stars[PF.key], { x, z } = VEND, yaw = Math.atan2(-x, -14), G = nest(x, 0.05, z, yaw), m = new THREE.Group(), LT = (hex, w, h, d, a, b, c) => bit(BOX(w, h, d), hex, a, b, c, m), paints = (w, h, draw) => canvasTex(w, h, draw, false), face = (tex, w, h, lamb, p, a, b, c) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new (lamb ? THREE.MeshLambertMaterial : THREE.MeshBasicMaterial)({ map: tex })); q.position.set(a, b, c); q.userData.live = true; p.add(q); return q; };
   m.rotation.z = Math.PI / 2; m.position.y = 3.1; G.add(m); LT(open ? 0x3f9a1c : 0x3a6a2a, 6.4, 11.4, 5, 0, 0, 0); for (const k of [-1, 1]) { LT(0x1c1c22, 6.7, 0.5, 5.3, 0, k * 5.6, 0); LT(0x1c1c22, 0.3, 11.2, 0.3, k * 3.15, 0, 2.45); }
   face(paints(256, 256, g => { const r = g.createRadialGradient(128, 128, 10, 128, 128, 180); r.addColorStop(0, open ? '#d8ff40' : '#5a7a30'); r.addColorStop(1, open ? '#3fae10' : '#22381a'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); g.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 220, i * 0.5236, i * 0.5236 + 0.26); g.fill(); } g.translate(128, 128); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.lineWidth = 14; g.lineJoin = 'round'; g.strokeStyle = '#14141a'; g.font = '900 78px Arial'; for (const [t, y, c, n] of [['RABID', -8, open ? '#ffffff' : '#b8c0a8', 230], ['POP!', 68, open ? '#ffe030' : '#a89a50', 200]]) { g.strokeText(t, 0, y, n); g.fillStyle = c; g.fillText(t, 0, y, n); } }), 5.5, 6.6, !open, m, 0, 1.9, 2.53);
   LT(0x15151a, 5.2, 2.9, 0.3, 0, -3.7, 2.45); LT(0x9aa2aa, 1, 1.5, 0.3, 2.5, -1.9, 2.55); LT(0x101014, 0.14, 0.7, 0.1, 2.5, -1.7, 2.72); LT(0xf2b90c, 5.9, 0.22, 0.2, 0, -2.05, 2.6); const hole = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.1), new THREE.MeshBasicMaterial({ color: open ? 0xb8ff30 : 0x050506, fog: false })); hole.position.set(0, -3.8, 2.64); hole.userData.live = true; m.add(hole); melt(m);

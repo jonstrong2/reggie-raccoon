@@ -37,7 +37,7 @@ Six golden trash can lids each: five goals, plus a bonus one for 100 bottlecaps 
 - **The Undercroft** (the cave in the thickest trees, back corner past the reservoir): open for now, a lid lock comes later. Three floors of maze round a bottomless hole. Light grey breaks: whip the walls, stomp the floors
 - **Sewer** (the manhole): needs 5 lids
 - **Mama's Basement** (a broken window round the back of the run-down rental): a small level with one lid, all about the magic wand. Open from the start
-- **The Pop Factory** (the tipped-over pop machine by the sidewalk): a small level with one lid, all about RABID POP!. Opens once Mama's Basement is beaten
+- **The Pop Factory** (the tipped-over pop machine down the road, by the barrier): a small level with one lid, all about RABID POP!. Opens once Mama's Basement is beaten
 
 ## Editing
 
