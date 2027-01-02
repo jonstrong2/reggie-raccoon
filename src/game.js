@@ -27,7 +27,9 @@ const STAR_NAMES = ['THE CLIMB', '100 BOTTLECAPS', 'WHOLE PIE', 'BRUISER BEATDOW
   'HELL PEPPERS', 'LONG HAUL', 'SIGN OF THE BEAST', 'KITCHEN NIGHTMARE', 'HIGHWAY TO HELL',
   'LIGHT THE LAMP', "DEAD MAN'S CARGO", 'HOLD ON TIGHT', 'TAKE OUT THE TRASH', '8 BLACK PEARLS',
   'REPO MAN', 'RAT RACE', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS', '100 BOTTLECAPS',
-  'MIND THE GAP', 'OFF THE DEEP END', 'WATCH YOUR STEP', 'BUCKET LIST', 'CLUB GRUNK', '100 BOTTLECAPS', 'EVICTION NOTICE', 'PRODUCT RECALL', 'HIGH ROLLER', 'STREET SWEEPER', 'FULL OF HOT AIR'];
+  'MIND THE GAP', 'OFF THE DEEP END', 'WATCH YOUR STEP', 'BUCKET LIST', 'CLUB GRUNK', '100 BOTTLECAPS', 'EVICTION NOTICE', 'PRODUCT RECALL', 'HIGH ROLLER', 'STREET SWEEPER', 'FULL OF HOT AIR',
+  'STREETFIGHT', 'RINSE CYCLE', 'LOST AND FOUND', 'BOILING POINT', 'TOP SHELF', 'THE ONE THAT GOT AWAY'
+];
 const STAR_HINTS = [
   'Scale the scrap mountain and ride the magnet to the crane.',
   'Bonus! Grab 100 bottlecaps in one visit.',
@@ -72,16 +74,22 @@ const STAR_HINTS = [
   'The big pop machine down the road is chained up. Free it, hit it, and shut the factory down.',
   'It hangs over the giant halfpipe. Crouch into the ramp for the biggest jump you have got.',
   'A hundred bottlecaps in one visit to your own street.',
-  'He wears a crown he never earned. Wait until he runs out of puff, get on top, and butt stomp a patch.'
+  'He wears a crown he never earned. Wait until he runs out of puff, get on top, and butt stomp a patch.',
+  'At the end of the pound waits a man with an axe. Make him miss, then hit him while it is stuck. Four times.',
+  'The wash room is off the long hallway. Climb the tubs and pipes to the top.',
+  'Lost and found is off the long run of cracking squares. It is a lot of cabinets.',
+  'The boiler room is next to the kennels. All the way down. Then back.',
+  'Top shelf in the vet room. Mind the patients.',
+  'In the kennels there is a tin ledge off to the side of the swinging cages.'
 ];
 // Each level's five goals and its bonus lid, by their place in the save. New ones go on the end of the lists above, so old saves still line up.
-const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43], 10: [44], 11: [46], 12: [] };
+const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43], 10: [44], 11: [46], 12: [47, 48, 49, 50, 51, 52] };
 const BONUS_LID = { 0: 45, 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35, 7: 41 };   // a hundred caps in one visit
-const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY', 10: 'NIGHT GRIND', 11: 'SKY CASTLE', 12: '? ? ?' };
-const HUSH_LEVELS = [6, 11];        // found, not told: their names stay out of the menu until he has won something there
+const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY', 10: 'NIGHT GRIND', 11: 'SKY CASTLE', 12: 'THE POUND' };
+const HUSH_LEVELS = [6, 11, 12];        // found, not told: their names stay out of the menu until he has won something there
 // Hidden lids: put the name on the end of STAR_NAMES (and an empty hint) and its number here. The pause menu only ever shows how many there are.
 const SECRET_LIDS = [45], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
-const LEVEL_ORDER = [1, 3, 4, 2, 7, 5, 6, 8, 9, 10, 11];
+const LEVEL_ORDER = [1, 3, 4, 2, 7, 5, 6, 8, 9, 10, 11, 12];
 
 const V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -481,7 +489,7 @@ function setMood(day) {
   if (World.mood === 'cave') { hemi.color.set(0xd2daf0); hemi.groundColor.set(0x6c748c); hemi.intensity = 2.3; sun.color.set(0xdce6ff); sun.intensity = 1.1; Mood.fog.set(0x04060c); Mood.near = 26; Mood.far = 96; }
   if (World.mood === 'cellar') { hemi.color.set(0xe8e6d4); hemi.groundColor.set(0x6c6a60); hemi.intensity = 1.75; sun.color.set(0xffe4b4); sun.intensity = 1; Mood.fog.set(0x0c0e0e); Mood.near = 34; Mood.far = 105; }
   if (World.mood === 'factory') { hemi.color.set(0xc4dce8); hemi.groundColor.set(0x4c5c48); hemi.intensity = 1.6; sun.color.set(0xffe2a8); sun.intensity = 1.15; Mood.fog.set(0x0a1210); Mood.near = 45; Mood.far = 165; }
-  if (World.mood === 'room') { hemi.color.set(0xc8c0d8); hemi.groundColor.set(0x504858); hemi.intensity = 1.5; sun.color.set(0xffd8a8); sun.intensity = 0.9; Mood.fog.set(0x0a080c); Mood.near = 20; Mood.far = 90; }
+  if (World.mood === 'room') { hemi.color.set(0xc8c0d8); hemi.groundColor.set(0x6a6274); hemi.intensity = 1.7; sun.color.set(0xffd8a8); sun.intensity = 0.9; Mood.fog.set(0x0a080c); Mood.near = 20; Mood.far = 90; }
   if (World.mood === 'dump') { sky.material.map = nightSky; hemi.color.set(0xd2d2ee); hemi.groundColor.set(0x6a5a48); hemi.intensity = 1.55; sun.color.set(0xffeccc); sun.intensity = 1.35; Mood.fog.set(0x3c4066); Mood.near = 90; Mood.far = 430; }
   if (World.mood === 'diner') { sky.material.map = hellSky; hemi.color.set(0xffc8a8); hemi.groundColor.set(0xe0501c); hemi.intensity = 1.7; sun.color.set(0xffc890); sun.intensity = 1.35; Mood.fog.set(0x8a2414); Mood.near = 110; Mood.far = 460; }
   if (World.mood === 'bay') { sky.material.map = baySky; hemi.color.set(0xd8b4d8); hemi.groundColor.set(0x6a4a6a); hemi.intensity = 1.6; sun.color.set(0xffb48c); sun.intensity = 1.1; Mood.fog.set(0xc85a58); Mood.near = 130; Mood.far = 430; }

@@ -5,7 +5,7 @@ const Menu = {
   LISTS: {
     main: () => [['RESUME', () => Menu.close()], ['LIDS', () => Menu.go('lids')], ['OPTIONS', () => Menu.go('options')], ['HOW TO PLAY', () => Menu.go('how')], ...(Dev.on ? [['DEVELOPER MODE', () => Menu.go('dev')]] : []),
       ...(Game.where === 'hub' ? [] : [['BACK TO THE STREET', () => { Menu.close(); Game.goHome(); }]]), ['TITLE SCREEN', () => Game.toTitle()], [Menu.sure ? 'SURE? PRESS AGAIN' : 'QUIT GAME', () => { if (Menu.sure) return Game.quit(); Menu.sure = true; Menu.draw(); }, 0, Menu.sure ? 'Your lids are saved.' + (World.level ? ' You start this level over next time.' : '') : '']],
-    over: () => [['CONTINUE', () => { Menu.go(''); Game.lives = CFG.startLives; Game.comeRound(); lockPointer(); Wipe.open(); }], ['TITLE SCREEN', () => { Game.lives = CFG.startLives; Game.toTitle(); Wipe.open(); }]],
+    over: () => [['CONTINUE', () => { Menu.go(''); Game.lives = CFG.startLives; Game.comeRound(); lockPointer(); Wipe.open(); }], ['TITLE SCREEN', () => { Game.lives = CFG.startLives; if (Game.over) { Game.over = false; if (World.level === 12 || World.dark) Dusk.lose(); } Game.toTitle(); Wipe.open(); }]],
     options: () => [
       ['EASY CAMERA', 'easy', 0, 'The camera stays behind Reggie by itself. The right stick and the mouse do nothing.'],
       ['CAMERA SPEED', 'speed', 5, 'How fast the camera turns when you move it.'],

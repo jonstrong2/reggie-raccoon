@@ -163,7 +163,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) Dev.h
     devpick: () => LEVEL_ORDER.map(l => [LEVEL_NAMES[l], () => { Dev.level = l; Menu.go('devflip'); }, 0, '', starsIn(l) + ' / ' + LEVEL_LIDS[l].length]),
     devflip: () => LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => { stars[i] = !stars[i]; Dev.reset(); }, 0, STAR_HINTS[i], stars[i] ? 'ON' : 'OFF', stars[i]]),
     devlevel: () => [act('THE STREET', () => Dev.go('hub')), ...LEVEL_ORDER.map(l => [LEVEL_NAMES[l], () => { Dev.level = l; Menu.go('devlid'); }, 0, '', '▶'])],
-    devlid: () => { const where = ['', 'level', 'sewer', 'snow', 'dump', 'diner', 'bay', 'cave', 'cellar', 'factory', 'skate', 'castle'][Dev.level]; return [['START OF THE LEVEL', () => Dev.go(where)], ...LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => Dev.go(where, i), 0, STAR_HINTS[i]])]; },
+    devlid: () => { const where = ['', 'level', 'sewer', 'snow', 'dump', 'diner', 'bay', 'cave', 'cellar', 'factory', 'skate', 'castle', 'van'][Dev.level]; return [['START OF THE LEVEL', () => Dev.go(where)], ...LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => Dev.go(where, i), 0, STAR_HINTS[i]])]; },
     devitem: () => [act('SKATE LID', () => Dev.give('lid')), act('JETPACK', () => Dev.give('jet')), act('MAGIC WAND', () => Dev.give('wand')), act('RABID POP!', () => Dev.give('rabid')), act('NOTHING', () => Dev.give(''))],
     devdeath: () => [['KNOCKED OUT', 'ko'], ['FLATTENED', 'flat'], ['DROWNED', 'drown'], ['FROZEN', 'freeze'], ['LAVA', 'lava'], ['GOO', 'sink'], ['INTO THE DARK', 'void']].map(([n, k]) => act(n, () => Dev.death(k)))
   });

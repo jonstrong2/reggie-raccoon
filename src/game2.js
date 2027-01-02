@@ -616,7 +616,7 @@ function updatePlayer(dt, camYaw) {
   }
 
   // hazards
-  if (World.kill ? World.kill(P.pos) : P.pos.y < -5 && Game.where === 'level') Game.die(World.level === 7 ? 'void' : true);
+  if (World.kill ? World.kill(P.pos) : P.pos.y < -5 && Game.where === 'level') Game.die(World.level === 7 || World.level === 12 ? 'void' : true);
 }
 
 /* ---------- falling too far ----------
@@ -1279,13 +1279,13 @@ const Game = {
     } else if (this.state === 'dead') {
       this.t += dt; stepDeath(dt);
       if (Dev.fate && this.t > this.wait && !Wipe.on) Wipe.go(() => { this.endBanner(); Dev.revive(); });
-      if (this.t > this.wait && !Wipe.on) Wipe.go(() => { this.endBanner(); if (this.lives > 0) return this.comeRound(); this.state = 'over'; Sound.gameOver(); Menu.go('over'); return 'stay'; });
+      if (this.t > this.wait && !Wipe.on) Wipe.go(() => { this.endBanner(); if (this.lives > 0) return this.comeRound(); this.state = 'over'; this.over = true; Sound.gameOver(); Menu.go('over'); return 'stay'; });
     } else if (this.state === 'star') {
       this.t += dt;
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
       if (this.t > 3.6 && !World.level) { this.endBanner(); this.state = 'play'; World.group.remove(s.m); P.set(waterAt(P.pos.x, P.pos.z) ? 'swim' : 'air'); P.jumpType = 'fall'; HUD.toast('That one was not on any list.', 4); }      // won on the street: he is home already
-      else if (this.t > 3.6 && !Wipe.on) Wipe.go(() => { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('star', lv); HUD.toast(Dusk.hello() ? 'Lid saved! ...Was it always this dark?' : goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : lv === 11 ? 'Lid saved! And a fresh jetpack for the way down.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); });
+      else if (this.t > 3.6 && !Wipe.on) Wipe.go(() => { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('star', lv); HUD.toast(Dusk.dawn ? 'Morning. An actual, honest to god morning. The van is still here, though.' : Dusk.hello() ? 'Lid saved! ...Was it always this dark?' : goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : lv === 11 ? 'Lid saved! And a fresh jetpack for the way down.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); });
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');
@@ -1327,14 +1327,14 @@ const Game = {
   // after a death: back on the street, by whatever way he was thrown out
   comeRound() {
     const lv = World.level || 1, how = Player.fate && Player.fate.kind, water = how === 'drown' || how === 'freeze' || lv === 6;      // the bay has no way in that he could be thrown out of, so it is always the water
-    if (lv === 12) Dusk.lose(); else if (World.level) Dusk.carried(); this.state = 'play'; this.load('hub'); this.noFade(); if (lv === 12) Dusk.wake(); else if (World.dark) Dusk.passOut(); else if (water) spatOut(); else this.arrive('died', lv);
+    const over = this.over; this.over = false; if (over && (lv === 12 || World.dark)) Dusk.lose(); else if (World.level && lv !== 12) Dusk.carried(); const day = over && (lv === 12 || World.dark) && !stars[PD.lid]; this.state = 'play'; this.load('hub'); this.noFade(); if (day) Dusk.wake(); else if (lv === 12) Dusk.spit(how === 'void' ? 'sky' : 'died'); else if (World.dark) Dusk.passOut(); else if (water) spatOut(); else this.arrive('died', lv);
   },
   goHome() { const lv = World.level || 1; this.state = 'leave'; Wipe.go(() => { this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('walk', lv); }); },
   noFade() { const f = $('fade'); if (Wipe.pale) { f.style.background = '#fff'; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity 1.4s'; f.style.opacity = 0; return; } f.style.transition = 'none'; f.style.opacity = 0; },      // the lid is over the picture already
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind, level = 1) {
     if (kind === 'star' && level === 6) return leapOut();
-    if (level === 12) return Dusk.put(DUSK.park[0], DUSK.park[1] - 17, 0);
+    if (level === 12) return Dusk.dawn ? Dusk.wake(true) : Dusk.spit(kind === 'star' ? 'star' : '');
     if (level === 11) return skyHome(kind);
     if (level === 6) return this.washUp(RES_BANK);          // nobody ever sees where he comes out
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;

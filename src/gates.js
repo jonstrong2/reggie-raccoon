@@ -3,7 +3,7 @@
    Level numbers: 2 sewer, 3 snow globe, 4 dump, 5 diner, 7 Undercroft. Anything not listed is free. The pop machine (9) wants Mama beaten instead. */
 const GATES = { 3: 3, 4: 6, 2: 11, 7: 15, 5: 21, house: 25 };
 const gateNeed = l => GATES[l] || 0;
-const gateOpen = l => Dev.on ? true : l === 9 ? !!stars[CE.lid] : starCount() >= gateNeed(l);
+const gateOpen = l => Dev.on ? true : l === 9 ? !!stars[CE.lid] : l === 12 ? !!stars[PD.lid] || Dusk.due() : starCount() >= gateNeed(l);
 const NIGHT_SHUT = ['Shut. Everything is shut.', 'Nobody is home. Anywhere.', 'Not at this hour. That van is still running, though.'];
 const lidWord = n => n + (n === 1 ? ' LID' : ' LIDS');
 // which locks come off because of the lid he just picked up
