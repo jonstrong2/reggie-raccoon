@@ -75,9 +75,9 @@ const STAR_HINTS = [
   'He wears a crown he never earned. Wait until he runs out of puff, get on top, and butt stomp a patch.'
 ];
 // Each level's five goals and its bonus lid, by their place in the save. New ones go on the end of the lists above, so old saves still line up.
-const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43], 10: [44], 11: [46] };
+const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43], 10: [44], 11: [46], 12: [] };
 const BONUS_LID = { 0: 45, 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35, 7: 41 };   // a hundred caps in one visit
-const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY', 10: 'NIGHT GRIND', 11: 'SKY CASTLE' };
+const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY', 10: 'NIGHT GRIND', 11: 'SKY CASTLE', 12: '? ? ?' };
 const HUSH_LEVELS = [6, 11];        // found, not told: their names stay out of the menu until he has won something there
 // Hidden lids: put the name on the end of STAR_NAMES (and an empty hint) and its number here. The pause menu only ever shows how many there are.
 const SECRET_LIDS = [45], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
@@ -101,8 +101,8 @@ const OPT_FILE = { easy: false, speed: 3, flip: false }, OPT_ALL = { music: 10, 
 function readOpt(key, base) { let o = null; try { o = JSON.parse(localStorage.getItem(key)); } catch (e) {} for (const k in base) Opt[k] = o && typeof o[k] === typeof base[k] ? o[k] : base[k]; }
 function saveOpt() { const some = base => JSON.stringify(Object.fromEntries(Object.keys(base).map(k => [k, Opt[k]]))); try { localStorage.setItem(OPT_KEY(slot), some(OPT_FILE)); localStorage.setItem('reggie64-volume', some(OPT_ALL)); } catch (e) {} }
 function readSlot(i) { try { const s = JSON.parse(localStorage.getItem(SLOT_KEY(i))); return Array.isArray(s) ? s : null; } catch (e) { return null; } }
-function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); readOpt(OPT_KEY(i), OPT_FILE); }
-function eraseSlot(i) { try { localStorage.removeItem(SLOT_KEY(i)); localStorage.removeItem(OPT_KEY(i)); } catch (e) {} if (i === slot) { stars.fill(false); readOpt(OPT_KEY(i), OPT_FILE); } }
+function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); readOpt(OPT_KEY(i), OPT_FILE); Dusk.read(i); }
+function eraseSlot(i) { try { localStorage.removeItem(SLOT_KEY(i)); localStorage.removeItem(OPT_KEY(i)); } catch (e) {} Dusk.erase(i); if (i === slot) { stars.fill(false); readOpt(OPT_KEY(i), OPT_FILE); } }
 const saveStars = () => { try { localStorage.setItem(SLOT_KEY(slot), JSON.stringify(stars)); } catch (e) {} };
 try { // the old single save becomes File 1
   const old = localStorage.getItem('reggie64-save');
@@ -283,7 +283,7 @@ const Sound = {
     }
     if (!this.songGain) return;
     if (now > this.nextLap - 0.5) this.lap(Math.max(now + 0.02, this.nextLap));
-    const buzz = this.buzzSong(), vol = this.muted || buzz ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14, finale: 0.22, over: 0.05 }[state] ?? 0.14;
+    const buzz = this.buzzSong(), vol = this.muted || buzz || World.hush ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14, finale: 0.22, over: 0.05 }[state] ?? 0.14;
     if (vol !== this.vol || this.volFor !== this.songGain) { this.vol = vol; this.volFor = this.songGain; this.songGain.gain.setTargetAtTime(vol, now, this.ease); if (now > this.easeEnd) this.ease = 0.15; }
     const cut = Mood.under ? (this.song === 'boss' ? 9000 : World.mood === 'bay' ? 2600 : 520) : 20000; if (cut !== this.cut) { this.cut = cut; this.bus.frequency.setTargetAtTime(cut, now, 0.08); }   // muffled under water
   }
@@ -470,10 +470,10 @@ const cloudTex = canvasTex(128, 64, g => {
 const sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, '#ffffff'); r.addColorStop(0.3, '#fff6c0'); r.addColorStop(0.42, 'rgba(255,236,150,.45)'); r.addColorStop(1, 'rgba(255,230,140,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, false), transparent: true, depthWrite: false, fog: false }));
 sunDisc.scale.setScalar(120); scene.add(sunDisc);
 const Mood = { fog: new THREE.Color(), near: 65, far: 175, under: false };
-const indoors = () => World.mood === 'sewer' || World.mood === 'cave' || World.mood === 'cellar' || World.mood === 'factory';     // no sky down here
+const indoors = () => World.mood === 'sewer' || World.mood === 'cave' || World.mood === 'cellar' || World.mood === 'factory' || World.mood === 'room';     // no sky down here
 function setMood(day) {
   const sewer = World.mood === 'sewer'; sky.visible = !indoors();
-  sky.material.map = day ? daySky : duskSky; sunDisc.visible = day;
+  sky.material.map = day ? daySky : duskSky; sunDisc.visible = day; sky.material.color.set(0xffffff);
   hemi.color.set(day ? 0xe6f4ff : 0xbcd8ff); hemi.groundColor.set(day ? 0xa8b88a : 0x9a6a48); hemi.intensity = day ? 1.9 : 1.55;
   sun.color.set(day ? 0xfff3d2 : 0xffc680); sun.intensity = day ? 1.9 : 2.1;
   Mood.fog.set(day ? 0xc2e4f8 : 0xf0a878); Mood.near = day ? 190 : 65; Mood.far = day ? 560 : 175; Mood.under = null;
@@ -481,6 +481,7 @@ function setMood(day) {
   if (World.mood === 'cave') { hemi.color.set(0xd2daf0); hemi.groundColor.set(0x6c748c); hemi.intensity = 2.3; sun.color.set(0xdce6ff); sun.intensity = 1.1; Mood.fog.set(0x04060c); Mood.near = 26; Mood.far = 96; }
   if (World.mood === 'cellar') { hemi.color.set(0xe8e6d4); hemi.groundColor.set(0x6c6a60); hemi.intensity = 1.75; sun.color.set(0xffe4b4); sun.intensity = 1; Mood.fog.set(0x0c0e0e); Mood.near = 34; Mood.far = 105; }
   if (World.mood === 'factory') { hemi.color.set(0xc4dce8); hemi.groundColor.set(0x4c5c48); hemi.intensity = 1.6; sun.color.set(0xffe2a8); sun.intensity = 1.15; Mood.fog.set(0x0a1210); Mood.near = 45; Mood.far = 165; }
+  if (World.mood === 'room') { hemi.color.set(0xc8c0d8); hemi.groundColor.set(0x504858); hemi.intensity = 1.5; sun.color.set(0xffd8a8); sun.intensity = 0.9; Mood.fog.set(0x0a080c); Mood.near = 20; Mood.far = 90; }
   if (World.mood === 'dump') { sky.material.map = nightSky; hemi.color.set(0xd2d2ee); hemi.groundColor.set(0x6a5a48); hemi.intensity = 1.55; sun.color.set(0xffeccc); sun.intensity = 1.35; Mood.fog.set(0x3c4066); Mood.near = 90; Mood.far = 430; }
   if (World.mood === 'diner') { sky.material.map = hellSky; hemi.color.set(0xffc8a8); hemi.groundColor.set(0xe0501c); hemi.intensity = 1.7; sun.color.set(0xffc890); sun.intensity = 1.35; Mood.fog.set(0x8a2414); Mood.near = 110; Mood.far = 460; }
   if (World.mood === 'bay') { sky.material.map = baySky; hemi.color.set(0xd8b4d8); hemi.groundColor.set(0x6a4a6a); hemi.intensity = 1.6; sun.color.set(0xffb48c); sun.intensity = 1.1; Mood.fog.set(0xc85a58); Mood.near = 130; Mood.far = 430; }

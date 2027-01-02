@@ -56,6 +56,10 @@ const Dev = {
     const it = { kind, can: { x: P.pos.x, y: P.pos.y, z: P.pos.z, live: false }, drop: null, refill: false, refills: 1, used: true }; if (W.trickCaps === undefined) { W.trickCaps = 0; W.trickLife = false; } (W.items = W.items || []).push(it);
     if (kind === 'lid') { P.item = null; W.board = it; mount(); } else if (kind === 'rabid') chug(it); else takeItem(it);
   },
+  // any number of lids, in the order he would win them
+  lids(n) { const all = LEVEL_ORDER.flatMap(l => LEVEL_LIDS[l]), order = [...all, ...stars.map((_, i) => i).filter(i => !all.includes(i))]; n = clamp(n, 0, stars.length); order.forEach((i, k) => { stars[i] = k < n; }); this.reset(); },
+  reset() { Dusk.S = Dusk.fresh(); Dusk.save(); saveStars(); Game.fresh = []; HUD.last = ''; this.dirty = true; Menu.draw(); },
+  settle() { if (this.dirty && Game.state === 'play') { this.dirty = false; if (!World.level) Game.load('hub'); } },      // the street is built again, as it is with that many
   go(where, lid) {
     Menu.close(); this.cam = 0; Game.fresh = []; Game.state = 'play'; Game.load(where); if (lid === undefined) return;
     const s = World.stars.find(q => q.i === lid && q.live), P = Player; if (!s) return this.say('That lid is not out yet', 3.5, STAR_HINTS[lid]); if (Game.state === 'trip') { World.group.remove(World.trip.m); World.trip = null; Game.state = 'play'; }
@@ -154,7 +158,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) Dev.h
       ['FREE CAMERA', () => { Dev.setCam((Dev.cam + 1) % 3); Menu.draw(); }, 0, ['', Input.pad ? 'Sticks fly and look, A up, B down, RB fast. Reggie waits.' : 'WASD and mouse, Space up, Shift down, E fast. Reggie waits.', 'The camera stays where you left it, and you play in front of it.'][Dev.cam] || 'Fly the camera, or park it and play in front of it.', ['OFF', 'FLY', 'PARKED'][Dev.cam], Dev.cam > 0],
       flip('FREEZE THE WORLD', Dev, 'freeze', 'Everything stops dead. Fly the camera around it.'), flip('SLOW MOTION', Dev, 'slow', 'Quarter speed.'), flip("CAN'T DIE", Dev, 'god', 'Hits do not hurt, and falls put him back.'),
       flip('SCREEN: SHOW THE HUD', Dev, 'hud', 'Only for your own screen. The video has its own switches.', () => document.body.classList.toggle('nohud', !Dev.hud)), flip('SPEED AND POSITION', Dev, 'info', 'Frame rate, and exactly where he is. Send me that when you find a bug.'),
-      sub('GO TO LEVEL', 'devlevel'), sub('GIVE ITEM', 'devitem'), sub('PLAY A DEATH', 'devdeath')],
+      sub('GO TO LEVEL', 'devlevel'), sub('GIVE ITEM', 'devitem'), sub('PLAY A DEATH', 'devdeath'), sub('SET LIDS', 'devset')],
+    devset: () => { const n = starCount(), at = (k, name) => [name, () => Dev.lids(k), 0, 'Only in developer mode. Your own files are never touched.', k === n ? '◀' : '', k === n]; return [['ONE MORE', () => Dev.lids(n + 1), 0, 'In the order you would win them.', String(n)], ['ONE LESS', () => Dev.lids(n - 1), 0, 'In the order you would win them.', String(n)], at(0, 'NONE'), at(DUSK.first - 1, 'ONE BEFORE THE NIGHT'), at(DUSK.first, 'FIRST NIGHT'), at(DUSK.forever, 'NIGHT FOR GOOD'), at(stars.length, 'ALL'), sub('ONE LID AT A TIME', 'devpick'), [`THE NIGHT'S BOSS`, () => { Dusk.S = { ...Dusk.fresh(), beaten: !Dusk.S.beaten }; Dusk.save(); Dev.dirty = true; Menu.draw(); }, 0, 'Beaten means daylight, however many lids.', Dusk.S.beaten ? 'BEATEN' : 'NOT BEATEN', Dusk.S.beaten]]; },
+    devpick: () => LEVEL_ORDER.map(l => [LEVEL_NAMES[l], () => { Dev.level = l; Menu.go('devflip'); }, 0, '', starsIn(l) + ' / ' + LEVEL_LIDS[l].length]),
+    devflip: () => LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => { stars[i] = !stars[i]; Dev.reset(); }, 0, STAR_HINTS[i], stars[i] ? 'ON' : 'OFF', stars[i]]),
     devlevel: () => [act('THE STREET', () => Dev.go('hub')), ...LEVEL_ORDER.map(l => [LEVEL_NAMES[l], () => { Dev.level = l; Menu.go('devlid'); }, 0, '', '▶'])],
     devlid: () => { const where = ['', 'level', 'sewer', 'snow', 'dump', 'diner', 'bay', 'cave', 'cellar', 'factory', 'skate', 'castle'][Dev.level]; return [['START OF THE LEVEL', () => Dev.go(where)], ...LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => Dev.go(where, i), 0, STAR_HINTS[i]])]; },
     devitem: () => [act('SKATE LID', () => Dev.give('lid')), act('JETPACK', () => Dev.give('jet')), act('MAGIC WAND', () => Dev.give('wand')), act('RABID POP!', () => Dev.give('rabid')), act('NOTHING', () => Dev.give(''))],
@@ -162,4 +169,4 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) Dev.h
   });
 }
 // which row starts the second column
-const devCut = () => { const n = Menu.LISTS[Menu.page]().length; return Menu.page === 'dev' ? n - 9 : n > 7 ? Math.ceil(n / 2) : n; };
+const devCut = () => { const n = Menu.LISTS[Menu.page]().length; return Menu.page === 'dev' ? n - 10 : n > 7 ? Math.ceil(n / 2) : n; };

@@ -13,15 +13,15 @@ const Menu = {
       ['MUSIC', 'music', 10, ''], ['SOUNDS', 'sounds', 10, ''], ['BACK', () => Menu.back()]]
   },
   open() { this.go('main'); this.px = this.dir(Input.moveX); this.py = this.dir(Input.moveY); this.ps = this.dir(Input.spin); this.hold = Infinity; },   // a stick that is already held does not count
-  close() { Input.pressed = {}; Game.pause(false); },
-  back() { if (this.page === 'over') return; this.page === 'dev' ? Dev.row = 0 : 0; this.page.startsWith('dev') && this.page !== 'dev' ? this.go(this.page === 'devlid' ? 'devlevel' : 'dev') : this.page === 'main' || this.page === 'dev' ? this.close() : this.go('main'); },
+  close() { Input.pressed = {}; Game.pause(false); if (Dev.on) Dev.settle(); },
+  back() { if (this.page === 'over') return; this.page === 'dev' ? Dev.row = 0 : 0; this.page.startsWith('dev') && this.page !== 'dev' ? this.go({ devlid: 'devlevel', devflip: 'devpick', devpick: 'devset' }[this.page] || 'dev') : this.page === 'main' || this.page === 'dev' ? this.close() : this.go('main'); },
   go(page) {
     const from = this.page; this.page = page; this.sure = false; this.row = page === 'main' ? Math.max(0, { lids: 1, options: 2, how: 3 }[from] || 0) : page === 'dev' && from.startsWith('dev') ? Dev.row || 0 : 0;
     $('hud').style.visibility = page ? 'hidden' : ''; $('pause').style.display = page && page !== 'how' ? 'flex' : 'none'; $('how').style.display = page === 'how' ? 'flex' : 'none'; this.draw();
   },
   draw() {
     const p = this.page, list = $('mlist'), lids = p === 'lids'; if (!p || p === 'how') return;
-    $('pause').classList.toggle('over', p === 'over'); $('mhead').textContent = p === 'main' ? 'PAUSED' : p === 'over' ? 'GAME OVER' : p === 'dev' ? 'DEVELOPER MODE' : p === 'devlid' ? LEVEL_NAMES[Dev.level] : { devlevel: 'GO TO LEVEL', devitem: 'GIVE ITEM', devdeath: 'PLAY A DEATH' }[p] || 'OPTIONS'; $('mhead').style.display = list.style.display = $('mnote').style.display = lids ? 'none' : ''; $('lidpage').style.display = lids ? 'flex' : 'none';
+    $('pause').classList.toggle('over', p === 'over'); $('mhead').textContent = p === 'main' ? 'PAUSED' : p === 'over' ? 'GAME OVER' : p === 'dev' ? 'DEVELOPER MODE' : p === 'devlid' || p === 'devflip' ? LEVEL_NAMES[Dev.level] : { devset: 'SET LIDS', devpick: 'ONE LID AT A TIME', devlevel: 'GO TO LEVEL', devitem: 'GIVE ITEM', devdeath: 'PLAY A DEATH' }[p] || 'OPTIONS'; $('mhead').style.display = list.style.display = $('mnote').style.display = lids ? 'none' : ''; $('lidpage').style.display = lids ? 'flex' : 'none';
     const pad = Input.pad; $('mkeys').textContent = (lids ? World.level ? '' : (pad ? 'LB / RB' : 'Q / R') + ' next level · ' : p === 'options' ? 'Left / right to change · ' : (pad ? 'A' : 'Space') + ' choose · ') + (p === 'over' ? '' : (pad ? 'B' : 'Esc') + ' back');
     if (lids) return this.drawLids();
     const rows = this.LISTS[p](), dev = p.startsWith('dev'); if (dev && Input.pad) $('mkeys').textContent = 'A choose · B back · both sticks back to the game'; list.className = dev ? 'dev' : p; list.textContent = ''; const cut = dev ? devCut() : 0, cols = dev ? [0, 1].map(() => document.createElement('div')) : 0; if (dev) { list.append(cols[0]); if (cut < rows.length) list.append(cols[1]); }

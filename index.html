@@ -4647,9 +4647,9 @@ const STAR_HINTS = [
   'He wears a crown he never earned. Wait until he runs out of puff, get on top, and butt stomp a patch.'
 ];
 // Each level's five goals and its bonus lid, by their place in the save. New ones go on the end of the lists above, so old saves still line up.
-const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43], 10: [44], 11: [46] };
+const LEVEL_LIDS = { 1: [0, 30, 2, 3, 4, 1], 2: [5, 6, 7, 8, 31, 9], 3: [10, 11, 12, 13, 14, 32], 4: [15, 16, 17, 18, 19, 33], 5: [20, 21, 22, 23, 24, 34], 6: [25, 26, 27, 28, 29, 35], 7: [36, 37, 38, 39, 40, 41], 8: [42], 9: [43], 10: [44], 11: [46], 12: [] };
 const BONUS_LID = { 0: 45, 1: 1, 2: 9, 3: 32, 4: 33, 5: 34, 6: 35, 7: 41 };   // a hundred caps in one visit
-const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY', 10: 'NIGHT GRIND', 11: 'SKY CASTLE' };
+const LEVEL_NAMES = { 1: 'TRAILER PARK', 2: 'DOWN THE DRAIN', 3: 'SNOW GLOBE', 4: 'CITY DUMP', 5: "DANTE'S DINER", 6: 'LIGHTHOUSE BAY', 7: 'THE UNDERCROFT', 8: "MAMA'S BASEMENT", 9: 'THE POP FACTORY', 10: 'NIGHT GRIND', 11: 'SKY CASTLE', 12: '? ? ?' };
 const HUSH_LEVELS = [6, 11];        // found, not told: their names stay out of the menu until he has won something there
 // Hidden lids: put the name on the end of STAR_NAMES (and an empty hint) and its number here. The pause menu only ever shows how many there are.
 const SECRET_LIDS = [45], GOALS = STAR_NAMES.length - SECRET_LIDS.length;
@@ -4673,8 +4673,8 @@ const OPT_FILE = { easy: false, speed: 3, flip: false }, OPT_ALL = { music: 10, 
 function readOpt(key, base) { let o = null; try { o = JSON.parse(localStorage.getItem(key)); } catch (e) {} for (const k in base) Opt[k] = o && typeof o[k] === typeof base[k] ? o[k] : base[k]; }
 function saveOpt() { const some = base => JSON.stringify(Object.fromEntries(Object.keys(base).map(k => [k, Opt[k]]))); try { localStorage.setItem(OPT_KEY(slot), some(OPT_FILE)); localStorage.setItem('reggie64-volume', some(OPT_ALL)); } catch (e) {} }
 function readSlot(i) { try { const s = JSON.parse(localStorage.getItem(SLOT_KEY(i))); return Array.isArray(s) ? s : null; } catch (e) { return null; } }
-function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); readOpt(OPT_KEY(i), OPT_FILE); }
-function eraseSlot(i) { try { localStorage.removeItem(SLOT_KEY(i)); localStorage.removeItem(OPT_KEY(i)); } catch (e) {} if (i === slot) { stars.fill(false); readOpt(OPT_KEY(i), OPT_FILE); } }
+function useSlot(i) { slot = i; const s = readSlot(i) || []; stars.forEach((_, k) => { stars[k] = !!s[k]; }); saveStars(); readOpt(OPT_KEY(i), OPT_FILE); Dusk.read(i); }
+function eraseSlot(i) { try { localStorage.removeItem(SLOT_KEY(i)); localStorage.removeItem(OPT_KEY(i)); } catch (e) {} Dusk.erase(i); if (i === slot) { stars.fill(false); readOpt(OPT_KEY(i), OPT_FILE); } }
 const saveStars = () => { try { localStorage.setItem(SLOT_KEY(slot), JSON.stringify(stars)); } catch (e) {} };
 try { // the old single save becomes File 1
   const old = localStorage.getItem('reggie64-save');
@@ -4855,7 +4855,7 @@ const Sound = {
     }
     if (!this.songGain) return;
     if (now > this.nextLap - 0.5) this.lap(Math.max(now + 0.02, this.nextLap));
-    const buzz = this.buzzSong(), vol = this.muted || buzz ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14, finale: 0.22, over: 0.05 }[state] ?? 0.14;
+    const buzz = this.buzzSong(), vol = this.muted || buzz || World.hush ? 0 : { play: 0.5, title: 0.45, pause: 0.16, star: 0.1, dead: 0.14, finale: 0.22, over: 0.05 }[state] ?? 0.14;
     if (vol !== this.vol || this.volFor !== this.songGain) { this.vol = vol; this.volFor = this.songGain; this.songGain.gain.setTargetAtTime(vol, now, this.ease); if (now > this.easeEnd) this.ease = 0.15; }
     const cut = Mood.under ? (this.song === 'boss' ? 9000 : World.mood === 'bay' ? 2600 : 520) : 20000; if (cut !== this.cut) { this.cut = cut; this.bus.frequency.setTargetAtTime(cut, now, 0.08); }   // muffled under water
   }
@@ -5042,10 +5042,10 @@ const cloudTex = canvasTex(128, 64, g => {
 const sunDisc = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, '#ffffff'); r.addColorStop(0.3, '#fff6c0'); r.addColorStop(0.42, 'rgba(255,236,150,.45)'); r.addColorStop(1, 'rgba(255,230,140,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, false), transparent: true, depthWrite: false, fog: false }));
 sunDisc.scale.setScalar(120); scene.add(sunDisc);
 const Mood = { fog: new THREE.Color(), near: 65, far: 175, under: false };
-const indoors = () => World.mood === 'sewer' || World.mood === 'cave' || World.mood === 'cellar' || World.mood === 'factory';     // no sky down here
+const indoors = () => World.mood === 'sewer' || World.mood === 'cave' || World.mood === 'cellar' || World.mood === 'factory' || World.mood === 'room';     // no sky down here
 function setMood(day) {
   const sewer = World.mood === 'sewer'; sky.visible = !indoors();
-  sky.material.map = day ? daySky : duskSky; sunDisc.visible = day;
+  sky.material.map = day ? daySky : duskSky; sunDisc.visible = day; sky.material.color.set(0xffffff);
   hemi.color.set(day ? 0xe6f4ff : 0xbcd8ff); hemi.groundColor.set(day ? 0xa8b88a : 0x9a6a48); hemi.intensity = day ? 1.9 : 1.55;
   sun.color.set(day ? 0xfff3d2 : 0xffc680); sun.intensity = day ? 1.9 : 2.1;
   Mood.fog.set(day ? 0xc2e4f8 : 0xf0a878); Mood.near = day ? 190 : 65; Mood.far = day ? 560 : 175; Mood.under = null;
@@ -5053,6 +5053,7 @@ function setMood(day) {
   if (World.mood === 'cave') { hemi.color.set(0xd2daf0); hemi.groundColor.set(0x6c748c); hemi.intensity = 2.3; sun.color.set(0xdce6ff); sun.intensity = 1.1; Mood.fog.set(0x04060c); Mood.near = 26; Mood.far = 96; }
   if (World.mood === 'cellar') { hemi.color.set(0xe8e6d4); hemi.groundColor.set(0x6c6a60); hemi.intensity = 1.75; sun.color.set(0xffe4b4); sun.intensity = 1; Mood.fog.set(0x0c0e0e); Mood.near = 34; Mood.far = 105; }
   if (World.mood === 'factory') { hemi.color.set(0xc4dce8); hemi.groundColor.set(0x4c5c48); hemi.intensity = 1.6; sun.color.set(0xffe2a8); sun.intensity = 1.15; Mood.fog.set(0x0a1210); Mood.near = 45; Mood.far = 165; }
+  if (World.mood === 'room') { hemi.color.set(0xc8c0d8); hemi.groundColor.set(0x504858); hemi.intensity = 1.5; sun.color.set(0xffd8a8); sun.intensity = 0.9; Mood.fog.set(0x0a080c); Mood.near = 20; Mood.far = 90; }
   if (World.mood === 'dump') { sky.material.map = nightSky; hemi.color.set(0xd2d2ee); hemi.groundColor.set(0x6a5a48); hemi.intensity = 1.55; sun.color.set(0xffeccc); sun.intensity = 1.35; Mood.fog.set(0x3c4066); Mood.near = 90; Mood.far = 430; }
   if (World.mood === 'diner') { sky.material.map = hellSky; hemi.color.set(0xffc8a8); hemi.groundColor.set(0xe0501c); hemi.intensity = 1.7; sun.color.set(0xffc890); sun.intensity = 1.35; Mood.fog.set(0x8a2414); Mood.near = 110; Mood.far = 460; }
   if (World.mood === 'bay') { sky.material.map = baySky; hemi.color.set(0xd8b4d8); hemi.groundColor.set(0x6a4a6a); hemi.intensity = 1.6; sun.color.set(0xffb48c); sun.intensity = 1.1; Mood.fog.set(0xc85a58); Mood.near = 130; Mood.far = 430; }
@@ -5880,7 +5881,7 @@ function manhole() {
 /* ---------- the neighbourhood ---------- */
 function buildHub() {
   seed = 4242;                                                     // same street every visit
-  World = newWorld(); World.cell = 200; World.day = true; World.mood = 'day';
+  World = newWorld(); World.cell = 200; World.day = true; World.mood = 'day'; World.night = World.hush = Dusk.coming;
   World.holes = [POOL];
   hubGround();
   World.terrain = hubHeight; World.spawn.set(0, 0.05, 106);
@@ -6035,6 +6036,7 @@ function buildHub() {
   /* caps for whoever turns the whole street over */
   capLine(34, -144, 15, -160.5, 6); capLine(-120, 49.6, -104, 49.6, 5); capLine(63, 40, 70, 40, 3); capLine(-60, 90, -60, 110, 4); capLine(54, 92, 74, 92, 4); capLine(90, -24, 90, -16, 2); capLine(90, 10, 90, 18, 2); capLine(-40, -104, -40, -64, 6, 4.2); capLine(-89, 0, -89, 18, 4); capLine(90, -5, 90, 3, 3); capLine(lerp(POOL[0], POOL[1], 0.15), (POOL[2] + POOL[3]) / 2, lerp(POOL[0], POOL[1], 0.85), (POOL[2] + POOL[3]) / 2, 7, -3);
   manhole(); truckGate(26, -22); caveMouth(); drainGate();
+  if (World.night) Dusk.plug();
   flushStatics();
 }
 
@@ -7319,7 +7321,7 @@ function updateCamera(dt, snap) {
   if (Dev.cam && Dev.camera(dt)) return;
   if (Game.state === 'finale') return finaleCamera(dt);
   if (P.state === 'dead') return deathCamera(dt);
-  if (Game.state === 'unlock') return unlockCamera(dt);
+  if (Game.state === 'unlock') return unlockCamera(dt); if (Game.state === 'ride') return Dusk.rideCamera(dt);
   if (Game.state === 'star') {
     const k = 1 - Math.exp(-3 * dt), a = P.yaw;
     const goal = new V3(P.pos.x + Math.sin(a) * 4, P.pos.y + 1.7, P.pos.z + Math.cos(a) * 4);
@@ -7394,7 +7396,8 @@ const HUD = {
 
 const Game = {
   state: 'boot', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null, fresh: [], freshT: 0,      // fresh: gates his last lid opened, waiting for him to get home and see it
-  load(where) {
+  load(where, title) {
+    Dusk.before(where, title);
     const fade = $('fade'), slow = where === 'bay' || where === 'castle' || Wipe.pale; fade.style.background = slow ? '#fff' : ''; fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = slow ? 'opacity 1.6s' : 'opacity .55s'; fade.style.opacity = 0;
     if (World) {
       const keep = new Set([...Object.values(TX), haloTex, fireTex]); scene.remove(World.group);
@@ -7404,12 +7407,12 @@ const Game = {
         for (const m of o.material ? [].concat(o.material) : []) if (m.map && !keep.has(m.map)) m.map.dispose();      // signs and other one-off pictures
       });
     }
-    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : where === 'factory' ? buildFactory() : where === 'skate' ? buildPark() : where === 'castle' ? buildCastle() : buildLevel();
+    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : where === 'factory' ? buildFactory() : where === 'skate' ? buildPark() : where === 'castle' ? buildCastle() : where === 'van' ? buildVan() : buildLevel();
     RABID.time = where === 'factory' ? PF.buzz : BAR * 11; wandCans(where); if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     $('boss').style.display = 'none'; Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
-    this.pendingStar = null; HUD.last = ''; this.warm();
+    this.pendingStar = null; HUD.last = ''; Dusk.after(); this.warm();
   },
   // Everything in the level is drawn once, in view or not, while the screen is still dark: a thing seen for the first time costs a moment, and this is the time for it
   warm() {
@@ -7418,7 +7421,7 @@ const Game = {
   },
   start() {
     goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
-    HUD.toast('Something is glowing by the old rental', 4);
+    HUD.toast(World.night ? 'It is still dark. That van is still running.' : 'Something is glowing by the old rental', 4);
   },
   pause(on) {
     this.state = on ? 'pause' : 'play';
@@ -7426,7 +7429,7 @@ const Game = {
     else { Menu.go(''); lockPointer(); }
   },
   toTitle() {
-    Menu.go(''); this.state = 'title'; this.fresh = []; this.load('hub');       // not by way of pause(false): that asks for the mouse, and the answer comes too late to hand it back
+    Menu.go(''); this.state = 'title'; this.fresh = []; this.load('hub', true);       // not by way of pause(false): that asks for the mouse, and the answer comes too late to hand it back
     $('hud').style.display = 'none'; $('toast').style.opacity = 0; $('title').style.display = 'flex'; Title.t = 0;
     if (document.pointerLockElement) document.exitPointerLock();
   },
@@ -7445,7 +7448,7 @@ const Game = {
   },
   getStar(s) {
     s.live = false; const P = Player;
-    this.state = 'star'; this.t = 0; const before = starCount(); stars[s.i] = true; this.fresh = newlyOpen(s.i, before); this.freshT = 0; saveStars(); Sound.fanfare(); HUD.last = '';
+    this.state = 'star'; this.t = 0; const before = starCount(); stars[s.i] = true; this.fresh = [...new Set([...this.fresh, ...newlyOpen(s.i, before)])]; this.freshT = 0; saveStars(); Sound.fanfare(); HUD.last = '';
     P.vel.set(0, 0, 0); P.set('star'); P.whipT = 0; P.jumpType = ''; P.invuln = 0;
     if (s.i === PK.lid) P.pos.set(PK.pipe.x + PK.pipe.flat + PK.pipe.R + 3, PK.pipe.R, P.pos.z);      // up on the deck, where there is room to dance
     const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity && !World.frozen && !(World.level === 6 && P.pos.y < -1.2)) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
@@ -7461,6 +7464,7 @@ const Game = {
     if (this.state === 'finale') { stepFinale(dt); return this.effects(dt); }
     if (!World.frozen) for (const m of World.movers) m.update(this.time);
     if (this.state === 'trip') { stepTrip(dt); return this.effects(dt); }
+    if (this.state === 'ride') { Dusk.ride(dt); return this.effects(dt); }
     if (this.state === 'unlock') { stepUnlock(dt); return this.effects(dt); }
     if (this.state === 'play') {
       const old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
@@ -7476,7 +7480,8 @@ const Game = {
       this.doorCd -= dt; tryUnlock();
       for (const d of World.gates) {
         const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = starCount();
-        if (d.lock && d.lock.shut && d.enter !== 'vend') {     // not enough lids yet
+        if (World.night) { const L = d.lock ? d.lock.at : d; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.x, P.pos.z - L.z) < (d.lock ? d.lock.r : 3.4) && Math.abs(P.pos.y - L.y) < 7) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); } }
+        else if (d.lock && d.lock.shut && d.enter !== 'vend') {     // not enough lids yet
           const L = d.lock; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.at.x, P.pos.z - L.at.z) < L.r && Math.abs(P.pos.y - L.at.y) < L.r + 2) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); }
         } else if (d.enter === 'walk') {                              // into the knocked-over can
           if (Math.abs(P.pos.x - d.x) < 1.4 && P.pos.z < d.z - 0.9 && P.pos.z > d.z - 4 && P.pos.y < 2) { Sound.appear(); this.load('level'); HUD.toast('Six golden lids are hiding here. Pause to see them.', 4); break; }
@@ -7513,7 +7518,7 @@ const Game = {
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
       if (this.t > 3.6 && !World.level) { this.endBanner(); this.state = 'play'; World.group.remove(s.m); P.set(waterAt(P.pos.x, P.pos.z) ? 'swim' : 'air'); P.jumpType = 'fall'; HUD.toast('That one was not on any list.', 4); }      // won on the street: he is home already
-      else if (this.t > 3.6 && !Wipe.on) Wipe.go(() => { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : lv === 11 ? 'Lid saved! And a fresh jetpack for the way down.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); });
+      else if (this.t > 3.6 && !Wipe.on) Wipe.go(() => { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('star', lv); HUD.toast(Dusk.hello() ? 'Lid saved! ...Was it always this dark?' : goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : lv === 11 ? 'Lid saved! And a fresh jetpack for the way down.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); });
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');
@@ -7527,6 +7532,8 @@ const Game = {
     if (World.level === 8) stepCellar();
     if (World.level === 9) stepFactory(dt, this.state === 'play');
     if (World.level === 11) stepCastle(dt, this.state === 'play');
+    if (World.level === 12) stepVan(this.state === 'play');
+    Dusk.step(dt, this.state === 'play');
     if (World.sinking) stepSinking(dt);
     // pellets
     for (let i = World.pellets.length - 1; i >= 0; i--) {
@@ -7553,13 +7560,14 @@ const Game = {
   // after a death: back on the street, by whatever way he was thrown out
   comeRound() {
     const lv = World.level || 1, how = Player.fate && Player.fate.kind, water = how === 'drown' || how === 'freeze' || lv === 6;      // the bay has no way in that he could be thrown out of, so it is always the water
-    this.state = 'play'; this.load('hub'); this.noFade(); if (water) spatOut(); else this.arrive('died', lv);
+    if (lv === 12) Dusk.lose(); else if (World.level) Dusk.carried(); this.state = 'play'; this.load('hub'); this.noFade(); if (lv === 12) Dusk.wake(); else if (World.night) Dusk.passOut(); else if (water) spatOut(); else this.arrive('died', lv);
   },
   goHome() { const lv = World.level || 1; this.state = 'leave'; Wipe.go(() => { this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('walk', lv); }); },
   noFade() { const f = $('fade'); if (Wipe.pale) { f.style.background = '#fff'; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity 1.4s'; f.style.opacity = 0; return; } f.style.transition = 'none'; f.style.opacity = 0; },      // the lid is over the picture already
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind, level = 1) {
     if (kind === 'star' && level === 6) return leapOut();
+    if (level === 12) return Dusk.put(DUSK.park[0], DUSK.park[1] - 17, 0);
     if (level === 11) return skyHome(kind);
     if (level === 6) return this.washUp(RES_BANK);          // nobody ever sees where he comes out
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
@@ -7653,7 +7661,7 @@ function tick(dt) {
   sun.position.set(Player.pos.x + (World.day ? 18 : 30), Player.pos.y + 42, Player.pos.z + (World.day ? 30 : 22)); sun.target.position.copy(Player.pos);
   Sound.music(Game.state === 'pause' && Menu.page === 'options' ? 'play' : Game.state);
   sky.position.copy(camera.position); if (World.dome) sky.position.y = World.dome.position.y; sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera(); farEnemies();
-  renderer.render(scene, camera);
+  if (Night.isOn) { Night.step(dt); Dusk.lamp(); } if (Woozy.on) { Woozy.step(dt); Woozy.draw(); } else renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);
   Wipe.draw(); Dev.frame(dt);
 }
@@ -9982,7 +9990,7 @@ const PLAIN = ['', 'single', 'fall', 'bounce', 'burn', 'flush', 'jet'];
 const digit = {};
 function secretDip(w) {
   const P = Player, W = World; if (W.sinking || P.state === 'ground' || (['air', 'wall'].includes(P.state) && PLAIN.includes(P.jumpType)) || P.state === 'hurt' || P.state === 'ragdoll' || P.state === 'eject') return;
-  W.dips = (W.dips || 0) + 1; if (W.dips > 3) { W.sinking = 0.001; return; }
+  if (W.night) return; W.dips = (W.dips || 0) + 1; if (W.dips > 3) { W.sinking = 0.001; return; }
   ghostCount(W.dips, P.pos.x, w.y, P.pos.z);
 }
 // A number that nobody explains drifts up out of wherever he did it, with a bell
@@ -9997,7 +10005,7 @@ function stepSinking(dt) { // no four. White.
 }
 // The trees in the hub do the same. A handstand on top of one is counted; to be counted again he has to let go first
 function secretStand() {
-  const P = Player, W = World; if (W.sinking || P.topped) return; P.topped = true; W.tops = (W.tops || 0) + 1;
+  const P = Player, W = World; if (W.sinking || P.topped || W.night) return; P.topped = true; W.tops = (W.tops || 0) + 1;
   if (W.tops > 3) { W.sinkTo = 'castle'; W.sinking = 0.001; return; }
   ghostCount(W.tops, P.pole.x, P.pole.y1 + 1.6, P.pole.z);
 }
@@ -12244,9 +12252,10 @@ function slotFlip(d) { // true once he is inside
 /* =========================== GATES ===================================
    How many golden lids each way in asks for. This one line is the whole flow of the game: change a number here and the lock, the sign, the menu and the unlocking scene all follow.
    Level numbers: 2 sewer, 3 snow globe, 4 dump, 5 diner, 7 Undercroft. Anything not listed is free. The pop machine (9) wants Mama beaten instead. */
-const GATES = { 3: 3, 4: 6, 2: 11, 7: 15, 5: 20, house: 25 };
+const GATES = { 3: 3, 4: 6, 2: 11, 7: 15, 5: 21, house: 25 };
 const gateNeed = l => GATES[l] || 0;
 const gateOpen = l => Dev.on ? true : l === 9 ? !!stars[CE.lid] : starCount() >= gateNeed(l);
+const NIGHT_SHUT = ['Shut. Everything is shut.', 'Nobody is home. Anywhere.', 'Not at this hour. That van is still running, though.'];
 const lidWord = n => n + (n === 1 ? ' LID' : ' LIDS');
 // which locks come off because of the lid he just picked up
 function newlyOpen(i, before) { const now = starCount(), l = Object.keys(GATES).filter(k => k !== 'house' && GATES[k] > before && GATES[k] <= now).map(Number); return i === CE.lid && now > before ? [9, ...l] : l; }
@@ -12255,7 +12264,7 @@ function newlyOpen(i, before) { const now = starCount(), l = Object.keys(GATES).
    glow(): all that only shows when open.  dim(): all that only shows when shut (the chains, the lock).  swing(k): moves the door, 0 shut to 1 open.
    shutBox / openBox: solids for each.  at: what breaks.  eye, look: where the camera watches from. */
 function gateLock(level, o) {
-  const W = World, can = gateOpen(level), shut = !can || Game.fresh.includes(level), made = f => { if (!f) return []; const n = W.group.children.length; f(); return W.group.children.slice(n); };
+  const W = World, can = gateOpen(level) && !W.night, shut = !can || Game.fresh.includes(level), made = f => { if (!f) return []; const n = W.group.children.length; f(); return W.group.children.slice(n); };
   const glow = can ? made(o.glow) : [], dim = shut ? made(o.dim) : [], L = { level, shut, dim, at: o.at, r: o.r || 4, eye: o.eye, look: o.look, hex: o.hex || [0xb8c0ca, 0xf0b428], chunk: o.chunk || 0.5, t: 0 };
   const boxes = (l, on) => { for (const s of l || []) on ? W.solids.push(s) : wallOff(s); };
   L.show = open => { glow.forEach(m => { m.visible = open; }); dim.forEach(m => { m.visible = !open; }); }; L.swing = o.swing || (() => {});
@@ -12263,7 +12272,7 @@ function gateLock(level, o) {
   L.show(!shut); L.swing(shut ? 0 : 1); if (shut) boxes(o.shutBox, true); else { boxes(o.openBox, true); if (o.opened) o.opened(); }
   (W.locks = W.locks || {})[level] = L; return L;
 }
-function lockedToast(l) { const n = starCount(); HUD.toast('Locked tight. ' + gateNeed(l) + ' golden lids opens it. You have ' + n + '.', 2.8); }
+function lockedToast(l) { if (World.night) return HUD.toast(NIGHT_SHUT[Math.floor(Math.random() * NIGHT_SHUT.length)], 2.8); const n = starCount(); HUD.toast('Locked tight. ' + gateNeed(l) + ' golden lids opens it. You have ' + n + '.', 2.8); }
 
 /* ---------- lock parts ---------- */
 function chainPath(pts, p) { // heavy links along a line of points
@@ -12286,7 +12295,7 @@ function shards(L) { // what is left of the lock, all over the place
 const UNLOCK = { rattle: 0.7, bang: 1.55, swing: 0.9, end: 4.3 };
 function blink() { const f = $('fade'); f.style.background = ''; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity .4s'; f.style.opacity = 0; }
 function tryUnlock() { // once he has landed and had a second to enjoy it
-  const P = Player; if (!Game.fresh.length || World.level || Game.state !== 'play') return; if (P.state !== 'ground' || P.sk) { Game.freshT = 0; return; } Game.freshT += STEP; if (Game.freshT < 0.9) return;
+  const P = Player; if (!Game.fresh.length || World.level || World.night || Game.state !== 'play') return; if (P.state !== 'ground' || P.sk) { Game.freshT = 0; return; } Game.freshT += STEP; if (Game.freshT < 0.9) return;
   const L = World.locks[Game.fresh[0]]; L.t = 0; L.n = 0; World.unlocking = L; Game.state = 'unlock'; P.vel.set(0, 0, 0); HUD.toastT = 0; blink(); Cam.shake = 0;
 }
 function stepUnlock(dt) {
@@ -13285,22 +13294,22 @@ const Night = {
        }`, { transparent: false, depthWrite: true, blending: THREE.NormalBlending });
   },
   hide(o) { const H = this.S.layers; if (!H.has(o)) H.set(o, o.layers.mask); o.layers.mask = 0; },      // the game may show and hide its things as it likes: the camera does not see this layer
-  on() {
-    if (this.isOn) return; this.build(); this.isOn = true; this.t = 0; this.kLight = this.kFlash = this.kDim = this.kBlast = 0;
+  on(play = false) { // play: he walks about in it, so what he can break, catch or win has to be seen
+    if (this.isOn) return; this.build(); this.isOn = true; this.play = play; this.shadows.visible = !play; const keep = new Set(play && World.capMesh ? [World.capMesh] : []); if (play) for (const q of [...World.cans, ...World.stars]) for (const k in q) if (q[k] && q[k].isObject3D) q[k].traverse(o => keep.add(o)); this.t = 0; this.kLight = this.kFlash = this.kDim = this.kBlast = 0;
     const own = Object.prototype.hasOwnProperty.call(scene, 'onBeforeRender'), S = this.S = { world: World, layers: new Map(), colors: new Map(), hemi: [hemi.color.clone(), hemi.groundColor.clone(), hemi.intensity], sun: [sun.color.clone(), sun.intensity, sun.position.clone(), sun.target.position.clone()], fog: [scene.fog.color.clone(), scene.fog.near, scene.fog.far], mood: [Mood.fog.clone(), Mood.near, Mood.far], back: scene.background, before: own ? scene.onBeforeRender : null };
     this.hide(sky); this.hide(sunDisc);
     const panes = [], flatPlane = o => o.isMesh && o.geometry.type === 'PlaneGeometry' && o.material.isMeshBasicMaterial;
     for (const o of World.group.children) if (o.isGroup && o.children.length === 2 && o.children.every(flatPlane)) o.traverse(q => this.hide(q));      // birds and butterflies are asleep
-    for (const c of World.cans) for (const k in c) if (c[k] && c[k].isObject3D) c[k].traverse(q => this.hide(q)); for (const s of World.stars) s.m.traverse(q => this.hide(q));
+    if (!play) for (const c of World.cans) for (const k in c) if (c[k] && c[k].isObject3D) c[k].traverse(q => this.hide(q)); if (!play) for (const s of World.stars) s.m.traverse(q => this.hide(q));
     World.group.traverse(o => {
-      if (o.isSprite) return this.hide(o); if (!o.isMesh) return; const list = [].concat(o.material);
+      if (keep.has(o)) return; if (o.isSprite) return this.hide(o); if (!o.isMesh) return; const list = [].concat(o.material);
       if (list[0].map === TX.window) { panes.push(o); return this.hide(o); } if (list[0].blending === THREE.AdditiveBlending || list[0].map === beamTex) return this.hide(o);
       for (const m of list) if (m.isMeshBasicMaterial && !S.colors.has(m)) { S.colors.set(m, m.color.clone()); m.color.multiply(new THREE.Color(0.2, 0.22, 0.42)); }      // what is painted without light would shine at night
     });
     // the same window panes, lit from inside: warm lamps, a television or two, and some already asleep
     const P = [], U = [], T = []; let k = 0; nightSeed = 1234; for (const o of panes) { const a = o.geometry.attributes; for (let i = 0; i < a.position.count; i++) { if (i % 36 === 0) { const r = nightRnd(); k = r < 0.6 ? [1, 0.5 + nightRnd() * 0.12, 0.13 + nightRnd() * 0.1].map(v => v * nightRnd(0.75, 1.15)) : r < 0.72 ? [0.2, 0.42, 1] : [0.018, 0.028, 0.085]; } P.push(a.position.getX(i), a.position.getY(i), a.position.getZ(i)); U.push(a.uv.getX(i), a.uv.getY(i)); T.push(...k); } }
     this.panes = nightMesh(nightGeo({ position: [3, P], uv: [2, U], tint: [3, T] }), this.winMat); this.g.add(this.panes);
-    if (World.capMesh) this.hide(World.capMesh); scene.add(this.g); scene.background = null; Mood.fog.set(0x2b2a66); Mood.near = 55; Mood.far = 430;
+    if (World.capMesh && !play) this.hide(World.capMesh); scene.add(this.g); scene.background = null; Mood.fog.set(0x2b2a66); Mood.near = 55; Mood.far = 430;
     scene.onBeforeRender = (...a) => { if (S.before) S.before(...a); this.follow(a[2] || camera); };
     Burst.build(); this.step(0); this.follow(camera); renderer.compile(scene, camera); renderer.compile(Burst.g, camera, scene); Woozy.warm();
   },
@@ -13323,13 +13332,13 @@ const Night = {
   flash(k) { this.kFlash = k; }, dim(k) { this.kDim = k; },
   step(dt) {
     if (!this.isOn) return; this.t += dt; const t = this.t, d = 1 - this.kDim, f = Math.max(this.kFlash, this.kBlast), px = renderer.domElement.height / 360;
-    if (World.capMesh) this.hide(World.capMesh);
+    if (World.capMesh && !this.play) this.hide(World.capMesh);
     const hum = 0.96 + 0.04 * Math.sin(t * 13) * Math.sin(t * 4.1) - (Math.sin(t * 0.83) > 0.992 ? 0.35 : 0);      // an old lamp
     hemi.color.set(0x8480ff).lerp(FLASHC, f * 0.8); hemi.groundColor.set(0x3a3070).lerp(FLASHG, f * 0.8); hemi.intensity = (0.8 + 2.6 * f) * d; sun.color.set(0xa4b0ff); sun.intensity = 1.55 * d;
     this.lampLight.intensity = 4 * hum * d; this.glows.material.uniforms.uK.value = this.cones.material.uniforms.uK.value = 0; this.glows.material.uniforms.uK.value = hum * d; this.cones.material.uniforms.uK.value = 0.34 * hum * d; this.pools.material.opacity = d; this.bulbs.material.color.setRGB(hum * d, 0.87 * hum * d, 0.58 * hum * d);
     for (const m of [this.glows, this.cones, this.bugs, this.stars, this.flares]) m.material.uniforms.uT.value = t; this.bugs.material.uniforms.uK.value = this.stars.material.uniforms.uK.value = d; this.bugs.material.uniforms.uPx.value = this.stars.material.uniforms.uPx.value = px;
     for (const m of this.sky.children) if (m.material.isMeshBasicMaterial) m.material.color.setScalar(d).multiply(m === this.sky.children[2] ? new THREE.Color(0x5260c0) : new THREE.Color(1, 1, 1)); this.clouds.rotation.y = t * 0.0035;
-    scene.fog.color.copy(Mood.fog).multiplyScalar(d).lerp(new THREE.Color(0xffc060), f * 0.55); scene.fog.near = Mood.near; scene.fog.far = Mood.far;
+    this.sky.visible = !Mood.under; if (Mood.under) { scene.fog.color.set(0x0c2038); scene.background = scene.fog.color; } else scene.fog.color.copy(Mood.fog).multiplyScalar(d).lerp(new THREE.Color(0xffc060), f * 0.55); if (!Mood.under) { scene.fog.near = Mood.near; scene.fog.far = Mood.far; }
     const w = this.winMat.uniforms; w.uT.value = t; w.uK.value = d; w.uFog.value.copy(scene.fog.color); w.uN.value.set(Mood.near, Mood.far);
     // headlights
     const k = this.kLight * d, A = this.from, B = this.to, dir = B.clone().sub(A), L = Math.max(1, dir.length()), side = new V3(-dir.z, 0, dir.x).normalize().multiplyScalar(1.9); this.headLight.intensity = 9 * k; this.headLight.position.copy(A); this.headLight.target.position.copy(B);
@@ -13451,6 +13460,116 @@ const Woozy = {
     renderer.copyFramebufferToTexture(this.tex); this.mat.uniforms.a.value = w / h; const clear = renderer.autoClear; renderer.autoClear = false; renderer.render(this.scene, this.cam); renderer.autoClear = clear;
   }
 };
+/* =====================================================================
+   THE NIGHT LOOP: with enough lids he comes home to the dark, and a van with its engine running.
+   It stays night until he gets in. Lose, and there is one more day: one visit to one world, then night again.
+   ===================================================================== */
+const DUSK = { first: 20, forever: 23, park: [0, 62], day: [20, 20], near: 40, closer: [27, 20, 14, 9, 6.5] };
+const DUSK_KEY = i => 'reggie64-night' + (i + 1);
+const Dusk = {
+  // day: a day he still has to spend.  beaten: the sun is his.  rode: he has seen the ride.  falls: how often he was carried back
+  S: null, van: null, coming: false, wakeT: 0, ridden: 0, rise: 0, chirp: 0, purr: 0, bolt: null,
+  fresh: () => ({ day: false, beaten: false, rode: false, seen: false, falls: 0 }),
+  read(i) { this.S = this.fresh(); try { const o = JSON.parse(localStorage.getItem(DUSK_KEY(i))); for (const k in this.S) if (o && typeof o[k] === typeof this.S[k]) this.S[k] = o[k]; } catch (e) {} },
+  save() { try { localStorage.setItem(DUSK_KEY(slot), JSON.stringify(this.S)); } catch (e) {} },
+  erase(i) { try { localStorage.removeItem(DUSK_KEY(i)); } catch (e) {} if (i === slot) this.S = this.fresh(); },
+  due() { return !this.S.beaten && starCount() >= DUSK.first; },
+  isNight() { return this.due() && !(this.S.day && starCount() < DUSK.forever); },
+  lose() { this.S.day = true; this.save(); },
+  win() { this.S.beaten = true; this.S.day = false; this.S.falls = 0; this.save(); },
+
+  /* ---------- around every change of place ---------- */
+  before(where, title) { // the old world is still there
+    if (Night.isOn) Night.off(); Woozy.on = false; Woozy.auto = true; Woozy.free(); this.van = this.bolt = null; this.wakeT = this.rise = 0;
+    if (where !== 'hub' && where !== 'van' && this.S.day) { this.S.day = false; this.save(); }      // that was the day he had
+    this.coming = where === 'hub' && !title && this.isNight(); this.warm = where === 'hub' && !title && this.due() && !this.coming ? starCount() >= 22 ? 1 : starCount() === 21 ? 0.5 : 0 : 0; this.out = where === 'hub' && !title && this.due() && !this.coming;
+  },
+  after() { // the new one is built, and the camera is in it
+    if (World.night) { moodCamera(); Night.on(true); this.makeVan(...DUSK.park, 0); this.van.openDoors(1); this.van.setGlow(1); const [x, z] = DUSK.park; Night.headlights(1, new V3(x, 3.6, z + 10), new V3(x, 0.5, z + 52)); this.lamp(); }
+    else if (this.out) { const [x, z] = DUSK.day; this.makeVan(x, z, Math.atan2(7 - x, 62 - z)); this.van.openDoors(0); this.van.setGlow(0); this.sky(this.warm, 0); }
+  },
+  lamp() { const [x, z] = DUSK.park; Night.blast.set(x, 5, z - 11); Night.blastC.set(0xffc860); Night.glow.intensity = 26 + Math.sin(Game.time * 5) * 3; },
+  makeVan(x, z, a) {
+    const V = this.van = makeVan(), W = World, y = terrainAt(x, z); V.root.position.set(x, y, z); V.root.rotation.y = a; V.root.scale.setScalar(1); W.group.add(V.root); V.y = y; V.solids = [];
+    const dark = new THREE.Mesh(new THREE.PlaneGeometry(9, 21).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x05040c, transparent: true, opacity: 0.42, depthWrite: false })); dark.position.y = 0.16; V.root.add(dark);
+    if (W.night) for (const [x0, x1, z0, z1, y0, y1] of [[-3.8, 3.8, -4.5, 9.8, 0, 9], [-3.8, 3.8, -9.7, -4.5, 0, 2.25], [-3.8, -3.3, -9.7, -4.5, 2.25, 9], [3.3, 3.8, -9.7, -4.5, 2.25, 9], [-3.8, 3.8, -9.7, -4.5, 8.5, 9]]) V.solids.push({ x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1, y0, y1 });
+    else for (const k of [-6.4, 0, 6.4]) { const cx = x + Math.sin(a) * k, cz = z + Math.cos(a) * k; V.solids.push({ x0: cx - 3.8, x1: cx + 3.8, z0: cz - 3.8, z1: cz + 3.8, y0: 0, y1: k > 5 ? 5.2 : 9 }); }
+    W.solids.push(...V.solids);
+  },
+  // at night every way in without a lock of its own is boarded up
+  plug() {
+    const W = World, plank = (w, h, d, x, y, z, rx = 0, rz = 0) => { const g = boxGeo(w, h, d, 0, 0.75); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); paint(g, 0x8a6a44, x, y, z); };
+    for (const d of W.gates) {
+      if (d.enter === 'walk') { for (const [y, r] of [[0.7, 0.08], [1.5, -0.1], [2.3, 0.05]]) plank(3.9, 0.62, 0.2, d.x, y, d.z + 0.16, 0, r); W.solids.push({ x0: d.x - 1.7, x1: d.x + 1.7, z0: d.z - 0.3, z1: d.z + 0.2, y0: 0, y1: 3 }); }
+      if (d.enter === 'window') { const x = CE.win.x - 0.8; for (const [y, r] of [[0.9, 0.05], [2, -0.07], [3.1, 0.04]]) plank(0.2, 0.7, 6.8, x, y, d.z, r); W.solids.push({ x0: x - 0.2, x1: x + 1, z0: d.z - 3.2, z1: d.z + 3.2, y0: 0, y1: 4 }); }
+      if (d.enter === 'drain') { for (const [y, r] of [[0.5, 0.05], [1.3, -0.05]]) plank(0.2, 0.6, 6, d.x + 0.1, y, d.z, r); W.solids.push({ x0: d.x - 0.6, x1: d.x + 0.2, z0: d.z - 2.7, z1: d.z + 2.7, y0: 0, y1: 2 }); }
+    }
+  },
+  // k: how orange (1 is a full sunset).  dark: how much of the night is left in it
+  sky(k, dark) {
+    setMood(true); if (k > 0.75) sky.material.map = duskSky; else sky.material.color.lerp(new THREE.Color(0xffc896), k); const d = 1 - 0.72 * dark, c = h => new THREE.Color(h);
+    hemi.color.lerp(c(0xffc8a4), k * 0.7); hemi.groundColor.lerp(c(0x9a6a58), k); hemi.intensity = (1.9 - 0.4 * k) * d; sun.color.lerp(c(0xff9a50), k * 0.9); sun.intensity = 1.9 * d; Mood.fog.lerp(c(0xf0a070), k).multiplyScalar(d); sky.material.color.multiplyScalar(d);
+  },
+
+  /* ---------- where he finds himself ---------- */
+  put(x, z, yaw, lie) {
+    const P = Player; P.reset(new V3(x, terrainAt(x, z), z), yaw); P.vel.set(0, 0, 0); if (lie) { P.set('getup'); P.stateT = -2.7; this.wakeT = 5; Woozy.on = true; Woozy.auto = false; Woozy.wink = -1; Woozy.lids = 1; }
+    Cam.yaw = yaw; Cam.pitch = lie ? 0.24 : 0.3; Cam.idle = 0; updateCamera(0.016, true);
+  },
+  passOut() { const [x, z] = DUSK.park, n = clamp(this.S.falls - 1, 0, DUSK.closer.length - 1); this.put(x + (n % 2 ? -1.6 : 1.6), z - 9.8 - DUSK.closer[n], 0, true); HUD.toast(['How did you get here?', 'You were not lying here before.', 'Something dragged you. There are marks.', 'Closer.', 'It can wait. Can you?'][n], 4.5); },
+  wake(won) { // out of the van, one way or the other
+    if (won) { this.put(0, 100, Math.PI); this.rise = 6; this.sky(1, 1); HUD.toast('Morning. An actual, honest to god morning.', 5); return; }
+    if (World.night) return this.passOut(); this.put(0, 104, Math.PI, true); HUD.toast('Daylight. You are on borrowed time: one world, then it gets dark.', 6);
+  },
+  carried() { if (this.isNight()) { this.S.falls++; this.save(); } },
+  hello() { if (!World.night || this.S.seen) return false; this.S.seen = true; this.save(); return true; },
+
+  /* ---------- getting in ---------- */
+  climb() { const P = Player; if (P.sk) unmount(); if (P.item) loseItem(); this.ridden = 0; Game.state = 'ride'; HUD.toastT = 0; P.reset(new V3(DUSK.park[0], this.van.y + 2.3, DUSK.park[1] - 7), Math.PI); Sound.land(); },
+  ride(dt) {
+    const V = this.van, was = this.ridden, t = this.ridden += dt, long = !this.S.rode, hit = k => was < k && t >= k, P = Player; V.openDoors(1 - clamp((t - 0.55) / 0.16, 0, 1) ** 2);
+    if (hit(0.71)) { Sound.crash(); Sound.pound(); Cam.shake = 0.4; V.setGlow(0); } if (t > 0.71) reggie.root.visible = false;
+    if (long && hit(1.5)) { Sound.noise(1.5, 1900, 0.35); Sound.tone(70, 190, 2, 'sawtooth', 0.16); } if (long && t > 1.5) { const k = t - 1.5, z = DUSK.park[1] + 20 * k * k; V.root.position.z = z; for (const w of V.wheels) w.rotation.x = k * k * 11; P.pos.z = z - 7; Night.headlights(1, new V3(0, 3.6, z + 10), new V3(0, 0.5, z + 52)); if (k < 1.2) puff(rand(-3, 3), 0.5, z - 9, 0x9a98b0, 1, 3); }
+    if (t > (long ? 3.1 : 1.1) && !Wipe.on) { this.S.rode = true; this.save(); Wipe.go(() => { reggie.root.visible = true; Game.state = 'play'; Game.load('van'); Game.noFade(); }); }
+  },
+  rideCamera(dt) { const [x, z] = DUSK.park, s = Cam.shake > 0 ? Cam.shake * 0.5 : 0; if (s) Cam.shake -= dt; camera.position.set(x + 4 + rand(-s, s), 5.6 + rand(-s, s), z - 25); camera.lookAt(x, 4.6, this.van.root.position.z - 9); },
+
+  /* ---------- every step ---------- */
+  step(dt, play) {
+    const P = Player, V = this.van;
+    if (this.wakeT > 0) { this.wakeT -= dt; const k = clamp(this.wakeT / 5, 0, 1), t = 1 - k; Woozy.lids = t < 0.14 ? 1 : t < 0.3 ? 1 - Math.sin((t - 0.14) / 0.16 * Math.PI) * 0.45 : Math.max(0, 1 - (t - 0.3) / 0.28); Woozy.blur = k; Woozy.double = k * 0.9; Woozy.k = k * 0.75; if (this.wakeT <= 0) { this.wakeT = 0; Woozy.on = false; Woozy.auto = true; Woozy.k = Woozy.lids = Woozy.blur = Woozy.double = 0; } }
+    if (this.rise > 0) { this.rise = Math.max(0, this.rise - dt); const k = this.rise / 6; this.sky(smooth(k), smooth(k)); }
+    if (World.night && V) {
+      V.root.position.y = V.y + Math.sin(Game.time * 41) * 0.02; V.setGlow(1 + Math.sin(Game.time * 2.3) * 0.15);
+      this.chirp -= dt; if (this.chirp <= 0) { this.chirp = rand(0.55, 1.1); const f = rand(4100, 4700), v = rand(0.008, 0.02); for (let i = 0; i < 3; i++) Sound.tone(f, f * 0.98, 0.035, 'sine', v, i * 0.055); }
+      const [x, z] = DUSK.park, far = Math.hypot(P.pos.x - x, P.pos.z - z); this.purr -= dt; if (this.purr <= 0) { this.purr = 0.13; const v = 0.1 * clamp(1 - far / 75, 0, 1) ** 1.5; if (v > 0.002) Sound.tone(rand(44, 50), 38, 0.15, 'sawtooth', v); }
+      if (play && Math.abs(P.pos.x - x) < 3.3 && P.pos.z > z - 10.9 && P.pos.z < z - 4 && P.pos.y < 8) this.climb();
+    } else if (V) this.flee(dt, play);
+  },
+  flee(dt, play) { // it sits there until he comes near
+    const P = Player, V = this.van, r = V.root, p = r.position, B = this.bolt;
+    if (!B) { if (!play || this.wakeT > 0 || Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > DUSK.near) return; this.bolt = { v: 0, t: 0, vy: 0, up: false, side: P.pos.x > 0 ? -8 : 8 }; for (const s of V.solids) wallOff(s); Sound.noise(1.8, 2100, 0.5); Sound.tone(80, 240, 2.4, 'sawtooth', 0.2); return; }
+    if (B.gone) return; B.t += dt; B.v = Math.min(120, B.v + (B.t < 0.35 ? 12 : 62) * dt); const goal = p.z < 48 ? [7, 62] : [B.side, p.z + 40]; r.rotation.y = turnToward(r.rotation.y, Math.atan2(goal[0] - p.x, goal[1] - p.z), 2.6 * dt);
+    p.x += Math.sin(r.rotation.y) * B.v * dt; p.z += Math.cos(r.rotation.y) * B.v * dt; for (const w of V.wheels) w.rotation.x += Math.max(B.v, 50) * dt / 1.9;
+    const g = terrainAt(p.x, p.z); if (!B.up && p.z > 138) { B.up = true; B.vy = 24; Sound.noise(0.5, 400, 0.6); } if (B.up) { B.vy -= 34 * dt; p.y += B.vy * dt; r.rotation.x = -B.vy * 0.012; } else { p.y = g; r.rotation.x = B.t < 1 ? -0.07 * Math.sin(Math.min(1, B.t) * Math.PI) : 0; if (Math.random() < 0.7) puff(p.x - Math.sin(r.rotation.y) * 9, g + 0.6, p.z - Math.cos(r.rotation.y) * 9, 0xd8d4cc, 2, 4); }
+    if (Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 6.5 && P.pos.y < p.y + 8) hurtPlayer(1, p.x, p.z);      // it does not brake for raccoons
+    if (B.up && (p.y < g - 6 || p.z > 330)) { B.gone = true; r.visible = false; Sound.crash(); HUD.toast('Well. That was not suspicious at all.', 3); }
+  }
+};
+Dusk.read(0);
+
+/* ---------- where the van goes, for now: an empty room with two ways out ---------- */
+function buildVan() {
+  seed = 666; World = newWorld(); const W = World; Object.assign(W, { level: 12, mood: 'room', cell: 200, spawnYaw: 0, hush: true, kill: p => p.y < -12 }); W.spawn.set(0, 0.05, -13);
+  block(0, -2, 0, 46, 2, 40, TX.concrete, { tile: 6 }); for (const s of [-1, 1]) { block(s * 23, 0, 0, 2, 16, 42, TX.concrete, { tile: 6 }); block(0, 0, s * 20, 46, 16, 2, TX.concrete, { tile: 6 }); } block(0, 16, 0, 48, 2, 42, TX.concrete, { tile: 6 });
+  W.ways = [[9, 'win', 0xffd860, ['I BEAT HIM', 'the sun comes up']], [-9, 'lose', 0xff4a30, ['HE GOT ME', 'one more day']]].map(([x, way, hex, words]) => {
+    for (const s of [-1, 1]) paint(boxGeo(0.7, 8, 0.7, 0), 0x3a3638, x + s * 2.9, 4, 18.7); paint(boxGeo(6.5, 0.7, 0.7, 0), 0x3a3638, x, 8.2, 18.7); const m = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 7.9).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: hex, fog: false })); m.position.set(x, 3.95, 18.9); W.group.add(m); sign(x, 10.2, 18.7, words, 7, Math.PI); return { x, way }; });
+  sign(0, 5.2, 18.8, ['UNDER CONSTRUCTION', 'the showdown goes here'], 7.5, Math.PI); flushStatics();
+}
+function stepVan(play) {
+  const P = Player; if (!play) return; const w = World.ways.find(q => Math.abs(P.pos.x - q.x) < 2.6 && P.pos.z > 17); if (!w) return;
+  Game.state = 'leave'; Sound.appear(); const won = w.way === 'win'; Wipe.go(() => { won ? Dusk.win() : Dusk.lose(); Game.endBanner(); Game.state = 'play'; Game.load('hub'); Game.noFade(); Dusk.wake(won); });
+}
 /* =====================================================================
    HOW IT ENDS: Reggie's death scenes, the trash can lid that shuts over the picture, and where he comes round again.
    ===================================================================== */
@@ -13617,15 +13736,15 @@ const Menu = {
       ['MUSIC', 'music', 10, ''], ['SOUNDS', 'sounds', 10, ''], ['BACK', () => Menu.back()]]
   },
   open() { this.go('main'); this.px = this.dir(Input.moveX); this.py = this.dir(Input.moveY); this.ps = this.dir(Input.spin); this.hold = Infinity; },   // a stick that is already held does not count
-  close() { Input.pressed = {}; Game.pause(false); },
-  back() { if (this.page === 'over') return; this.page === 'dev' ? Dev.row = 0 : 0; this.page.startsWith('dev') && this.page !== 'dev' ? this.go(this.page === 'devlid' ? 'devlevel' : 'dev') : this.page === 'main' || this.page === 'dev' ? this.close() : this.go('main'); },
+  close() { Input.pressed = {}; Game.pause(false); if (Dev.on) Dev.settle(); },
+  back() { if (this.page === 'over') return; this.page === 'dev' ? Dev.row = 0 : 0; this.page.startsWith('dev') && this.page !== 'dev' ? this.go({ devlid: 'devlevel', devflip: 'devpick', devpick: 'devset' }[this.page] || 'dev') : this.page === 'main' || this.page === 'dev' ? this.close() : this.go('main'); },
   go(page) {
     const from = this.page; this.page = page; this.sure = false; this.row = page === 'main' ? Math.max(0, { lids: 1, options: 2, how: 3 }[from] || 0) : page === 'dev' && from.startsWith('dev') ? Dev.row || 0 : 0;
     $('hud').style.visibility = page ? 'hidden' : ''; $('pause').style.display = page && page !== 'how' ? 'flex' : 'none'; $('how').style.display = page === 'how' ? 'flex' : 'none'; this.draw();
   },
   draw() {
     const p = this.page, list = $('mlist'), lids = p === 'lids'; if (!p || p === 'how') return;
-    $('pause').classList.toggle('over', p === 'over'); $('mhead').textContent = p === 'main' ? 'PAUSED' : p === 'over' ? 'GAME OVER' : p === 'dev' ? 'DEVELOPER MODE' : p === 'devlid' ? LEVEL_NAMES[Dev.level] : { devlevel: 'GO TO LEVEL', devitem: 'GIVE ITEM', devdeath: 'PLAY A DEATH' }[p] || 'OPTIONS'; $('mhead').style.display = list.style.display = $('mnote').style.display = lids ? 'none' : ''; $('lidpage').style.display = lids ? 'flex' : 'none';
+    $('pause').classList.toggle('over', p === 'over'); $('mhead').textContent = p === 'main' ? 'PAUSED' : p === 'over' ? 'GAME OVER' : p === 'dev' ? 'DEVELOPER MODE' : p === 'devlid' || p === 'devflip' ? LEVEL_NAMES[Dev.level] : { devset: 'SET LIDS', devpick: 'ONE LID AT A TIME', devlevel: 'GO TO LEVEL', devitem: 'GIVE ITEM', devdeath: 'PLAY A DEATH' }[p] || 'OPTIONS'; $('mhead').style.display = list.style.display = $('mnote').style.display = lids ? 'none' : ''; $('lidpage').style.display = lids ? 'flex' : 'none';
     const pad = Input.pad; $('mkeys').textContent = (lids ? World.level ? '' : (pad ? 'LB / RB' : 'Q / R') + ' next level · ' : p === 'options' ? 'Left / right to change · ' : (pad ? 'A' : 'Space') + ' choose · ') + (p === 'over' ? '' : (pad ? 'B' : 'Esc') + ' back');
     if (lids) return this.drawLids();
     const rows = this.LISTS[p](), dev = p.startsWith('dev'); if (dev && Input.pad) $('mkeys').textContent = 'A choose · B back · both sticks back to the game'; list.className = dev ? 'dev' : p; list.textContent = ''; const cut = dev ? devCut() : 0, cols = dev ? [0, 1].map(() => document.createElement('div')) : 0; if (dev) { list.append(cols[0]); if (cut < rows.length) list.append(cols[1]); }
@@ -13787,6 +13906,10 @@ const Dev = {
     const it = { kind, can: { x: P.pos.x, y: P.pos.y, z: P.pos.z, live: false }, drop: null, refill: false, refills: 1, used: true }; if (W.trickCaps === undefined) { W.trickCaps = 0; W.trickLife = false; } (W.items = W.items || []).push(it);
     if (kind === 'lid') { P.item = null; W.board = it; mount(); } else if (kind === 'rabid') chug(it); else takeItem(it);
   },
+  // any number of lids, in the order he would win them
+  lids(n) { const all = LEVEL_ORDER.flatMap(l => LEVEL_LIDS[l]), order = [...all, ...stars.map((_, i) => i).filter(i => !all.includes(i))]; n = clamp(n, 0, stars.length); order.forEach((i, k) => { stars[i] = k < n; }); this.reset(); },
+  reset() { Dusk.S = Dusk.fresh(); Dusk.save(); saveStars(); Game.fresh = []; HUD.last = ''; this.dirty = true; Menu.draw(); },
+  settle() { if (this.dirty && Game.state === 'play') { this.dirty = false; if (!World.level) Game.load('hub'); } },      // the street is built again, as it is with that many
   go(where, lid) {
     Menu.close(); this.cam = 0; Game.fresh = []; Game.state = 'play'; Game.load(where); if (lid === undefined) return;
     const s = World.stars.find(q => q.i === lid && q.live), P = Player; if (!s) return this.say('That lid is not out yet', 3.5, STAR_HINTS[lid]); if (Game.state === 'trip') { World.group.remove(World.trip.m); World.trip = null; Game.state = 'play'; }
@@ -13885,7 +14008,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) Dev.h
       ['FREE CAMERA', () => { Dev.setCam((Dev.cam + 1) % 3); Menu.draw(); }, 0, ['', Input.pad ? 'Sticks fly and look, A up, B down, RB fast. Reggie waits.' : 'WASD and mouse, Space up, Shift down, E fast. Reggie waits.', 'The camera stays where you left it, and you play in front of it.'][Dev.cam] || 'Fly the camera, or park it and play in front of it.', ['OFF', 'FLY', 'PARKED'][Dev.cam], Dev.cam > 0],
       flip('FREEZE THE WORLD', Dev, 'freeze', 'Everything stops dead. Fly the camera around it.'), flip('SLOW MOTION', Dev, 'slow', 'Quarter speed.'), flip("CAN'T DIE", Dev, 'god', 'Hits do not hurt, and falls put him back.'),
       flip('SCREEN: SHOW THE HUD', Dev, 'hud', 'Only for your own screen. The video has its own switches.', () => document.body.classList.toggle('nohud', !Dev.hud)), flip('SPEED AND POSITION', Dev, 'info', 'Frame rate, and exactly where he is. Send me that when you find a bug.'),
-      sub('GO TO LEVEL', 'devlevel'), sub('GIVE ITEM', 'devitem'), sub('PLAY A DEATH', 'devdeath')],
+      sub('GO TO LEVEL', 'devlevel'), sub('GIVE ITEM', 'devitem'), sub('PLAY A DEATH', 'devdeath'), sub('SET LIDS', 'devset')],
+    devset: () => { const n = starCount(), at = (k, name) => [name, () => Dev.lids(k), 0, 'Only in developer mode. Your own files are never touched.', k === n ? '◀' : '', k === n]; return [['ONE MORE', () => Dev.lids(n + 1), 0, 'In the order you would win them.', String(n)], ['ONE LESS', () => Dev.lids(n - 1), 0, 'In the order you would win them.', String(n)], at(0, 'NONE'), at(DUSK.first - 1, 'ONE BEFORE THE NIGHT'), at(DUSK.first, 'FIRST NIGHT'), at(DUSK.forever, 'NIGHT FOR GOOD'), at(stars.length, 'ALL'), sub('ONE LID AT A TIME', 'devpick'), [`THE NIGHT'S BOSS`, () => { Dusk.S = { ...Dusk.fresh(), beaten: !Dusk.S.beaten }; Dusk.save(); Dev.dirty = true; Menu.draw(); }, 0, 'Beaten means daylight, however many lids.', Dusk.S.beaten ? 'BEATEN' : 'NOT BEATEN', Dusk.S.beaten]]; },
+    devpick: () => LEVEL_ORDER.map(l => [LEVEL_NAMES[l], () => { Dev.level = l; Menu.go('devflip'); }, 0, '', starsIn(l) + ' / ' + LEVEL_LIDS[l].length]),
+    devflip: () => LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => { stars[i] = !stars[i]; Dev.reset(); }, 0, STAR_HINTS[i], stars[i] ? 'ON' : 'OFF', stars[i]]),
     devlevel: () => [act('THE STREET', () => Dev.go('hub')), ...LEVEL_ORDER.map(l => [LEVEL_NAMES[l], () => { Dev.level = l; Menu.go('devlid'); }, 0, '', '▶'])],
     devlid: () => { const where = ['', 'level', 'sewer', 'snow', 'dump', 'diner', 'bay', 'cave', 'cellar', 'factory', 'skate', 'castle'][Dev.level]; return [['START OF THE LEVEL', () => Dev.go(where)], ...LEVEL_LIDS[Dev.level].map(i => [STAR_NAMES[i].toUpperCase(), () => Dev.go(where, i), 0, STAR_HINTS[i]])]; },
     devitem: () => [act('SKATE LID', () => Dev.give('lid')), act('JETPACK', () => Dev.give('jet')), act('MAGIC WAND', () => Dev.give('wand')), act('RABID POP!', () => Dev.give('rabid')), act('NOTHING', () => Dev.give(''))],
@@ -13893,7 +14019,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) Dev.h
   });
 }
 // which row starts the second column
-const devCut = () => { const n = Menu.LISTS[Menu.page]().length; return Menu.page === 'dev' ? n - 9 : n > 7 ? Math.ceil(n / 2) : n; };
+const devCut = () => { const n = Menu.LISTS[Menu.page]().length; return Menu.page === 'dev' ? n - 10 : n > 7 ? Math.ceil(n / 2) : n; };
 /* =====================================================================
    THE OPENING: trash night, a dart in the butt, and the can that should not have been kicked.
    Everything hangs on one clock, the sound's own, and every shot works out where everybody is from that clock alone.
@@ -14143,7 +14269,7 @@ Title.build(); Title.select(0);
 document.addEventListener('fullscreenchange', () => { wasFull = true; $('full').style.display = document.fullscreenElement ? 'none' : ''; resize(); });
 if (PhoneApp || !document.documentElement.requestFullscreen) $('full').style.display = 'none';
 
-Game.load('hub');
+Game.load('hub', true);
 $('play').addEventListener('click', e => { e.currentTarget.blur(); Title.files(true); });
 for (let i = 0; i < 3; i++) {
   $('file' + i).addEventListener('click', e => { e.currentTarget.blur(); Title.pick(i); });

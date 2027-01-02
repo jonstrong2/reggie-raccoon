@@ -167,7 +167,7 @@ const PLAIN = ['', 'single', 'fall', 'bounce', 'burn', 'flush', 'jet'];
 const digit = {};
 function secretDip(w) {
   const P = Player, W = World; if (W.sinking || P.state === 'ground' || (['air', 'wall'].includes(P.state) && PLAIN.includes(P.jumpType)) || P.state === 'hurt' || P.state === 'ragdoll' || P.state === 'eject') return;
-  W.dips = (W.dips || 0) + 1; if (W.dips > 3) { W.sinking = 0.001; return; }
+  if (W.night) return; W.dips = (W.dips || 0) + 1; if (W.dips > 3) { W.sinking = 0.001; return; }
   ghostCount(W.dips, P.pos.x, w.y, P.pos.z);
 }
 // A number that nobody explains drifts up out of wherever he did it, with a bell
@@ -182,7 +182,7 @@ function stepSinking(dt) { // no four. White.
 }
 // The trees in the hub do the same. A handstand on top of one is counted; to be counted again he has to let go first
 function secretStand() {
-  const P = Player, W = World; if (W.sinking || P.topped) return; P.topped = true; W.tops = (W.tops || 0) + 1;
+  const P = Player, W = World; if (W.sinking || P.topped || W.night) return; P.topped = true; W.tops = (W.tops || 0) + 1;
   if (W.tops > 3) { W.sinkTo = 'castle'; W.sinking = 0.001; return; }
   ghostCount(W.tops, P.pole.x, P.pole.y1 + 1.6, P.pole.z);
 }

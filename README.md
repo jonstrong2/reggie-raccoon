@@ -37,7 +37,7 @@ Six golden trash can lids each: five goals, plus a bonus one for 100 bottlecaps 
 - **Trailer park** (the trash can): open from the start
 - **Snow globe** (the fridge in the garage): needs 3 lids
 - **City dump** (the garbage truck in the cul-de-sac): needs 6 lids
-- **Dante's Diner** (the smoking grill in the backyard: hop up the crates and jump in): needs 20 lids. Ride the truck roofs around a lake of lava
+- **Dante's Diner** (the smoking grill in the backyard: hop up the crates and jump in): needs 21 lids. Ride the truck roofs around a lake of lava
 - **The Undercroft** (the cave in the thickest trees, back corner past the reservoir): needs 15 lids. Three floors of maze round a bottomless hole. Light grey breaks: whip the walls, stomp the floors
 - **Sewer** (the manhole): needs 11 lids
 - **Mama's Basement** (a broken window round the back of the run-down rental): a small level with one lid, all about the magic wand. Open from the start

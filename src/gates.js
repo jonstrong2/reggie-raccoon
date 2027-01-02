@@ -1,9 +1,10 @@
 /* =========================== GATES ===================================
    How many golden lids each way in asks for. This one line is the whole flow of the game: change a number here and the lock, the sign, the menu and the unlocking scene all follow.
    Level numbers: 2 sewer, 3 snow globe, 4 dump, 5 diner, 7 Undercroft. Anything not listed is free. The pop machine (9) wants Mama beaten instead. */
-const GATES = { 3: 3, 4: 6, 2: 11, 7: 15, 5: 20, house: 25 };
+const GATES = { 3: 3, 4: 6, 2: 11, 7: 15, 5: 21, house: 25 };
 const gateNeed = l => GATES[l] || 0;
 const gateOpen = l => Dev.on ? true : l === 9 ? !!stars[CE.lid] : starCount() >= gateNeed(l);
+const NIGHT_SHUT = ['Shut. Everything is shut.', 'Nobody is home. Anywhere.', 'Not at this hour. That van is still running, though.'];
 const lidWord = n => n + (n === 1 ? ' LID' : ' LIDS');
 // which locks come off because of the lid he just picked up
 function newlyOpen(i, before) { const now = starCount(), l = Object.keys(GATES).filter(k => k !== 'house' && GATES[k] > before && GATES[k] <= now).map(Number); return i === CE.lid && now > before ? [9, ...l] : l; }
@@ -12,7 +13,7 @@ function newlyOpen(i, before) { const now = starCount(), l = Object.keys(GATES).
    glow(): all that only shows when open.  dim(): all that only shows when shut (the chains, the lock).  swing(k): moves the door, 0 shut to 1 open.
    shutBox / openBox: solids for each.  at: what breaks.  eye, look: where the camera watches from. */
 function gateLock(level, o) {
-  const W = World, can = gateOpen(level), shut = !can || Game.fresh.includes(level), made = f => { if (!f) return []; const n = W.group.children.length; f(); return W.group.children.slice(n); };
+  const W = World, can = gateOpen(level) && !W.night, shut = !can || Game.fresh.includes(level), made = f => { if (!f) return []; const n = W.group.children.length; f(); return W.group.children.slice(n); };
   const glow = can ? made(o.glow) : [], dim = shut ? made(o.dim) : [], L = { level, shut, dim, at: o.at, r: o.r || 4, eye: o.eye, look: o.look, hex: o.hex || [0xb8c0ca, 0xf0b428], chunk: o.chunk || 0.5, t: 0 };
   const boxes = (l, on) => { for (const s of l || []) on ? W.solids.push(s) : wallOff(s); };
   L.show = open => { glow.forEach(m => { m.visible = open; }); dim.forEach(m => { m.visible = !open; }); }; L.swing = o.swing || (() => {});
@@ -20,7 +21,7 @@ function gateLock(level, o) {
   L.show(!shut); L.swing(shut ? 0 : 1); if (shut) boxes(o.shutBox, true); else { boxes(o.openBox, true); if (o.opened) o.opened(); }
   (W.locks = W.locks || {})[level] = L; return L;
 }
-function lockedToast(l) { const n = starCount(); HUD.toast('Locked tight. ' + gateNeed(l) + ' golden lids opens it. You have ' + n + '.', 2.8); }
+function lockedToast(l) { if (World.night) return HUD.toast(NIGHT_SHUT[Math.floor(Math.random() * NIGHT_SHUT.length)], 2.8); const n = starCount(); HUD.toast('Locked tight. ' + gateNeed(l) + ' golden lids opens it. You have ' + n + '.', 2.8); }
 
 /* ---------- lock parts ---------- */
 function chainPath(pts, p) { // heavy links along a line of points
@@ -43,7 +44,7 @@ function shards(L) { // what is left of the lock, all over the place
 const UNLOCK = { rattle: 0.7, bang: 1.55, swing: 0.9, end: 4.3 };
 function blink() { const f = $('fade'); f.style.background = ''; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity .4s'; f.style.opacity = 0; }
 function tryUnlock() { // once he has landed and had a second to enjoy it
-  const P = Player; if (!Game.fresh.length || World.level || Game.state !== 'play') return; if (P.state !== 'ground' || P.sk) { Game.freshT = 0; return; } Game.freshT += STEP; if (Game.freshT < 0.9) return;
+  const P = Player; if (!Game.fresh.length || World.level || World.night || Game.state !== 'play') return; if (P.state !== 'ground' || P.sk) { Game.freshT = 0; return; } Game.freshT += STEP; if (Game.freshT < 0.9) return;
   const L = World.locks[Game.fresh[0]]; L.t = 0; L.n = 0; World.unlocking = L; Game.state = 'unlock'; P.vel.set(0, 0, 0); HUD.toastT = 0; blink(); Cam.shake = 0;
 }
 function stepUnlock(dt) {

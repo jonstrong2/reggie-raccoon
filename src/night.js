@@ -85,22 +85,22 @@ const Night = {
        }`, { transparent: false, depthWrite: true, blending: THREE.NormalBlending });
   },
   hide(o) { const H = this.S.layers; if (!H.has(o)) H.set(o, o.layers.mask); o.layers.mask = 0; },      // the game may show and hide its things as it likes: the camera does not see this layer
-  on() {
-    if (this.isOn) return; this.build(); this.isOn = true; this.t = 0; this.kLight = this.kFlash = this.kDim = this.kBlast = 0;
+  on(play = false) { // play: he walks about in it, so what he can break, catch or win has to be seen
+    if (this.isOn) return; this.build(); this.isOn = true; this.play = play; this.shadows.visible = !play; const keep = new Set(play && World.capMesh ? [World.capMesh] : []); if (play) for (const q of [...World.cans, ...World.stars]) for (const k in q) if (q[k] && q[k].isObject3D) q[k].traverse(o => keep.add(o)); this.t = 0; this.kLight = this.kFlash = this.kDim = this.kBlast = 0;
     const own = Object.prototype.hasOwnProperty.call(scene, 'onBeforeRender'), S = this.S = { world: World, layers: new Map(), colors: new Map(), hemi: [hemi.color.clone(), hemi.groundColor.clone(), hemi.intensity], sun: [sun.color.clone(), sun.intensity, sun.position.clone(), sun.target.position.clone()], fog: [scene.fog.color.clone(), scene.fog.near, scene.fog.far], mood: [Mood.fog.clone(), Mood.near, Mood.far], back: scene.background, before: own ? scene.onBeforeRender : null };
     this.hide(sky); this.hide(sunDisc);
     const panes = [], flatPlane = o => o.isMesh && o.geometry.type === 'PlaneGeometry' && o.material.isMeshBasicMaterial;
     for (const o of World.group.children) if (o.isGroup && o.children.length === 2 && o.children.every(flatPlane)) o.traverse(q => this.hide(q));      // birds and butterflies are asleep
-    for (const c of World.cans) for (const k in c) if (c[k] && c[k].isObject3D) c[k].traverse(q => this.hide(q)); for (const s of World.stars) s.m.traverse(q => this.hide(q));
+    if (!play) for (const c of World.cans) for (const k in c) if (c[k] && c[k].isObject3D) c[k].traverse(q => this.hide(q)); if (!play) for (const s of World.stars) s.m.traverse(q => this.hide(q));
     World.group.traverse(o => {
-      if (o.isSprite) return this.hide(o); if (!o.isMesh) return; const list = [].concat(o.material);
+      if (keep.has(o)) return; if (o.isSprite) return this.hide(o); if (!o.isMesh) return; const list = [].concat(o.material);
       if (list[0].map === TX.window) { panes.push(o); return this.hide(o); } if (list[0].blending === THREE.AdditiveBlending || list[0].map === beamTex) return this.hide(o);
       for (const m of list) if (m.isMeshBasicMaterial && !S.colors.has(m)) { S.colors.set(m, m.color.clone()); m.color.multiply(new THREE.Color(0.2, 0.22, 0.42)); }      // what is painted without light would shine at night
     });
     // the same window panes, lit from inside: warm lamps, a television or two, and some already asleep
     const P = [], U = [], T = []; let k = 0; nightSeed = 1234; for (const o of panes) { const a = o.geometry.attributes; for (let i = 0; i < a.position.count; i++) { if (i % 36 === 0) { const r = nightRnd(); k = r < 0.6 ? [1, 0.5 + nightRnd() * 0.12, 0.13 + nightRnd() * 0.1].map(v => v * nightRnd(0.75, 1.15)) : r < 0.72 ? [0.2, 0.42, 1] : [0.018, 0.028, 0.085]; } P.push(a.position.getX(i), a.position.getY(i), a.position.getZ(i)); U.push(a.uv.getX(i), a.uv.getY(i)); T.push(...k); } }
     this.panes = nightMesh(nightGeo({ position: [3, P], uv: [2, U], tint: [3, T] }), this.winMat); this.g.add(this.panes);
-    if (World.capMesh) this.hide(World.capMesh); scene.add(this.g); scene.background = null; Mood.fog.set(0x2b2a66); Mood.near = 55; Mood.far = 430;
+    if (World.capMesh && !play) this.hide(World.capMesh); scene.add(this.g); scene.background = null; Mood.fog.set(0x2b2a66); Mood.near = 55; Mood.far = 430;
     scene.onBeforeRender = (...a) => { if (S.before) S.before(...a); this.follow(a[2] || camera); };
     Burst.build(); this.step(0); this.follow(camera); renderer.compile(scene, camera); renderer.compile(Burst.g, camera, scene); Woozy.warm();
   },
@@ -123,13 +123,13 @@ const Night = {
   flash(k) { this.kFlash = k; }, dim(k) { this.kDim = k; },
   step(dt) {
     if (!this.isOn) return; this.t += dt; const t = this.t, d = 1 - this.kDim, f = Math.max(this.kFlash, this.kBlast), px = renderer.domElement.height / 360;
-    if (World.capMesh) this.hide(World.capMesh);
+    if (World.capMesh && !this.play) this.hide(World.capMesh);
     const hum = 0.96 + 0.04 * Math.sin(t * 13) * Math.sin(t * 4.1) - (Math.sin(t * 0.83) > 0.992 ? 0.35 : 0);      // an old lamp
     hemi.color.set(0x8480ff).lerp(FLASHC, f * 0.8); hemi.groundColor.set(0x3a3070).lerp(FLASHG, f * 0.8); hemi.intensity = (0.8 + 2.6 * f) * d; sun.color.set(0xa4b0ff); sun.intensity = 1.55 * d;
     this.lampLight.intensity = 4 * hum * d; this.glows.material.uniforms.uK.value = this.cones.material.uniforms.uK.value = 0; this.glows.material.uniforms.uK.value = hum * d; this.cones.material.uniforms.uK.value = 0.34 * hum * d; this.pools.material.opacity = d; this.bulbs.material.color.setRGB(hum * d, 0.87 * hum * d, 0.58 * hum * d);
     for (const m of [this.glows, this.cones, this.bugs, this.stars, this.flares]) m.material.uniforms.uT.value = t; this.bugs.material.uniforms.uK.value = this.stars.material.uniforms.uK.value = d; this.bugs.material.uniforms.uPx.value = this.stars.material.uniforms.uPx.value = px;
     for (const m of this.sky.children) if (m.material.isMeshBasicMaterial) m.material.color.setScalar(d).multiply(m === this.sky.children[2] ? new THREE.Color(0x5260c0) : new THREE.Color(1, 1, 1)); this.clouds.rotation.y = t * 0.0035;
-    scene.fog.color.copy(Mood.fog).multiplyScalar(d).lerp(new THREE.Color(0xffc060), f * 0.55); scene.fog.near = Mood.near; scene.fog.far = Mood.far;
+    this.sky.visible = !Mood.under; if (Mood.under) { scene.fog.color.set(0x0c2038); scene.background = scene.fog.color; } else scene.fog.color.copy(Mood.fog).multiplyScalar(d).lerp(new THREE.Color(0xffc060), f * 0.55); if (!Mood.under) { scene.fog.near = Mood.near; scene.fog.far = Mood.far; }
     const w = this.winMat.uniforms; w.uT.value = t; w.uK.value = d; w.uFog.value.copy(scene.fog.color); w.uN.value.set(Mood.near, Mood.far);
     // headlights
     const k = this.kLight * d, A = this.from, B = this.to, dir = B.clone().sub(A), L = Math.max(1, dir.length()), side = new V3(-dir.z, 0, dir.x).normalize().multiplyScalar(1.9); this.headLight.intensity = 9 * k; this.headLight.position.copy(A); this.headLight.target.position.copy(B);

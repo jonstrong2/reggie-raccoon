@@ -1088,7 +1088,7 @@ function updateCamera(dt, snap) {
   if (Dev.cam && Dev.camera(dt)) return;
   if (Game.state === 'finale') return finaleCamera(dt);
   if (P.state === 'dead') return deathCamera(dt);
-  if (Game.state === 'unlock') return unlockCamera(dt);
+  if (Game.state === 'unlock') return unlockCamera(dt); if (Game.state === 'ride') return Dusk.rideCamera(dt);
   if (Game.state === 'star') {
     const k = 1 - Math.exp(-3 * dt), a = P.yaw;
     const goal = new V3(P.pos.x + Math.sin(a) * 4, P.pos.y + 1.7, P.pos.z + Math.cos(a) * 4);
@@ -1163,7 +1163,8 @@ const HUD = {
 
 const Game = {
   state: 'boot', where: 'hub', time: 0, lives: CFG.startLives, t: 0, pendingStar: null, fresh: [], freshT: 0,      // fresh: gates his last lid opened, waiting for him to get home and see it
-  load(where) {
+  load(where, title) {
+    Dusk.before(where, title);
     const fade = $('fade'), slow = where === 'bay' || where === 'castle' || Wipe.pale; fade.style.background = slow ? '#fff' : ''; fade.style.transition = 'none'; fade.style.opacity = 1; void fade.offsetWidth; fade.style.transition = slow ? 'opacity 1.6s' : 'opacity .55s'; fade.style.opacity = 0;
     if (World) {
       const keep = new Set([...Object.values(TX), haloTex, fireTex]); scene.remove(World.group);
@@ -1173,12 +1174,12 @@ const Game = {
         for (const m of o.material ? [].concat(o.material) : []) if (m.map && !keep.has(m.map)) m.map.dispose();      // signs and other one-off pictures
       });
     }
-    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : where === 'factory' ? buildFactory() : where === 'skate' ? buildPark() : where === 'castle' ? buildCastle() : buildLevel();
+    where === 'hub' ? buildHub() : where === 'sewer' ? buildSewer() : where === 'snow' ? buildSnow() : where === 'dump' ? buildDump() : where === 'diner' ? buildDiner() : where === 'bay' ? buildBay() : where === 'cave' ? buildCave() : where === 'cellar' ? buildCellar() : where === 'factory' ? buildFactory() : where === 'skate' ? buildPark() : where === 'castle' ? buildCastle() : where === 'van' ? buildVan() : buildLevel();
     RABID.time = where === 'factory' ? PF.buzz : BAR * 11; wandCans(where); if (Player.sk) unmount(); this.where = where; scene.add(World.group); setMood(World.day);
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     $('boss').style.display = 'none'; Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
-    this.pendingStar = null; HUD.last = ''; this.warm();
+    this.pendingStar = null; HUD.last = ''; Dusk.after(); this.warm();
   },
   // Everything in the level is drawn once, in view or not, while the screen is still dark: a thing seen for the first time costs a moment, and this is the time for it
   warm() {
@@ -1187,7 +1188,7 @@ const Game = {
   },
   start() {
     goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
-    HUD.toast('Something is glowing by the old rental', 4);
+    HUD.toast(World.night ? 'It is still dark. That van is still running.' : 'Something is glowing by the old rental', 4);
   },
   pause(on) {
     this.state = on ? 'pause' : 'play';
@@ -1195,7 +1196,7 @@ const Game = {
     else { Menu.go(''); lockPointer(); }
   },
   toTitle() {
-    Menu.go(''); this.state = 'title'; this.fresh = []; this.load('hub');       // not by way of pause(false): that asks for the mouse, and the answer comes too late to hand it back
+    Menu.go(''); this.state = 'title'; this.fresh = []; this.load('hub', true);       // not by way of pause(false): that asks for the mouse, and the answer comes too late to hand it back
     $('hud').style.display = 'none'; $('toast').style.opacity = 0; $('title').style.display = 'flex'; Title.t = 0;
     if (document.pointerLockElement) document.exitPointerLock();
   },
@@ -1214,7 +1215,7 @@ const Game = {
   },
   getStar(s) {
     s.live = false; const P = Player;
-    this.state = 'star'; this.t = 0; const before = starCount(); stars[s.i] = true; this.fresh = newlyOpen(s.i, before); this.freshT = 0; saveStars(); Sound.fanfare(); HUD.last = '';
+    this.state = 'star'; this.t = 0; const before = starCount(); stars[s.i] = true; this.fresh = [...new Set([...this.fresh, ...newlyOpen(s.i, before)])]; this.freshT = 0; saveStars(); Sound.fanfare(); HUD.last = '';
     P.vel.set(0, 0, 0); P.set('star'); P.whipT = 0; P.jumpType = ''; P.invuln = 0;
     if (s.i === PK.lid) P.pos.set(PK.pipe.x + PK.pipe.flat + PK.pipe.R + 3, PK.pipe.R, P.pos.z);      // up on the deck, where there is room to dance
     const g = groundAt(P.pos.x, P.pos.y, P.pos.z).h; if (g > -Infinity && !World.frozen && !(World.level === 6 && P.pos.y < -1.2)) P.pos.y = World.level === 3 && P.pos.y > -2 ? Math.max(g, -0.6) : g;
@@ -1230,6 +1231,7 @@ const Game = {
     if (this.state === 'finale') { stepFinale(dt); return this.effects(dt); }
     if (!World.frozen) for (const m of World.movers) m.update(this.time);
     if (this.state === 'trip') { stepTrip(dt); return this.effects(dt); }
+    if (this.state === 'ride') { Dusk.ride(dt); return this.effects(dt); }
     if (this.state === 'unlock') { stepUnlock(dt); return this.effects(dt); }
     if (this.state === 'play') {
       const old = World.stars.find(s => s.live && stars[s.i] && s.m.position.distanceTo(new V3(P.pos.x, P.pos.y + 0.9, P.pos.z)) < 2.2);
@@ -1245,7 +1247,8 @@ const Game = {
       this.doorCd -= dt; tryUnlock();
       for (const d of World.gates) {
         const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = starCount();
-        if (d.lock && d.lock.shut && d.enter !== 'vend') {     // not enough lids yet
+        if (World.night) { const L = d.lock ? d.lock.at : d; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.x, P.pos.z - L.z) < (d.lock ? d.lock.r : 3.4) && Math.abs(P.pos.y - L.y) < 7) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); } }
+        else if (d.lock && d.lock.shut && d.enter !== 'vend') {     // not enough lids yet
           const L = d.lock; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.at.x, P.pos.z - L.at.z) < L.r && Math.abs(P.pos.y - L.at.y) < L.r + 2) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); }
         } else if (d.enter === 'walk') {                              // into the knocked-over can
           if (Math.abs(P.pos.x - d.x) < 1.4 && P.pos.z < d.z - 0.9 && P.pos.z > d.z - 4 && P.pos.y < 2) { Sound.appear(); this.load('level'); HUD.toast('Six golden lids are hiding here. Pause to see them.', 4); break; }
@@ -1282,7 +1285,7 @@ const Game = {
       const s = this.pendingStar;
       s.m.position.set(P.pos.x, P.pos.y + 2.5, P.pos.z); s.m.scale.setScalar(0.55); s.m.rotation.y += dt * 5;
       if (this.t > 3.6 && !World.level) { this.endBanner(); this.state = 'play'; World.group.remove(s.m); P.set(waterAt(P.pos.x, P.pos.z) ? 'swim' : 'air'); P.jumpType = 'fall'; HUD.toast('That one was not on any list.', 4); }      // won on the street: he is home already
-      else if (this.t > 3.6 && !Wipe.on) Wipe.go(() => { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('star', lv); HUD.toast(goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : lv === 11 ? 'Lid saved! And a fresh jetpack for the way down.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); });
+      else if (this.t > 3.6 && !Wipe.on) Wipe.go(() => { const lv = World.level; this.endBanner(); this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('star', lv); HUD.toast(Dusk.hello() ? 'Lid saved! ...Was it always this dark?' : goalsIn(stars) === GOALS ? 'ALL ' + GOALS + ' LIDS! Legend.' : lv === 8 ? 'The chains are off! Blue wand cans open everywhere. And something down the road just lit up green.' : lv === 9 ? 'Factory closed. Nobody is drinking that stuff but you.' : lv === 11 ? 'Lid saved! And a fresh jetpack for the way down.' : starsIn(lv) === 6 ? 'All 6 lids in this level!' : 'Lid saved!', 4); });
     }
     stepSkate(dt, this.state === 'play');
     bossFight(dt, this.state === 'play');
@@ -1296,6 +1299,8 @@ const Game = {
     if (World.level === 8) stepCellar();
     if (World.level === 9) stepFactory(dt, this.state === 'play');
     if (World.level === 11) stepCastle(dt, this.state === 'play');
+    if (World.level === 12) stepVan(this.state === 'play');
+    Dusk.step(dt, this.state === 'play');
     if (World.sinking) stepSinking(dt);
     // pellets
     for (let i = World.pellets.length - 1; i >= 0; i--) {
@@ -1322,13 +1327,14 @@ const Game = {
   // after a death: back on the street, by whatever way he was thrown out
   comeRound() {
     const lv = World.level || 1, how = Player.fate && Player.fate.kind, water = how === 'drown' || how === 'freeze' || lv === 6;      // the bay has no way in that he could be thrown out of, so it is always the water
-    this.state = 'play'; this.load('hub'); this.noFade(); if (water) spatOut(); else this.arrive('died', lv);
+    if (lv === 12) Dusk.lose(); else if (World.level) Dusk.carried(); this.state = 'play'; this.load('hub'); this.noFade(); if (lv === 12) Dusk.wake(); else if (World.night) Dusk.passOut(); else if (water) spatOut(); else this.arrive('died', lv);
   },
   goHome() { const lv = World.level || 1; this.state = 'leave'; Wipe.go(() => { this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('walk', lv); }); },
   noFade() { const f = $('fade'); if (Wipe.pale) { f.style.background = '#fff'; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity 1.4s'; f.style.opacity = 0; return; } f.style.transition = 'none'; f.style.opacity = 0; },      // the lid is over the picture already
   // put Reggie outside the level's front door: jumping out, thrown out, or just stepping out
   arrive(kind, level = 1) {
     if (kind === 'star' && level === 6) return leapOut();
+    if (level === 12) return Dusk.put(DUSK.park[0], DUSK.park[1] - 17, 0);
     if (level === 11) return skyHome(kind);
     if (level === 6) return this.washUp(RES_BANK);          // nobody ever sees where he comes out
     const d = World.gates.find(g => g.level === level), n = { x: d.n[0], z: d.n[1] }, P = Player, walk = kind === 'walk', out = walk ? 5 : level === 2 ? 0 : 0.4;
@@ -1422,7 +1428,7 @@ function tick(dt) {
   sun.position.set(Player.pos.x + (World.day ? 18 : 30), Player.pos.y + 42, Player.pos.z + (World.day ? 30 : 22)); sun.target.position.copy(Player.pos);
   Sound.music(Game.state === 'pause' && Menu.page === 'options' ? 'play' : Game.state);
   sky.position.copy(camera.position); if (World.dome) sky.position.y = World.dome.position.y; sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera(); farEnemies();
-  renderer.render(scene, camera);
+  if (Night.isOn) { Night.step(dt); Dusk.lamp(); } if (Woozy.on) { Woozy.step(dt); Woozy.draw(); } else renderer.render(scene, camera);
   if (Game.state === 'title') Title.render(dt);
   Wipe.draw(); Dev.frame(dt);
 }

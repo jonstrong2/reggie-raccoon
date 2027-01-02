@@ -5,7 +5,7 @@ Title.build(); Title.select(0);
 document.addEventListener('fullscreenchange', () => { wasFull = true; $('full').style.display = document.fullscreenElement ? 'none' : ''; resize(); });
 if (PhoneApp || !document.documentElement.requestFullscreen) $('full').style.display = 'none';
 
-Game.load('hub');
+Game.load('hub', true);
 $('play').addEventListener('click', e => { e.currentTarget.blur(); Title.files(true); });
 for (let i = 0; i < 3; i++) {
   $('file' + i).addEventListener('click', e => { e.currentTarget.blur(); Title.pick(i); });
