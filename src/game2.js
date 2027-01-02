@@ -1188,7 +1188,7 @@ const Game = {
   },
   start() {
     goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
-    HUD.toast(World.night ? 'It is still dark. That van is still running.' : 'Something is glowing by the old rental', 4);
+    HUD.toast(World.dark ? 'It is still dark. That van is still running.' : 'Something is glowing by the old rental', 4);
   },
   pause(on) {
     this.state = on ? 'pause' : 'play';
@@ -1247,7 +1247,7 @@ const Game = {
       this.doorCd -= dt; tryUnlock();
       for (const d of World.gates) {
         const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = starCount();
-        if (World.night) { const L = d.lock ? d.lock.at : d; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.x, P.pos.z - L.z) < (d.lock ? d.lock.r : 3.4) && Math.abs(P.pos.y - L.y) < 7) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); } }
+        if (World.dark) { const L = d.lock ? d.lock.at : d; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.x, P.pos.z - L.z) < (d.lock ? d.lock.r : 3.4) && Math.abs(P.pos.y - L.y) < 7) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); } }
         else if (d.lock && d.lock.shut && d.enter !== 'vend') {     // not enough lids yet
           const L = d.lock; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.at.x, P.pos.z - L.at.z) < L.r && Math.abs(P.pos.y - L.at.y) < L.r + 2) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); }
         } else if (d.enter === 'walk') {                              // into the knocked-over can
@@ -1327,7 +1327,7 @@ const Game = {
   // after a death: back on the street, by whatever way he was thrown out
   comeRound() {
     const lv = World.level || 1, how = Player.fate && Player.fate.kind, water = how === 'drown' || how === 'freeze' || lv === 6;      // the bay has no way in that he could be thrown out of, so it is always the water
-    if (lv === 12) Dusk.lose(); else if (World.level) Dusk.carried(); this.state = 'play'; this.load('hub'); this.noFade(); if (lv === 12) Dusk.wake(); else if (World.night) Dusk.passOut(); else if (water) spatOut(); else this.arrive('died', lv);
+    if (lv === 12) Dusk.lose(); else if (World.level) Dusk.carried(); this.state = 'play'; this.load('hub'); this.noFade(); if (lv === 12) Dusk.wake(); else if (World.dark) Dusk.passOut(); else if (water) spatOut(); else this.arrive('died', lv);
   },
   goHome() { const lv = World.level || 1; this.state = 'leave'; Wipe.go(() => { this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('walk', lv); }); },
   noFade() { const f = $('fade'); if (Wipe.pale) { f.style.background = '#fff'; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity 1.4s'; f.style.opacity = 0; return; } f.style.transition = 'none'; f.style.opacity = 0; },      // the lid is over the picture already

@@ -510,7 +510,7 @@ function manhole() {
 /* ---------- the neighbourhood ---------- */
 function buildHub() {
   seed = 4242;                                                     // same street every visit
-  World = newWorld(); World.cell = 200; World.day = true; World.mood = 'day'; World.night = World.hush = Dusk.coming;
+  World = newWorld(); World.cell = 200; World.day = true; World.mood = 'day'; World.dark = World.hush = Dusk.coming;
   World.holes = [POOL];
   hubGround();
   World.terrain = hubHeight; World.spawn.set(0, 0.05, 106);
@@ -665,7 +665,7 @@ function buildHub() {
   /* caps for whoever turns the whole street over */
   capLine(34, -144, 15, -160.5, 6); capLine(-120, 49.6, -104, 49.6, 5); capLine(63, 40, 70, 40, 3); capLine(-60, 90, -60, 110, 4); capLine(54, 92, 74, 92, 4); capLine(90, -24, 90, -16, 2); capLine(90, 10, 90, 18, 2); capLine(-40, -104, -40, -64, 6, 4.2); capLine(-89, 0, -89, 18, 4); capLine(90, -5, 90, 3, 3); capLine(lerp(POOL[0], POOL[1], 0.15), (POOL[2] + POOL[3]) / 2, lerp(POOL[0], POOL[1], 0.85), (POOL[2] + POOL[3]) / 2, 7, -3);
   manhole(); truckGate(26, -22); caveMouth(); drainGate();
-  if (World.night) Dusk.plug();
+  if (World.dark) Dusk.plug();
   flushStatics();
 }
 

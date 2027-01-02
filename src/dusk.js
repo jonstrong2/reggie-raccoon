@@ -23,14 +23,14 @@ const Dusk = {
     this.coming = where === 'hub' && !title && this.isNight(); this.warm = where === 'hub' && !title && this.due() && !this.coming ? starCount() >= 22 ? 1 : starCount() === 21 ? 0.5 : 0 : 0; this.out = where === 'hub' && !title && this.due() && !this.coming;
   },
   after() { // the new one is built, and the camera is in it
-    if (World.night) { moodCamera(); Night.on(true); this.makeVan(...DUSK.park, 0); this.van.openDoors(1); this.van.setGlow(1); const [x, z] = DUSK.park; Night.headlights(1, new V3(x, 3.6, z + 10), new V3(x, 0.5, z + 52)); this.lamp(); }
+    if (World.dark) { moodCamera(); Night.on(true); this.makeVan(...DUSK.park, 0); this.van.openDoors(1); this.van.setGlow(1); const [x, z] = DUSK.park; Night.headlights(1, new V3(x, 3.6, z + 10), new V3(x, 0.5, z + 52)); this.lamp(); }
     else if (this.out) { const [x, z] = DUSK.day; this.makeVan(x, z, Math.atan2(7 - x, 62 - z)); this.van.openDoors(0); this.van.setGlow(0); this.sky(this.warm, 0); }
   },
   lamp() { const [x, z] = DUSK.park; Night.blast.set(x, 5, z - 11); Night.blastC.set(0xffc860); Night.glow.intensity = 26 + Math.sin(Game.time * 5) * 3; },
   makeVan(x, z, a) {
     const V = this.van = makeVan(), W = World, y = terrainAt(x, z); V.root.position.set(x, y, z); V.root.rotation.y = a; V.root.scale.setScalar(1); W.group.add(V.root); V.y = y; V.solids = [];
     const dark = new THREE.Mesh(new THREE.PlaneGeometry(9, 21).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x05040c, transparent: true, opacity: 0.42, depthWrite: false })); dark.position.y = 0.16; V.root.add(dark);
-    if (W.night) for (const [x0, x1, z0, z1, y0, y1] of [[-3.8, 3.8, -4.5, 9.8, 0, 9], [-3.8, 3.8, -9.7, -4.5, 0, 2.25], [-3.8, -3.3, -9.7, -4.5, 2.25, 9], [3.3, 3.8, -9.7, -4.5, 2.25, 9], [-3.8, 3.8, -9.7, -4.5, 8.5, 9]]) V.solids.push({ x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1, y0, y1 });
+    if (W.dark) for (const [x0, x1, z0, z1, y0, y1] of [[-3.8, 3.8, -4.5, 9.8, 0, 9], [-3.8, 3.8, -9.7, -4.5, 0, 2.25], [-3.8, -3.3, -9.7, -4.5, 2.25, 9], [3.3, 3.8, -9.7, -4.5, 2.25, 9], [-3.8, 3.8, -9.7, -4.5, 8.5, 9]]) V.solids.push({ x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1, y0, y1 });
     else for (const k of [-6.4, 0, 6.4]) { const cx = x + Math.sin(a) * k, cz = z + Math.cos(a) * k; V.solids.push({ x0: cx - 3.8, x1: cx + 3.8, z0: cz - 3.8, z1: cz + 3.8, y0: 0, y1: k > 5 ? 5.2 : 9 }); }
     W.solids.push(...V.solids);
   },
@@ -57,10 +57,10 @@ const Dusk = {
   passOut() { const [x, z] = DUSK.park, n = clamp(this.S.falls - 1, 0, DUSK.closer.length - 1); this.put(x + (n % 2 ? -1.6 : 1.6), z - 9.8 - DUSK.closer[n], 0, true); HUD.toast(['How did you get here?', 'You were not lying here before.', 'Something dragged you. There are marks.', 'Closer.', 'It can wait. Can you?'][n], 4.5); },
   wake(won) { // out of the van, one way or the other
     if (won) { this.put(0, 100, Math.PI); this.rise = 6; this.sky(1, 1); HUD.toast('Morning. An actual, honest to god morning.', 5); return; }
-    if (World.night) return this.passOut(); this.put(0, 104, Math.PI, true); HUD.toast('Daylight. You are on borrowed time: one world, then it gets dark.', 6);
+    if (World.dark) return this.passOut(); this.put(0, 104, Math.PI, true); HUD.toast('Daylight. You are on borrowed time: one world, then it gets dark.', 6);
   },
   carried() { if (this.isNight()) { this.S.falls++; this.save(); } },
-  hello() { if (!World.night || this.S.seen) return false; this.S.seen = true; this.save(); return true; },
+  hello() { if (!World.dark || this.S.seen) return false; this.S.seen = true; this.save(); return true; },
 
   /* ---------- getting in ---------- */
   climb() { const P = Player; if (P.sk) unmount(); if (P.item) loseItem(); this.ridden = 0; Game.state = 'ride'; HUD.toastT = 0; P.reset(new V3(DUSK.park[0], this.van.y + 2.3, DUSK.park[1] - 7), Math.PI); Sound.land(); },
@@ -77,7 +77,7 @@ const Dusk = {
     const P = Player, V = this.van;
     if (this.wakeT > 0) { this.wakeT -= dt; const k = clamp(this.wakeT / 5, 0, 1), t = 1 - k; Woozy.lids = t < 0.14 ? 1 : t < 0.3 ? 1 - Math.sin((t - 0.14) / 0.16 * Math.PI) * 0.45 : Math.max(0, 1 - (t - 0.3) / 0.28); Woozy.blur = k; Woozy.double = k * 0.9; Woozy.k = k * 0.75; if (this.wakeT <= 0) { this.wakeT = 0; Woozy.on = false; Woozy.auto = true; Woozy.k = Woozy.lids = Woozy.blur = Woozy.double = 0; } }
     if (this.rise > 0) { this.rise = Math.max(0, this.rise - dt); const k = this.rise / 6; this.sky(smooth(k), smooth(k)); }
-    if (World.night && V) {
+    if (World.dark && V) {
       V.root.position.y = V.y + Math.sin(Game.time * 41) * 0.02; V.setGlow(1 + Math.sin(Game.time * 2.3) * 0.15);
       this.chirp -= dt; if (this.chirp <= 0) { this.chirp = rand(0.55, 1.1); const f = rand(4100, 4700), v = rand(0.008, 0.02); for (let i = 0; i < 3; i++) Sound.tone(f, f * 0.98, 0.035, 'sine', v, i * 0.055); }
       const [x, z] = DUSK.park, far = Math.hypot(P.pos.x - x, P.pos.z - z); this.purr -= dt; if (this.purr <= 0) { this.purr = 0.13; const v = 0.1 * clamp(1 - far / 75, 0, 1) ** 1.5; if (v > 0.002) Sound.tone(rand(44, 50), 38, 0.15, 'sawtooth', v); }

@@ -5881,7 +5881,7 @@ function manhole() {
 /* ---------- the neighbourhood ---------- */
 function buildHub() {
   seed = 4242;                                                     // same street every visit
-  World = newWorld(); World.cell = 200; World.day = true; World.mood = 'day'; World.night = World.hush = Dusk.coming;
+  World = newWorld(); World.cell = 200; World.day = true; World.mood = 'day'; World.dark = World.hush = Dusk.coming;
   World.holes = [POOL];
   hubGround();
   World.terrain = hubHeight; World.spawn.set(0, 0.05, 106);
@@ -6036,7 +6036,7 @@ function buildHub() {
   /* caps for whoever turns the whole street over */
   capLine(34, -144, 15, -160.5, 6); capLine(-120, 49.6, -104, 49.6, 5); capLine(63, 40, 70, 40, 3); capLine(-60, 90, -60, 110, 4); capLine(54, 92, 74, 92, 4); capLine(90, -24, 90, -16, 2); capLine(90, 10, 90, 18, 2); capLine(-40, -104, -40, -64, 6, 4.2); capLine(-89, 0, -89, 18, 4); capLine(90, -5, 90, 3, 3); capLine(lerp(POOL[0], POOL[1], 0.15), (POOL[2] + POOL[3]) / 2, lerp(POOL[0], POOL[1], 0.85), (POOL[2] + POOL[3]) / 2, 7, -3);
   manhole(); truckGate(26, -22); caveMouth(); drainGate();
-  if (World.night) Dusk.plug();
+  if (World.dark) Dusk.plug();
   flushStatics();
 }
 
@@ -7421,7 +7421,7 @@ const Game = {
   },
   start() {
     goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
-    HUD.toast(World.night ? 'It is still dark. That van is still running.' : 'Something is glowing by the old rental', 4);
+    HUD.toast(World.dark ? 'It is still dark. That van is still running.' : 'Something is glowing by the old rental', 4);
   },
   pause(on) {
     this.state = on ? 'pause' : 'play';
@@ -7480,7 +7480,7 @@ const Game = {
       this.doorCd -= dt; tryUnlock();
       for (const d of World.gates) {
         const dist = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), have = starCount();
-        if (World.night) { const L = d.lock ? d.lock.at : d; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.x, P.pos.z - L.z) < (d.lock ? d.lock.r : 3.4) && Math.abs(P.pos.y - L.y) < 7) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); } }
+        if (World.dark) { const L = d.lock ? d.lock.at : d; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.x, P.pos.z - L.z) < (d.lock ? d.lock.r : 3.4) && Math.abs(P.pos.y - L.y) < 7) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); } }
         else if (d.lock && d.lock.shut && d.enter !== 'vend') {     // not enough lids yet
           const L = d.lock; if (this.doorCd <= 0 && Math.hypot(P.pos.x - L.at.x, P.pos.z - L.at.z) < L.r && Math.abs(P.pos.y - L.at.y) < L.r + 2) { this.doorCd = 4; Sound.plink(); lockedToast(d.level); }
         } else if (d.enter === 'walk') {                              // into the knocked-over can
@@ -7560,7 +7560,7 @@ const Game = {
   // after a death: back on the street, by whatever way he was thrown out
   comeRound() {
     const lv = World.level || 1, how = Player.fate && Player.fate.kind, water = how === 'drown' || how === 'freeze' || lv === 6;      // the bay has no way in that he could be thrown out of, so it is always the water
-    if (lv === 12) Dusk.lose(); else if (World.level) Dusk.carried(); this.state = 'play'; this.load('hub'); this.noFade(); if (lv === 12) Dusk.wake(); else if (World.night) Dusk.passOut(); else if (water) spatOut(); else this.arrive('died', lv);
+    if (lv === 12) Dusk.lose(); else if (World.level) Dusk.carried(); this.state = 'play'; this.load('hub'); this.noFade(); if (lv === 12) Dusk.wake(); else if (World.dark) Dusk.passOut(); else if (water) spatOut(); else this.arrive('died', lv);
   },
   goHome() { const lv = World.level || 1; this.state = 'leave'; Wipe.go(() => { this.state = 'play'; this.load('hub'); this.noFade(); this.arrive('walk', lv); }); },
   noFade() { const f = $('fade'); if (Wipe.pale) { f.style.background = '#fff'; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity 1.4s'; f.style.opacity = 0; return; } f.style.transition = 'none'; f.style.opacity = 0; },      // the lid is over the picture already
@@ -9990,7 +9990,7 @@ const PLAIN = ['', 'single', 'fall', 'bounce', 'burn', 'flush', 'jet'];
 const digit = {};
 function secretDip(w) {
   const P = Player, W = World; if (W.sinking || P.state === 'ground' || (['air', 'wall'].includes(P.state) && PLAIN.includes(P.jumpType)) || P.state === 'hurt' || P.state === 'ragdoll' || P.state === 'eject') return;
-  if (W.night) return; W.dips = (W.dips || 0) + 1; if (W.dips > 3) { W.sinking = 0.001; return; }
+  if (W.dark) return; W.dips = (W.dips || 0) + 1; if (W.dips > 3) { W.sinking = 0.001; return; }
   ghostCount(W.dips, P.pos.x, w.y, P.pos.z);
 }
 // A number that nobody explains drifts up out of wherever he did it, with a bell
@@ -10005,7 +10005,7 @@ function stepSinking(dt) { // no four. White.
 }
 // The trees in the hub do the same. A handstand on top of one is counted; to be counted again he has to let go first
 function secretStand() {
-  const P = Player, W = World; if (W.sinking || P.topped || W.night) return; P.topped = true; W.tops = (W.tops || 0) + 1;
+  const P = Player, W = World; if (W.sinking || P.topped || W.dark) return; P.topped = true; W.tops = (W.tops || 0) + 1;
   if (W.tops > 3) { W.sinkTo = 'castle'; W.sinking = 0.001; return; }
   ghostCount(W.tops, P.pole.x, P.pole.y1 + 1.6, P.pole.z);
 }
@@ -12264,7 +12264,7 @@ function newlyOpen(i, before) { const now = starCount(), l = Object.keys(GATES).
    glow(): all that only shows when open.  dim(): all that only shows when shut (the chains, the lock).  swing(k): moves the door, 0 shut to 1 open.
    shutBox / openBox: solids for each.  at: what breaks.  eye, look: where the camera watches from. */
 function gateLock(level, o) {
-  const W = World, can = gateOpen(level) && !W.night, shut = !can || Game.fresh.includes(level), made = f => { if (!f) return []; const n = W.group.children.length; f(); return W.group.children.slice(n); };
+  const W = World, can = gateOpen(level) && !W.dark, shut = !can || Game.fresh.includes(level), made = f => { if (!f) return []; const n = W.group.children.length; f(); return W.group.children.slice(n); };
   const glow = can ? made(o.glow) : [], dim = shut ? made(o.dim) : [], L = { level, shut, dim, at: o.at, r: o.r || 4, eye: o.eye, look: o.look, hex: o.hex || [0xb8c0ca, 0xf0b428], chunk: o.chunk || 0.5, t: 0 };
   const boxes = (l, on) => { for (const s of l || []) on ? W.solids.push(s) : wallOff(s); };
   L.show = open => { glow.forEach(m => { m.visible = open; }); dim.forEach(m => { m.visible = !open; }); }; L.swing = o.swing || (() => {});
@@ -12272,7 +12272,7 @@ function gateLock(level, o) {
   L.show(!shut); L.swing(shut ? 0 : 1); if (shut) boxes(o.shutBox, true); else { boxes(o.openBox, true); if (o.opened) o.opened(); }
   (W.locks = W.locks || {})[level] = L; return L;
 }
-function lockedToast(l) { if (World.night) return HUD.toast(NIGHT_SHUT[Math.floor(Math.random() * NIGHT_SHUT.length)], 2.8); const n = starCount(); HUD.toast('Locked tight. ' + gateNeed(l) + ' golden lids opens it. You have ' + n + '.', 2.8); }
+function lockedToast(l) { if (World.dark) return HUD.toast(NIGHT_SHUT[Math.floor(Math.random() * NIGHT_SHUT.length)], 2.8); const n = starCount(); HUD.toast('Locked tight. ' + gateNeed(l) + ' golden lids opens it. You have ' + n + '.', 2.8); }
 
 /* ---------- lock parts ---------- */
 function chainPath(pts, p) { // heavy links along a line of points
@@ -12295,7 +12295,7 @@ function shards(L) { // what is left of the lock, all over the place
 const UNLOCK = { rattle: 0.7, bang: 1.55, swing: 0.9, end: 4.3 };
 function blink() { const f = $('fade'); f.style.background = ''; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = 'opacity .4s'; f.style.opacity = 0; }
 function tryUnlock() { // once he has landed and had a second to enjoy it
-  const P = Player; if (!Game.fresh.length || World.level || World.night || Game.state !== 'play') return; if (P.state !== 'ground' || P.sk) { Game.freshT = 0; return; } Game.freshT += STEP; if (Game.freshT < 0.9) return;
+  const P = Player; if (!Game.fresh.length || World.level || World.dark || Game.state !== 'play') return; if (P.state !== 'ground' || P.sk) { Game.freshT = 0; return; } Game.freshT += STEP; if (Game.freshT < 0.9) return;
   const L = World.locks[Game.fresh[0]]; L.t = 0; L.n = 0; World.unlocking = L; Game.state = 'unlock'; P.vel.set(0, 0, 0); HUD.toastT = 0; blink(); Cam.shake = 0;
 }
 function stepUnlock(dt) {
@@ -13485,14 +13485,14 @@ const Dusk = {
     this.coming = where === 'hub' && !title && this.isNight(); this.warm = where === 'hub' && !title && this.due() && !this.coming ? starCount() >= 22 ? 1 : starCount() === 21 ? 0.5 : 0 : 0; this.out = where === 'hub' && !title && this.due() && !this.coming;
   },
   after() { // the new one is built, and the camera is in it
-    if (World.night) { moodCamera(); Night.on(true); this.makeVan(...DUSK.park, 0); this.van.openDoors(1); this.van.setGlow(1); const [x, z] = DUSK.park; Night.headlights(1, new V3(x, 3.6, z + 10), new V3(x, 0.5, z + 52)); this.lamp(); }
+    if (World.dark) { moodCamera(); Night.on(true); this.makeVan(...DUSK.park, 0); this.van.openDoors(1); this.van.setGlow(1); const [x, z] = DUSK.park; Night.headlights(1, new V3(x, 3.6, z + 10), new V3(x, 0.5, z + 52)); this.lamp(); }
     else if (this.out) { const [x, z] = DUSK.day; this.makeVan(x, z, Math.atan2(7 - x, 62 - z)); this.van.openDoors(0); this.van.setGlow(0); this.sky(this.warm, 0); }
   },
   lamp() { const [x, z] = DUSK.park; Night.blast.set(x, 5, z - 11); Night.blastC.set(0xffc860); Night.glow.intensity = 26 + Math.sin(Game.time * 5) * 3; },
   makeVan(x, z, a) {
     const V = this.van = makeVan(), W = World, y = terrainAt(x, z); V.root.position.set(x, y, z); V.root.rotation.y = a; V.root.scale.setScalar(1); W.group.add(V.root); V.y = y; V.solids = [];
     const dark = new THREE.Mesh(new THREE.PlaneGeometry(9, 21).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x05040c, transparent: true, opacity: 0.42, depthWrite: false })); dark.position.y = 0.16; V.root.add(dark);
-    if (W.night) for (const [x0, x1, z0, z1, y0, y1] of [[-3.8, 3.8, -4.5, 9.8, 0, 9], [-3.8, 3.8, -9.7, -4.5, 0, 2.25], [-3.8, -3.3, -9.7, -4.5, 2.25, 9], [3.3, 3.8, -9.7, -4.5, 2.25, 9], [-3.8, 3.8, -9.7, -4.5, 8.5, 9]]) V.solids.push({ x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1, y0, y1 });
+    if (W.dark) for (const [x0, x1, z0, z1, y0, y1] of [[-3.8, 3.8, -4.5, 9.8, 0, 9], [-3.8, 3.8, -9.7, -4.5, 0, 2.25], [-3.8, -3.3, -9.7, -4.5, 2.25, 9], [3.3, 3.8, -9.7, -4.5, 2.25, 9], [-3.8, 3.8, -9.7, -4.5, 8.5, 9]]) V.solids.push({ x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1, y0, y1 });
     else for (const k of [-6.4, 0, 6.4]) { const cx = x + Math.sin(a) * k, cz = z + Math.cos(a) * k; V.solids.push({ x0: cx - 3.8, x1: cx + 3.8, z0: cz - 3.8, z1: cz + 3.8, y0: 0, y1: k > 5 ? 5.2 : 9 }); }
     W.solids.push(...V.solids);
   },
@@ -13519,10 +13519,10 @@ const Dusk = {
   passOut() { const [x, z] = DUSK.park, n = clamp(this.S.falls - 1, 0, DUSK.closer.length - 1); this.put(x + (n % 2 ? -1.6 : 1.6), z - 9.8 - DUSK.closer[n], 0, true); HUD.toast(['How did you get here?', 'You were not lying here before.', 'Something dragged you. There are marks.', 'Closer.', 'It can wait. Can you?'][n], 4.5); },
   wake(won) { // out of the van, one way or the other
     if (won) { this.put(0, 100, Math.PI); this.rise = 6; this.sky(1, 1); HUD.toast('Morning. An actual, honest to god morning.', 5); return; }
-    if (World.night) return this.passOut(); this.put(0, 104, Math.PI, true); HUD.toast('Daylight. You are on borrowed time: one world, then it gets dark.', 6);
+    if (World.dark) return this.passOut(); this.put(0, 104, Math.PI, true); HUD.toast('Daylight. You are on borrowed time: one world, then it gets dark.', 6);
   },
   carried() { if (this.isNight()) { this.S.falls++; this.save(); } },
-  hello() { if (!World.night || this.S.seen) return false; this.S.seen = true; this.save(); return true; },
+  hello() { if (!World.dark || this.S.seen) return false; this.S.seen = true; this.save(); return true; },
 
   /* ---------- getting in ---------- */
   climb() { const P = Player; if (P.sk) unmount(); if (P.item) loseItem(); this.ridden = 0; Game.state = 'ride'; HUD.toastT = 0; P.reset(new V3(DUSK.park[0], this.van.y + 2.3, DUSK.park[1] - 7), Math.PI); Sound.land(); },
@@ -13539,7 +13539,7 @@ const Dusk = {
     const P = Player, V = this.van;
     if (this.wakeT > 0) { this.wakeT -= dt; const k = clamp(this.wakeT / 5, 0, 1), t = 1 - k; Woozy.lids = t < 0.14 ? 1 : t < 0.3 ? 1 - Math.sin((t - 0.14) / 0.16 * Math.PI) * 0.45 : Math.max(0, 1 - (t - 0.3) / 0.28); Woozy.blur = k; Woozy.double = k * 0.9; Woozy.k = k * 0.75; if (this.wakeT <= 0) { this.wakeT = 0; Woozy.on = false; Woozy.auto = true; Woozy.k = Woozy.lids = Woozy.blur = Woozy.double = 0; } }
     if (this.rise > 0) { this.rise = Math.max(0, this.rise - dt); const k = this.rise / 6; this.sky(smooth(k), smooth(k)); }
-    if (World.night && V) {
+    if (World.dark && V) {
       V.root.position.y = V.y + Math.sin(Game.time * 41) * 0.02; V.setGlow(1 + Math.sin(Game.time * 2.3) * 0.15);
       this.chirp -= dt; if (this.chirp <= 0) { this.chirp = rand(0.55, 1.1); const f = rand(4100, 4700), v = rand(0.008, 0.02); for (let i = 0; i < 3; i++) Sound.tone(f, f * 0.98, 0.035, 'sine', v, i * 0.055); }
       const [x, z] = DUSK.park, far = Math.hypot(P.pos.x - x, P.pos.z - z); this.purr -= dt; if (this.purr <= 0) { this.purr = 0.13; const v = 0.1 * clamp(1 - far / 75, 0, 1) ** 1.5; if (v > 0.002) Sound.tone(rand(44, 50), 38, 0.15, 'sawtooth', v); }
