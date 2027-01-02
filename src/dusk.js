@@ -2,7 +2,7 @@
    THE NIGHT LOOP: with enough lids he comes home to the dark, and a van with its engine running.
    It stays night until he gets in. Lose, and there is one more day: one visit to one world, then night again.
    ===================================================================== */
-const DUSK = { first: 20, forever: 23, park: [0, 62], day: [20, 20], near: 40, closer: [27, 20, 14, 9, 6.5] };
+const DUSK = { first: 20, forever: 23, park: [-9, 24], day: [20, 20], near: 40, closer: [27, 20, 14, 9, 6.5] };
 const DUSK_KEY = i => 'reggie64-night' + (i + 1);
 const Dusk = {
   // day: a day he still has to spend.  beaten: the sun is his.  rode: he has seen the ride.  falls: how often he was carried back
@@ -67,7 +67,7 @@ const Dusk = {
   ride(dt) {
     const V = this.van, was = this.ridden, t = this.ridden += dt, long = !this.S.rode, hit = k => was < k && t >= k, P = Player; V.openDoors(1 - clamp((t - 0.55) / 0.16, 0, 1) ** 2);
     if (hit(0.71)) { Sound.crash(); Sound.pound(); Cam.shake = 0.4; V.setGlow(0); } if (t > 0.71) reggie.root.visible = false;
-    if (long && hit(1.5)) { Sound.noise(1.5, 1900, 0.35); Sound.tone(70, 190, 2, 'sawtooth', 0.16); } if (long && t > 1.5) { const k = t - 1.5, z = DUSK.park[1] + 20 * k * k; V.root.position.z = z; for (const w of V.wheels) w.rotation.x = k * k * 11; P.pos.z = z - 7; Night.headlights(1, new V3(0, 3.6, z + 10), new V3(0, 0.5, z + 52)); if (k < 1.2) puff(rand(-3, 3), 0.5, z - 9, 0x9a98b0, 1, 3); }
+    if (long && hit(1.5)) { Sound.noise(1.5, 1900, 0.35); Sound.tone(70, 190, 2, 'sawtooth', 0.16); } if (long && t > 1.5) { const k = t - 1.5, z = DUSK.park[1] + 20 * k * k; V.root.position.z = z; for (const w of V.wheels) w.rotation.x = k * k * 11; P.pos.z = z - 7; Night.headlights(1, new V3(DUSK.park[0], 3.6, z + 10), new V3(DUSK.park[0], 0.5, z + 52)); if (k < 1.2) puff(DUSK.park[0] + rand(-3, 3), 0.5, z - 9, 0x9a98b0, 1, 3); }
     if (t > (long ? 3.1 : 1.1) && !Wipe.on) { this.S.rode = true; this.save(); Wipe.go(() => { reggie.root.visible = true; Game.state = 'play'; Game.load('van'); Game.noFade(); }); }
   },
   rideCamera(dt) { const [x, z] = DUSK.park, s = Cam.shake > 0 ? Cam.shake * 0.5 : 0; if (s) Cam.shake -= dt; camera.position.set(x + 4 + rand(-s, s), 5.6 + rand(-s, s), z - 25); camera.lookAt(x, 4.6, this.van.root.position.z - 9); },
