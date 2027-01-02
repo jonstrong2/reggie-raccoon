@@ -7246,7 +7246,7 @@ const Title = {
   row: 0, col: 0, armed: -1, prevY: 0,
   files(on) {
     $('files').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex';
-    this.row = +slot || 0; this.col = 0; this.armed = -1; if (on) this.drawFiles();
+    this.row = +slot || 0; this.col = 0; this.armed = -1; if (on) this.drawFiles(); if (on && [0, 1, 2].some(i => !readSlot(i))) Opener.unpack();
   },
   drawFiles() {
     for (let i = 0; i < 3; i++) {
@@ -7259,7 +7259,7 @@ const Title = {
     }
     $('filesback').classList.toggle('sel', this.row === 3);
   },
-  pick(i) { Dev.leave(); useSlot(i); Game.lives = CFG.startLives; Game.load('hub'); Game.start(); },
+  pick(i) { const first = !readSlot(i); Dev.leave(); useSlot(i); if (first) { Game.lives = CFG.startLives; return Opener.start(true); } Opener.buf = {}; Game.lives = CFG.startLives; Game.load('hub'); Game.start(); },
   erase(i) {                                   // needs two presses
     if (this.armed === i) { eraseSlot(i); this.armed = -1; this.col = 0; } else this.armed = i;
     this.drawFiles();
@@ -7409,7 +7409,12 @@ const Game = {
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     $('boss').style.display = 'none'; Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
-    this.pendingStar = null; HUD.last = '';
+    this.pendingStar = null; HUD.last = ''; this.warm();
+  },
+  // Everything in the level is drawn once, in view or not, while the screen is still dark: a thing seen for the first time costs a moment, and this is the time for it
+  warm() {
+    const off = []; scene.traverse(o => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
+    renderer.compile(scene, camera); renderer.render(scene, camera); for (const o of off) o.frustumCulled = true;
   },
   start() {
     goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
@@ -13896,16 +13901,13 @@ const devCut = () => { const n = Menu.LISTS[Menu.page]().length; return Menu.pag
    ===================================================================== */
 const CUE = {"length":89.84,"at":{"rattle1":2.6,"rattle2":3.9,"junk":4.5,"close":5.5,"pop":6.0,"r1":6.5,"roxpop":10.355,"snatch":10.835,"x1":11.085,"lights":13.455,"stop":14.955,"r2":15.455,"buck":18.355,"step1":19.305,"step2":20.105,"step3":20.855,"b1":21.355,"cock":24.59,"run":25.24,"shot1":25.99,"hit1":26.14,"r3":26.49,"wooz":28.83,"r4":29.18,"fall":32.801,"rox":33.601,"shot2":34.051,"hit2":34.201,"pull2":35.101,"claws":35.601,"xg_growl":35.601,"eyes":36.501,"near1":36.801,"near2":37.551,"near3":38.301,"bg_chuckle":37.301,"b2":39.001,"blink":41.143,"eyes2":42.043,"x2":42.393,"claw":44.968,"b3":45.518,"throw":49.298,"thud":49.848,"glow":50.048,"x3":50.398,"kick1":51.516,"xg_grunt":51.466,"kick2":51.966,"b4":52.166,"kick3":54.291,"fire":54.041,"boom":54.791,"peel":57.391,"eyes3":59.191,"shut":61.991,"day":64.591,"rg_groan":65.491,"r5":66.491,"pluck":69.786,"look":70.936,"r6":71.436,"wide":72.421,"bow":74.071,"pick":74.771,"glint":75.971,"r7":78.771,"cap":82.591,"logo":85.341},"voice":{"r1":{"t":6.5,"d":3.735,"say":"Ohhh, hell yeah! Somebody threw out a WHOLE lasagna!","env":"07998899999542111112799977643555665432100000000000011255324432100023357873664111177663235321111466552553478853000"},"x1":{"t":11.085,"d":1.82,"say":"Corner piece is mine, dumbass.","env":"0259999971019995338734788887776533202766555555553222220"},"r2":{"t":15.455,"d":2.55,"say":"Uh... Rox? That ain't the garbage truck.","env":"04889767653100256899971011110000000000001179945542004314789624412202467750100"},"b1":{"t":21.355,"d":2.935,"say":"Well, well, well. Look what crawled outta the trash.","env":"12468887877666546777665644454432110000000000379911772012899897687865353134188532211222100"},"r3":{"t":26.49,"d":2.04,"say":"OW! Son of a... my ASS!","env":"17889987421000000111102697657525720000136998126788877873212100"},"r4":{"t":29.18,"d":3.471,"say":"Heyyy... it's got a little pink tail...","env":"012789999987753210000000005620220028999958875545662676642000000001115544300200000001412566666655433211000"},"xg_growl":{"t":35.601,"d":0.54,"say":"","env":"04799998887664310"},"bg_chuckle":{"t":37.301,"d":1.4,"say":"","env":"464300058730005994000178710004999400000000"},"b2":{"t":39.001,"d":1.942,"say":"Nighty night, ya little turd.","env":"03679998875576676789988720034544433454433101338988876530000"},"x2":{"t":42.393,"d":2.425,"say":"Get your hands OFF me, you overgrown toilet!","env":"3895065687789975369761004432100002885003998449831398764013079976443200510"},"b3":{"t":45.518,"d":3.73,"say":"AAARGH! My FACE! You little hellcat!","env":"0577765665544434445667665544320000001235453310000000778987441222210000000003787777668756654226999977312599999730"},"x3":{"t":50.398,"d":0.818,"say":"REGGIE!!","env":"1238999974323222100000000"},"xg_grunt":{"t":51.466,"d":0.545,"say":"","env":"05899876556542100"},"b4":{"t":52.166,"d":2.025,"say":"Oh, crap. NOT THE CAN!","env":"0589999976420000111367999899730000000015798105511167788776430"},"rg_groan":{"t":65.491,"d":0.8,"say":"","env":"011126789899988776421000"},"r5":{"t":66.491,"d":2.945,"say":"Ugh... who the hell shot me in the ass?","env":"02577777887665554411100000000008977438997422467887647856469961244445444444555432211121210"},"r6":{"t":71.436,"d":1.735,"say":"Roxy? ...ROXY!","env":"04676300111243320000000000000000000299984001102442100"},"r7":{"t":78.771,"d":3.57,"say":"Hang on, Rox. I'm comin'. And I'm gonna kick his ass.","env":"016665799986433456776200232100000046440348975443232200000000000023469996635744400115501663347865422101222100"}}};
 const Opener = {
-  KEY: 'reggie-opener', t: 0, live: false, wait: 0, sure: 0, buf: {}, play: [], C: null, shot: -1, line: '',
-  seen() { try { return !!localStorage.getItem(this.KEY); } catch (e) { return false; } },
+  t: 0, live: false, into: false,      // into: it leads straight into a new game, not back to the title
+  wait: 0, sure: 0, buf: {}, play: [], C: null, shot: -1, line: '',
 
   /* ---------- sound ---------- */
-  load() { // true once what is needed first has been unpacked
-    if (this.seen()) { Sound.unpack('hub'); return !!Sound.songs.hub; }
-    return this.unpack();
-  },
-  unpack() {
-    for (const k of ['openerMusic', 'openerSounds']) if (this.buf[k] === undefined && Sound.packed[k]) { this.buf[k] = null; Sound.ctx.decodeAudioData(Sound.packed[k].slice(0), b => { this.buf[k] = b; }, () => { this.buf[k] = false; }); }
+  unpack() { // true once both halves are ready. Asked for as soon as an empty file is on show, so there is little left to wait for
+    const buf = this.buf; if (!Sound.ctx) return true;
+    for (const k of ['openerMusic', 'openerSounds']) if (this.buf[k] === undefined && Sound.packed[k]) { this.buf[k] = null; Sound.ctx.decodeAudioData(Sound.packed[k].slice(0), b => { buf[k] = b; }, () => { buf[k] = false; }); }
     return ['openerMusic', 'openerSounds'].every(k => this.buf[k] || this.buf[k] === false || !Sound.packed[k]);
   },
   begin() { // both halves of the sound start on the same tick
@@ -13915,9 +13917,9 @@ const Opener = {
   hush(time) { const c = Sound.ctx, was = this.play; if (!c || !was.length) return; for (const g of this.a) { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, time / 4); } setTimeout(() => { for (const s of was) try { s.stop(); } catch (e) {} }, time * 1000 + 200); this.play = []; },
 
   /* ---------- in and out ---------- */
-  start() {
-    if (this.live) return; this.live = true; this.ready = false; this.wait = 0; this.t = 0; this.shot = -1; this.line = ''; this.sure = 0; this.fired = this.glinted = this.dayed = false; this.done = {};
-    Sound.init(); Sound.rest(); goFullScreen(); Game.state = 'opener'; $('title').style.display = 'none'; $('hud').style.display = 'none'; const o = $('opener'); o.style.display = 'block'; o.classList.remove('out'); o.querySelector('p').textContent = ''; this.black(1); Input.pressed = {};
+  start(into = false) {
+    if (this.live) return; this.live = true; this.into = into; this.goal = null; this.ready = false; this.wait = 0; this.t = 0; this.shot = -1; this.line = ''; this.sure = 0; this.fired = this.glinted = this.dayed = false; this.done = {};
+    Sound.init(); Sound.rest(); Sound.hold = Infinity; goFullScreen(); Game.state = 'opener'; $('title').style.display = $('files').style.display = 'none'; $('hud').style.display = 'none'; const o = $('opener'); o.style.display = 'block'; o.classList.remove('out'); o.querySelector('p').textContent = ''; this.black(1); Input.pressed = {};
   },
   build() {
     if (Game.where !== 'hub') Game.load('hub'); Player.reset(World.spawn, 0);
@@ -13933,14 +13935,18 @@ const Opener = {
   day(on) { for (const m of [reggie.root, blob]) m.visible = on; aimArrow.visible = false; },
   black(k) { const f = $('fade'); f.style.transition = 'none'; f.style.background = '#000'; f.style.opacity = k; this.dark = k; },
   nudge() { if (!this.ready) return; if (this.sure > 0) return this.end(true); this.sure = 3; },
+  // Whoever does not come back is thrown out while the screen is black, so there is nothing left to clear up when the game takes over
+  toss(list) { const keep = new Set(); World.group.traverse(o => { if (o.material) [].concat(o.material).forEach(m => keep.add(m)); }); reggie.root.traverse(o => { if (o.material) [].concat(o.material).forEach(m => keep.add(m)); }); keep.add(blob.material); for (const r of list) r.traverse(o => { if (!o.isMesh || o.geometry === blob.geometry) return; o.geometry.dispose(); for (const m of [].concat(o.material)) if (!keep.has(m)) m.dispose(); }); },
   strike() { // everybody off the street
-    Burst.stop(); Night.off(); if (Night.free) Night.free(); Woozy.on = false; Woozy.step(0); Woozy.k = Woozy.lids = Woozy.blur = Woozy.double = 0; const C = this.C; if (C) { scene.remove(C.all); C.all.traverse(o => { if (o.isMesh && o.geometry !== blob.geometry) o.geometry.dispose(); }); } this.C = null; this.day(true);
+    Burst.stop(); Night.off(); if (Night.free) Night.free(); Woozy.on = false; Woozy.step(0); Woozy.k = Woozy.lids = Woozy.blur = Woozy.double = 0; const C = this.C; if (C) { scene.remove(C.all); this.toss([C.all]); } this.C = null; this.day(true);
   },
   end(cut) {
-    try { localStorage.setItem(this.KEY, '1'); } catch (e) {} this.strike(); this.live = false; if (cut) this.hush(0.5); else this.play = []; this.buf = {};
+    const c = Sound.ctx, rest = c && !cut && this.play.length ? this.t0 + CUE.length + 0.1 - c.currentTime : 0.4; this.strike(); this.live = false; if (cut) this.hush(0.5); else this.play = []; this.buf = {};
     const o = $('opener'); o.classList.add('out'); o.querySelector('p').textContent = ''; o.querySelector('small').style.opacity = 0; setTimeout(() => { if (!this.live) o.style.display = 'none'; }, 900);
-    const f = $('fade'); f.style.background = ''; f.style.transition = cut ? 'opacity .5s' : 'none'; f.style.opacity = 0; Sound.hold = Sound.ctx ? Sound.ctx.currentTime + (cut ? 0.4 : CUE.length - CUE.at.logo + 0.2) : 0;
-    camera.fov = this.fov0 || 62; camera.up.set(0, 1, 0); camera.updateProjectionMatrix(); Player.reset(World.spawn, 0); animateReggie(0.016); $('title').style.display = 'flex'; Title.t = cut ? 0 : 0.01; Title.select(0); Input.pressed = {}; Game.state = 'title';
+    const f = $('fade'); f.style.background = ''; f.style.transition = cut ? 'opacity .5s' : 'none'; f.style.opacity = 0; Sound.hold = c ? c.currentTime + Math.max(0, rest) : 0;
+    camera.fov = this.fov0 || 62; camera.up.set(0, 1, 0); camera.updateProjectionMatrix(); Input.pressed = {};
+    if (this.into) { Player.reset(World.spawn, World.spawnYaw); animateReggie(0.016); Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; Game.start(); updateCamera(0.016, true); return; }
+    Player.reset(World.spawn, 0); animateReggie(0.016); $('title').style.display = 'flex'; Title.t = cut ? 0 : 0.01; Title.select(0); Input.pressed = {}; Game.state = 'title';
   },
 
   /* ---------- a frame ---------- */
@@ -13953,16 +13959,26 @@ const Opener = {
     if (c && this.play.length && c.state !== 'running') return;                                                                               // the page is out of sight
     dt = clamp(t - this.t, 0, 0.1); this.t = t = Math.max(0, t); if (this.sure > 0) this.sure -= dt; $('opener').querySelector('small').style.opacity = this.sure > 0 ? 1 : 0; $('opener').querySelector('small').textContent = 'PRESS AGAIN TO SKIP';
     if (t > CUE.at.day - 1 && Sound.ctx && !Sound.songs.hub) Sound.unpack('hub');
-    if (t >= CUE.at.logo - 1.2) return this.end(false);
-    this.show(t, dt);
+    if (t >= CUE.at.logo + (this.into ? 2.7 : -1.2)) return this.end(false);
+    this.show(t, dt); if (this.into) this.handOver(t, t - CUE.at.logo + 1.2);
   },
   unpackedFor(dt) { this.wait += dt; return this.wait > 0.1 && (!Sound.ctx || this.unpack() || this.wait > 15); },
   show(t, dt) {
-    Game.time += dt; for (const m of World.movers) m.update(Game.time); this.stage(t, dt); this.puffs(dt);
+    Game.time += dt; for (const m of World.movers) m.update(Game.time); this.stage(t, dt); this.turn(t); this.puffs(dt);
     sun.position.set(Player.pos.x + 18, Player.pos.y + 42, Player.pos.z + 30); sun.target.position.copy(Player.pos); camera.updateMatrixWorld(); sky.position.copy(camera.position); sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
     Night.step(dt); Burst.step(dt); Woozy.step(dt); this.C.all.updateMatrixWorld(true); Woozy.on ? Woozy.draw() : renderer.render(scene, camera); this.words(t);
   },
   dust(x, y, z, c, n, v) { const k = World.effects.length; puff(x, y, z, c, n, v); for (const e of World.effects.slice(k)) e.m.scale.setScalar(0.3 + Math.random() * 0.4); },
+  // A new game: the logo slams on, flies off again, and he turns round with the lens behind him, ready to go
+  handOver(t, u) {
+    if (u <= 0) return; $('opener').classList.add('out'); Title.t = u < 2 ? u : Math.max(0, 2 - (u - 2) * 1.6); if (Title.t > 0) Title.render(0);
+  },
+  turn(t) {
+    const u = t - CUE.at.logo - 1.5, { R, bow } = this.C; if (!this.into || u <= 0) return; const k = smooth(u / 1.1), W = World;
+    if (!this.goal) { const p = camera.position.clone(), q = camera.quaternion.clone(); Player.reset(W.spawn, W.spawnYaw); Cam.yaw = W.spawnYaw; Cam.pitch = 0.33; Cam.idle = 9; updateCamera(0.016, true); this.day(false); this.goal = { p: camera.position.clone(), q: camera.quaternion.clone() }; camera.position.copy(p); camera.quaternion.copy(q); }
+    const step = Math.sin(Math.min(1, u / 0.8) * Math.PI * 3) * 0.45 * (1 - k); R.root.rotation.y = W.spawnYaw * k; this.pose(R, this.mix({ cx: -0.5, cz: 0.5, az: 0.5, brow: 1, lid: 0.2 }, { cx: 0, lx: step, mx: -step, brow: 0.4, hx: 0.05 }, k), t); if (k > 0.45) bow.root.visible = false; else { R.root.updateMatrixWorld(true); bow.root.position.copy(R.arms[1].localToWorld(new V3(0, -0.66, 0.1))); }
+    camera.position.lerp(this.goal.p, k); camera.quaternion.slerp(this.goal.q, k);
+  },
   puffs(dt) { World.effects = World.effects.filter(e => { e.life -= dt; if (!e.ring) { e.v.y -= e.gravity * dt; e.m.position.addScaledVector(e.v, dt); } if (e.life <= 0) { World.group.remove(e.m); return false; } return true; }); },
   words(t) { let s = ''; for (const k in CUE.voice) { const v = CUE.voice[k]; if (v.say && t >= v.t - 0.05 && t < v.t + v.d + 0.35) s = v.say; } if (s !== this.line) { this.line = s; $('opener').querySelector('p').textContent = s; } },
   loud(who, t) { let k = 0; for (const id in CUE.voice) if (id[0] === who) { const v = CUE.voice[id], i = (t - v.t) * 30; if (i >= 0 && i < v.env.length - 1) k = lerp(+v.env[i | 0], +v.env[(i | 0) + 1], i % 1) / 9; } return k; },
@@ -14097,7 +14113,7 @@ const Opener = {
       }
       /* 13 to 15. the morning after */
       else {
-        if (!this.dayed) { this.dayed = true; Burst.stop(); Night.off(); C.c2.root.position.set(18.0, 0.93, 115.4); } dark = 1 - E('day', 1.4); this.hide('X', 'B', 'V', 'food', 'peel', 'fly'); C.c1.lid.position.set(-2.4, -1.95, 1.6); C.c2.root.rotation.z = 1.5; C.c2.lid.position.set(1.1, 2.1, 2.6); const bow = C.bow.root, lay = [1.2, 0.24, t < A.wide ? 107.65 : 107.1];
+        if (!this.dayed) { this.dayed = true; Burst.stop(); Night.off(); Woozy.step(0); Woozy.free(); this.toss([X.root, B.root, V.root, C.food.root, C.peel.root]); C.c2.root.position.set(18.0, 0.93, 115.4); } dark = 1 - E('day', 1.4); this.hide('X', 'B', 'V', 'food', 'peel', 'fly'); C.c1.lid.position.set(-2.4, -1.95, 1.6); C.c2.root.rotation.z = 1.5; C.c2.lid.position.set(1.1, 2.1, 2.6); const bow = C.bow.root, lay = [1.2, 0.24, t < A.wide ? 107.65 : 107.1];
         bow.scale.setScalar(1.25); bow.position.set(...lay); bow.rotation.set(-1.1, 0.5, 0.2);
         if (t < A.look) { // face down on the road
           C.dart.root.visible = t < A.pluck; C.dart.root.position.set(0.17, -0.04, -0.3); C.dart.root.rotation.set(0.25, -0.25, 0); R.root.position.set(12.6, 0.05, 109); R.root.rotation.y = -2.1; const held = t > A.pluck;
@@ -14142,12 +14158,12 @@ $('lidback').addEventListener('click', e => { e.currentTarget.blur(); Menu.back(
 const Boot = {
   t: 0, ready: false, ask: 0, silent: false,
   step(dt) {
-    this.t += dt; if (Sound.ctx) Sound.unpack('hub'); const songs = !Sound.ctx || Opener.load() || this.t > 12;
+    this.t += dt; if (Sound.ctx) Sound.unpack('hub'); const songs = !Sound.ctx || Sound.songs.hub || this.t > 8;
     if (!this.ready && songs && this.t > 0.4) { renderer.render(scene, camera); this.ready = true; bootBar(1); $('boot').classList.add('ready'); $('bootmsg').textContent = matchMedia('(pointer: coarse)').matches ? 'TAP TO PLAY' : 'PRESS ANYTHING TO PLAY'; }
     const P = Input.pressed, hit = P.jump || P.start || P.attack; Input.pressed = {}; if (this.ready && hit) { if (this.silent) return this.go(); Sound.init(); this.ask = 0.5; }
     if (this.ask > 0) { this.ask -= dt; if (!Sound.ctx || Sound.ctx.state === 'running') this.go(); else if (this.ask <= 0) { this.silent = true; $('bootmsg').textContent = 'TAP THE SCREEN OR PRESS A KEY FOR SOUND'; $('bootnote').textContent = 'or press the button again to play without it for now'; } }      // some browsers do not count a controller as a touch
   },
-  go() { if (Game.state !== 'boot' || !this.ready) return; Sound.init(); goFullScreen(); $('boot').style.display = 'none'; Input.pressed = {}; if (!Opener.seen()) return Opener.start(); $('title').style.display = 'flex'; Title.t = 0; Game.state = 'title'; }
+  go() { if (Game.state !== 'boot' || !this.ready) return; Sound.init(); goFullScreen(); $('boot').style.display = 'none'; $('title').style.display = 'flex'; Title.t = 0; Input.pressed = {}; Game.state = 'title'; }
 };
 // The very first touch fills the screen, loaded or not. Whoever leaves it after that meant to
 for (const e of ['pointerup', 'keydown']) addEventListener(e, () => { if (!wasFull) goFullScreen(); });

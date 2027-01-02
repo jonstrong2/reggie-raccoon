@@ -5,16 +5,13 @@
    ===================================================================== */
 const CUE = "/*OPENERCUE*/";
 const Opener = {
-  KEY: 'reggie-opener', t: 0, live: false, wait: 0, sure: 0, buf: {}, play: [], C: null, shot: -1, line: '',
-  seen() { try { return !!localStorage.getItem(this.KEY); } catch (e) { return false; } },
+  t: 0, live: false, into: false,      // into: it leads straight into a new game, not back to the title
+  wait: 0, sure: 0, buf: {}, play: [], C: null, shot: -1, line: '',
 
   /* ---------- sound ---------- */
-  load() { // true once what is needed first has been unpacked
-    if (this.seen()) { Sound.unpack('hub'); return !!Sound.songs.hub; }
-    return this.unpack();
-  },
-  unpack() {
-    for (const k of ['openerMusic', 'openerSounds']) if (this.buf[k] === undefined && Sound.packed[k]) { this.buf[k] = null; Sound.ctx.decodeAudioData(Sound.packed[k].slice(0), b => { this.buf[k] = b; }, () => { this.buf[k] = false; }); }
+  unpack() { // true once both halves are ready. Asked for as soon as an empty file is on show, so there is little left to wait for
+    const buf = this.buf; if (!Sound.ctx) return true;
+    for (const k of ['openerMusic', 'openerSounds']) if (this.buf[k] === undefined && Sound.packed[k]) { this.buf[k] = null; Sound.ctx.decodeAudioData(Sound.packed[k].slice(0), b => { buf[k] = b; }, () => { buf[k] = false; }); }
     return ['openerMusic', 'openerSounds'].every(k => this.buf[k] || this.buf[k] === false || !Sound.packed[k]);
   },
   begin() { // both halves of the sound start on the same tick
@@ -24,9 +21,9 @@ const Opener = {
   hush(time) { const c = Sound.ctx, was = this.play; if (!c || !was.length) return; for (const g of this.a) { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, time / 4); } setTimeout(() => { for (const s of was) try { s.stop(); } catch (e) {} }, time * 1000 + 200); this.play = []; },
 
   /* ---------- in and out ---------- */
-  start() {
-    if (this.live) return; this.live = true; this.ready = false; this.wait = 0; this.t = 0; this.shot = -1; this.line = ''; this.sure = 0; this.fired = this.glinted = this.dayed = false; this.done = {};
-    Sound.init(); Sound.rest(); goFullScreen(); Game.state = 'opener'; $('title').style.display = 'none'; $('hud').style.display = 'none'; const o = $('opener'); o.style.display = 'block'; o.classList.remove('out'); o.querySelector('p').textContent = ''; this.black(1); Input.pressed = {};
+  start(into = false) {
+    if (this.live) return; this.live = true; this.into = into; this.goal = null; this.ready = false; this.wait = 0; this.t = 0; this.shot = -1; this.line = ''; this.sure = 0; this.fired = this.glinted = this.dayed = false; this.done = {};
+    Sound.init(); Sound.rest(); Sound.hold = Infinity; goFullScreen(); Game.state = 'opener'; $('title').style.display = $('files').style.display = 'none'; $('hud').style.display = 'none'; const o = $('opener'); o.style.display = 'block'; o.classList.remove('out'); o.querySelector('p').textContent = ''; this.black(1); Input.pressed = {};
   },
   build() {
     if (Game.where !== 'hub') Game.load('hub'); Player.reset(World.spawn, 0);
@@ -42,14 +39,18 @@ const Opener = {
   day(on) { for (const m of [reggie.root, blob]) m.visible = on; aimArrow.visible = false; },
   black(k) { const f = $('fade'); f.style.transition = 'none'; f.style.background = '#000'; f.style.opacity = k; this.dark = k; },
   nudge() { if (!this.ready) return; if (this.sure > 0) return this.end(true); this.sure = 3; },
+  // Whoever does not come back is thrown out while the screen is black, so there is nothing left to clear up when the game takes over
+  toss(list) { const keep = new Set(); World.group.traverse(o => { if (o.material) [].concat(o.material).forEach(m => keep.add(m)); }); reggie.root.traverse(o => { if (o.material) [].concat(o.material).forEach(m => keep.add(m)); }); keep.add(blob.material); for (const r of list) r.traverse(o => { if (!o.isMesh || o.geometry === blob.geometry) return; o.geometry.dispose(); for (const m of [].concat(o.material)) if (!keep.has(m)) m.dispose(); }); },
   strike() { // everybody off the street
-    Burst.stop(); Night.off(); if (Night.free) Night.free(); Woozy.on = false; Woozy.step(0); Woozy.k = Woozy.lids = Woozy.blur = Woozy.double = 0; const C = this.C; if (C) { scene.remove(C.all); C.all.traverse(o => { if (o.isMesh && o.geometry !== blob.geometry) o.geometry.dispose(); }); } this.C = null; this.day(true);
+    Burst.stop(); Night.off(); if (Night.free) Night.free(); Woozy.on = false; Woozy.step(0); Woozy.k = Woozy.lids = Woozy.blur = Woozy.double = 0; const C = this.C; if (C) { scene.remove(C.all); this.toss([C.all]); } this.C = null; this.day(true);
   },
   end(cut) {
-    try { localStorage.setItem(this.KEY, '1'); } catch (e) {} this.strike(); this.live = false; if (cut) this.hush(0.5); else this.play = []; this.buf = {};
+    const c = Sound.ctx, rest = c && !cut && this.play.length ? this.t0 + CUE.length + 0.1 - c.currentTime : 0.4; this.strike(); this.live = false; if (cut) this.hush(0.5); else this.play = []; this.buf = {};
     const o = $('opener'); o.classList.add('out'); o.querySelector('p').textContent = ''; o.querySelector('small').style.opacity = 0; setTimeout(() => { if (!this.live) o.style.display = 'none'; }, 900);
-    const f = $('fade'); f.style.background = ''; f.style.transition = cut ? 'opacity .5s' : 'none'; f.style.opacity = 0; Sound.hold = Sound.ctx ? Sound.ctx.currentTime + (cut ? 0.4 : CUE.length - CUE.at.logo + 0.2) : 0;
-    camera.fov = this.fov0 || 62; camera.up.set(0, 1, 0); camera.updateProjectionMatrix(); Player.reset(World.spawn, 0); animateReggie(0.016); $('title').style.display = 'flex'; Title.t = cut ? 0 : 0.01; Title.select(0); Input.pressed = {}; Game.state = 'title';
+    const f = $('fade'); f.style.background = ''; f.style.transition = cut ? 'opacity .5s' : 'none'; f.style.opacity = 0; Sound.hold = c ? c.currentTime + Math.max(0, rest) : 0;
+    camera.fov = this.fov0 || 62; camera.up.set(0, 1, 0); camera.updateProjectionMatrix(); Input.pressed = {};
+    if (this.into) { Player.reset(World.spawn, World.spawnYaw); animateReggie(0.016); Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; Game.start(); updateCamera(0.016, true); return; }
+    Player.reset(World.spawn, 0); animateReggie(0.016); $('title').style.display = 'flex'; Title.t = cut ? 0 : 0.01; Title.select(0); Input.pressed = {}; Game.state = 'title';
   },
 
   /* ---------- a frame ---------- */
@@ -62,16 +63,26 @@ const Opener = {
     if (c && this.play.length && c.state !== 'running') return;                                                                               // the page is out of sight
     dt = clamp(t - this.t, 0, 0.1); this.t = t = Math.max(0, t); if (this.sure > 0) this.sure -= dt; $('opener').querySelector('small').style.opacity = this.sure > 0 ? 1 : 0; $('opener').querySelector('small').textContent = 'PRESS AGAIN TO SKIP';
     if (t > CUE.at.day - 1 && Sound.ctx && !Sound.songs.hub) Sound.unpack('hub');
-    if (t >= CUE.at.logo - 1.2) return this.end(false);
-    this.show(t, dt);
+    if (t >= CUE.at.logo + (this.into ? 2.7 : -1.2)) return this.end(false);
+    this.show(t, dt); if (this.into) this.handOver(t, t - CUE.at.logo + 1.2);
   },
   unpackedFor(dt) { this.wait += dt; return this.wait > 0.1 && (!Sound.ctx || this.unpack() || this.wait > 15); },
   show(t, dt) {
-    Game.time += dt; for (const m of World.movers) m.update(Game.time); this.stage(t, dt); this.puffs(dt);
+    Game.time += dt; for (const m of World.movers) m.update(Game.time); this.stage(t, dt); this.turn(t); this.puffs(dt);
     sun.position.set(Player.pos.x + 18, Player.pos.y + 42, Player.pos.z + 30); sun.target.position.copy(Player.pos); camera.updateMatrixWorld(); sky.position.copy(camera.position); sunDisc.position.copy(camera.position).add(new V3(170, 190, -260)); moodCamera();
     Night.step(dt); Burst.step(dt); Woozy.step(dt); this.C.all.updateMatrixWorld(true); Woozy.on ? Woozy.draw() : renderer.render(scene, camera); this.words(t);
   },
   dust(x, y, z, c, n, v) { const k = World.effects.length; puff(x, y, z, c, n, v); for (const e of World.effects.slice(k)) e.m.scale.setScalar(0.3 + Math.random() * 0.4); },
+  // A new game: the logo slams on, flies off again, and he turns round with the lens behind him, ready to go
+  handOver(t, u) {
+    if (u <= 0) return; $('opener').classList.add('out'); Title.t = u < 2 ? u : Math.max(0, 2 - (u - 2) * 1.6); if (Title.t > 0) Title.render(0);
+  },
+  turn(t) {
+    const u = t - CUE.at.logo - 1.5, { R, bow } = this.C; if (!this.into || u <= 0) return; const k = smooth(u / 1.1), W = World;
+    if (!this.goal) { const p = camera.position.clone(), q = camera.quaternion.clone(); Player.reset(W.spawn, W.spawnYaw); Cam.yaw = W.spawnYaw; Cam.pitch = 0.33; Cam.idle = 9; updateCamera(0.016, true); this.day(false); this.goal = { p: camera.position.clone(), q: camera.quaternion.clone() }; camera.position.copy(p); camera.quaternion.copy(q); }
+    const step = Math.sin(Math.min(1, u / 0.8) * Math.PI * 3) * 0.45 * (1 - k); R.root.rotation.y = W.spawnYaw * k; this.pose(R, this.mix({ cx: -0.5, cz: 0.5, az: 0.5, brow: 1, lid: 0.2 }, { cx: 0, lx: step, mx: -step, brow: 0.4, hx: 0.05 }, k), t); if (k > 0.45) bow.root.visible = false; else { R.root.updateMatrixWorld(true); bow.root.position.copy(R.arms[1].localToWorld(new V3(0, -0.66, 0.1))); }
+    camera.position.lerp(this.goal.p, k); camera.quaternion.slerp(this.goal.q, k);
+  },
   puffs(dt) { World.effects = World.effects.filter(e => { e.life -= dt; if (!e.ring) { e.v.y -= e.gravity * dt; e.m.position.addScaledVector(e.v, dt); } if (e.life <= 0) { World.group.remove(e.m); return false; } return true; }); },
   words(t) { let s = ''; for (const k in CUE.voice) { const v = CUE.voice[k]; if (v.say && t >= v.t - 0.05 && t < v.t + v.d + 0.35) s = v.say; } if (s !== this.line) { this.line = s; $('opener').querySelector('p').textContent = s; } },
   loud(who, t) { let k = 0; for (const id in CUE.voice) if (id[0] === who) { const v = CUE.voice[id], i = (t - v.t) * 30; if (i >= 0 && i < v.env.length - 1) k = lerp(+v.env[i | 0], +v.env[(i | 0) + 1], i % 1) / 9; } return k; },
@@ -206,7 +217,7 @@ const Opener = {
       }
       /* 13 to 15. the morning after */
       else {
-        if (!this.dayed) { this.dayed = true; Burst.stop(); Night.off(); C.c2.root.position.set(18.0, 0.93, 115.4); } dark = 1 - E('day', 1.4); this.hide('X', 'B', 'V', 'food', 'peel', 'fly'); C.c1.lid.position.set(-2.4, -1.95, 1.6); C.c2.root.rotation.z = 1.5; C.c2.lid.position.set(1.1, 2.1, 2.6); const bow = C.bow.root, lay = [1.2, 0.24, t < A.wide ? 107.65 : 107.1];
+        if (!this.dayed) { this.dayed = true; Burst.stop(); Night.off(); Woozy.step(0); Woozy.free(); this.toss([X.root, B.root, V.root, C.food.root, C.peel.root]); C.c2.root.position.set(18.0, 0.93, 115.4); } dark = 1 - E('day', 1.4); this.hide('X', 'B', 'V', 'food', 'peel', 'fly'); C.c1.lid.position.set(-2.4, -1.95, 1.6); C.c2.root.rotation.z = 1.5; C.c2.lid.position.set(1.1, 2.1, 2.6); const bow = C.bow.root, lay = [1.2, 0.24, t < A.wide ? 107.65 : 107.1];
         bow.scale.setScalar(1.25); bow.position.set(...lay); bow.rotation.set(-1.1, 0.5, 0.2);
         if (t < A.look) { // face down on the road
           C.dart.root.visible = t < A.pluck; C.dart.root.position.set(0.17, -0.04, -0.3); C.dart.root.rotation.set(0.25, -0.25, 0); R.root.position.set(12.6, 0.05, 109); R.root.rotation.y = -2.1; const held = t > A.pluck;

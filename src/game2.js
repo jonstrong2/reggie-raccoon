@@ -1015,7 +1015,7 @@ const Title = {
   row: 0, col: 0, armed: -1, prevY: 0,
   files(on) {
     $('files').style.display = on ? 'flex' : 'none'; $('title').style.display = on ? 'none' : 'flex';
-    this.row = +slot || 0; this.col = 0; this.armed = -1; if (on) this.drawFiles();
+    this.row = +slot || 0; this.col = 0; this.armed = -1; if (on) this.drawFiles(); if (on && [0, 1, 2].some(i => !readSlot(i))) Opener.unpack();
   },
   drawFiles() {
     for (let i = 0; i < 3; i++) {
@@ -1028,7 +1028,7 @@ const Title = {
     }
     $('filesback').classList.toggle('sel', this.row === 3);
   },
-  pick(i) { Dev.leave(); useSlot(i); Game.lives = CFG.startLives; Game.load('hub'); Game.start(); },
+  pick(i) { const first = !readSlot(i); Dev.leave(); useSlot(i); if (first) { Game.lives = CFG.startLives; return Opener.start(true); } Opener.buf = {}; Game.lives = CFG.startLives; Game.load('hub'); Game.start(); },
   erase(i) {                                   // needs two presses
     if (this.armed === i) { eraseSlot(i); this.armed = -1; this.col = 0; } else this.armed = i;
     this.drawFiles();
@@ -1178,7 +1178,12 @@ const Game = {
     World.enemyStar = (i, x, y, z, msg) => { addStar(i, x, y, z); World.stars[World.stars.length - 1].delay = 0.9; Sound.appear(); HUD.toast(msg + ' Grab the golden lid!', 3); };
     $('boss').style.display = 'none'; Player.reset(World.spawn, World.spawnYaw); Player.health = CFG.maxHealth;
     Cam.yaw = World.spawnYaw; Cam.pitch = 0.33; if (World.arrive) World.arrive(); updateCamera(0.016, true);
-    this.pendingStar = null; HUD.last = '';
+    this.pendingStar = null; HUD.last = ''; this.warm();
+  },
+  // Everything in the level is drawn once, in view or not, while the screen is still dark: a thing seen for the first time costs a moment, and this is the time for it
+  warm() {
+    const off = []; scene.traverse(o => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
+    renderer.compile(scene, camera); renderer.render(scene, camera); for (const o of off) o.frustumCulled = true;
   },
   start() {
     goFullScreen(); Sound.init(); $('how').style.display = 'none'; $('files').style.display = 'none'; Player.yaw = World.spawnYaw; $('title').style.display = 'none'; $('hud').style.display = ''; Cam.yaw = World.spawnYaw; Cam.idle = 9; this.state = 'play'; Input.pressed = {}; lockPointer();
